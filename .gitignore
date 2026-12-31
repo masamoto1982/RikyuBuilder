@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+# scripts/update-ajisai.sh clones Ajisai here to build its WebAssembly
+.ajisai-build/

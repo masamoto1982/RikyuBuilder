@@ -1,0 +1,50 @@
+# Rikyu Builder
+
+An application of placeable formulas (配置可能な計算式アプリ).
+
+Shapes are placed freely on a page, as in a drawing program, and each holds a
+value or a formula. Formulas are written in a language chosen per sheet:
+[Ajisai](https://github.com/masamoto1982/Ajisai), Lua or Scheme. Rikyu
+Builder hosts these languages and knows none of them; it owns names,
+recalculation, time, input, effects, storage and how values are shown, the
+same for every language.
+
+- Specification: [SPECIFICATION.md](SPECIFICATION.md) (canonical)
+- Reference (Japanese): `public/docs/rikyu-builder/ja/index.html`
+- Licenses of what is redistributed: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)
+
+## Develop
+
+```sh
+npm ci
+npm run dev        # http://localhost:3000
+npm run check      # TypeScript
+npm run lint
+npm test           # Vitest
+npm run check:file-size
+npm run build      # dist/, deployed to GitHub Pages from main
+```
+
+## The formula languages
+
+| Language | Runtime | Where |
+| --- | --- | --- |
+| Ajisai | Ajisai's own WebAssembly build | `src/wasm/generated/`, adapter `src/guests/ajisai/` |
+| Lua | wasmoon 1.16.0 (Lua 5.4) | npm `wasmoon`, adapter `src/guests/lua/` |
+| Scheme | Chibi-Scheme 0.12.0 built to WebAssembly | `src/guests/scheme/generated/` (`npm run build:scheme-wasm`) |
+
+Each language reaches Rikyu Builder only through the four calls of
+`src/rikyu-builder/guest-language.ts`.
+
+Ajisai is vendored, not built here. Its repository commits its WebAssembly
+build, and `npm run update:ajisai` (optionally with a branch, tag or commit)
+copies that build and `src/wasm-interpreter-types.ts` from it, recording the
+commit in `src/wasm/generated/UPSTREAM.json`. `npm run check:ajisai` (run in
+CI) checks the vendored files are exactly that commit's.
+
+Rikyu Builder lived in the Ajisai repository until 2026-12-31; its history up
+to then is there.
+
+## License
+
+MIT, © masamoto yamashiro. See [LICENSE](LICENSE).

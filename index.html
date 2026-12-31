@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Rikyu Builder: an application of placeable formulas, written in Ajisai, Lua or Scheme">
+    <meta name="theme-color" content="#6b5b95">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+    <!-- The app's mark, ∞ in a frame; browsers that take an SVG icon use it. -->
+    <link rel="icon" type="image/svg+xml" href="/images/rikyu-builder.svg">
+    <title>Rikyu Builder</title>
+    <link rel="stylesheet" href="/src/styles/rikyu-builder.css">
+</head>
+<body data-page="sheet">
+    <!-- First-visit walkthrough: the mark, the name, what the app is, and
+         which build. Click, tap, or any key skips it; see initSplashScreen()
+         in src/entry/main.ts. -->
+    <div id="splash-screen" class="splash-screen utsuroi" role="dialog" aria-modal="true" aria-label="Rikyu Builder" tabindex="-1" hidden>
+        <div class="splash-content">
+            <img src="./images/rikyu-builder.svg" alt="" class="splash-logo">
+            <div class="splash-heading">
+                <p class="splash-title">Rikyu Builder</p>
+            </div>
+            <!-- What the app is, in English for every reader: a description,
+                 not a tagline, so it stands under the name, small, and the
+                 header carries the name alone. -->
+            <p class="splash-description">An application of placeable formulas</p>
+            <p class="splash-version-line" id="splash-version-line" hidden></p>
+            <p class="splash-hint">Click, tap, or press any key to continue</p>
+        </div>
+    </div>
+    <a href="#workspace" class="skip-link">Skip to main content</a>
+    <div class="container">
+        <header>
+            <div class="app-header-top">
+                <div class="app-brand-meta">
+                    <!-- The mark alone is the link; the title beside it is not. -->
+                    <a href="https://masamoto1982.github.io/RikyuBuilder/" class="app-brand-block" aria-label="Rikyu Builder">
+                        <img src="./images/rikyu-builder.svg" alt="" class="logo logo-rikyu-builder">
+                    </a>
+                    <h1>Rikyu Builder</h1>
+                </div>
+            </div>
+            <div class="header-actions">
+                <!-- The Sheet's mode, as an editor such as Vim shows its own:
+                     Dev mode (開発) draws and arranges the shapes, Ops mode (運用) uses
+                     them (none moved, nothing blurred); pressed, or Ctrl+E,
+                     it switches. -->
+                <button id="mode-btn" class="btn" type="button" aria-pressed="false" title="Dev mode: shapes are drawn, moved and arranged. Press (or Ctrl+E) to put them in operation">
+                    <svg class="mode-edit" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20h9"/>
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                    </svg>
+                    <svg class="mode-use" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 11V5a2 2 0 0 1 4 0v6"/>
+                        <path d="M13 10a2 2 0 0 1 4 0v2"/>
+                        <path d="M17 11a2 2 0 0 1 4 0v4a7 7 0 0 1-7 7h-1.5a7 7 0 0 1-5.2-2.3L4.2 16a2 2 0 0 1 3-2.6L9 15"/>
+                    </svg>
+                    <span id="mode-btn-name">Dev mode</span>
+                </button>
+                <!-- The Ajisai editor is opened from the Sheet by the first button
+                     and covers it; the second goes back (spec/gui-semantics.md, Sheet). -->
+                <!-- The shown sheet's language's editor: the workbook's shared
+                     code in that language, in the large editor. -->
+                <button id="editor-btn" class="btn" type="button" title="Open the Ajisai editor: the workbook's shared Ajisai code, which every Ajisai formula may use, in a large editor">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>
+                    </svg>
+                    <span id="editor-btn-name">Ajisai editor</span>
+                </button>
+                <!-- Rikyu Builder's Reference (Japanese only for now). -->
+                <a id="rb-reference-link" href="docs/rikyu-builder/ja/index.html" class="btn" target="_blank" rel="noopener noreferrer" title="Rikyu Builder Reference">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M9 9h6v6M15 9l-6 6M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/>
+                    </svg>
+                    Reference
+                </a>
+            </div>
+        </header>
+
+        <main class="app-layout">
+            <!-- The page: no section of its own. The project shown is an
+                 <article>, its sheet a <section> (workspace.ts). -->
+            <div id="sheet-page" class="sheet-page">
+                <div id="workspace" class="workspace"></div>
+            </div>
+        </main>
+        <footer>
+            <span>&copy; <span id="footer-year">%RB_BUILD_YEAR%</span> <a href="https://github.com/masamoto1982/RikyuBuilder" target="_blank" rel="noopener noreferrer">masamoto yamashiro</a></span>
+        </footer>
+    </div>
+
+    <script type="module">
+        import('./src/entry/main.ts');
+    </script>
+</body>
+</html>

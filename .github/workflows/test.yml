@@ -1,0 +1,43 @@
+name: Test Rikyu Builder
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  quality-gate:
+    name: Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: File-size budget
+        run: npm run check:file-size
+
+      - name: The vendored Ajisai is exactly the recorded commit
+        # src/wasm/generated/UPSTREAM.json names the Ajisai commit whose
+        # committed WebAssembly build is vendored; a hand edit fails here.
+        run: npm run check:ajisai
+
+      - name: Build
+        run: npm run build

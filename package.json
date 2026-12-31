@@ -1,0 +1,33 @@
+{
+  "name": "rikyu-builder",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rikyu Builder - an application of placeable formulas, written in Ajisai, Lua or Scheme",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:file-size": "node scripts/check-file-size-budget.mjs",
+    "build:scheme-wasm": "bash ./scripts/build-scheme-wasm.sh",
+    "update:ajisai": "bash ./scripts/update-ajisai.sh",
+    "check:ajisai": "bash ./scripts/update-ajisai.sh --check"
+  },
+  "dependencies": {
+    "polygon-clipping": "0.15.7",
+    "wasmoon": "1.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@typescript-eslint/eslint-plugin": "^8.60.0",
+    "@typescript-eslint/parser": "^8.60.0",
+    "eslint": "^10.4.1",
+    "typescript": "^5.3.3",
+    "vite": "^6.4.3",
+    "vitest": "^4.1.5"
+  }
+}

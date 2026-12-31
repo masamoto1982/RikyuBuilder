@@ -1,0 +1,24 @@
+# Rikyu Builder：作業の恒久ルール
+
+Rikyu Builder は「配置可能な計算式アプリ」。シェイプを自由に置き、式は言語（Ajisai、Lua、Scheme）で書く。Rikyu Builder は言語を知らないホストで、OS がハードウェアの違いを吸収するように、言語の違いを吸収する。
+
+## 必ず守ること
+
+1. **言語に依存しない**。`src/rikyu-builder/` は言語に `GuestLanguage`（`guest-language.ts`）の4つの呼び出しを通してだけ触れる。言語固有のことは `src/guests/<言語>/` に置く（lint が import を禁じている）。共通関数（CELL、COALESCE、LATEST、日付時刻など）は全言語で同じ名前と意味にし、各アダプタが与える。
+2. **仕様は `SPECIFICATION.md` が正**。振る舞いを変えたら同じ差分で仕様を直す。リファレンス（`public/docs/rikyu-builder/ja/`）も追従させる。
+3. **第三者のランタイムを足すときはライセンス表示を3か所に**：`public/vendor/<名前>/LICENSE.txt`、`THIRD-PARTY-LICENSES.md`、シート裏面のクレジット行。
+4. **Ajisai は手で編集しない**。`src/wasm/generated/` と `src/wasm-interpreter-types.ts` は `npm run update:ajisai [<ref>]` で Ajisai リポジトリのコミットから取り込む。`npm run check:ajisai` が一致を確かめる。Ajisai 側を直す必要があれば Ajisai リポジトリで直す。
+5. **テストを無効にしたり飛ばしたりして CI を緑にしない**。ファイルサイズの予算（`npm run check:file-size`、新しいファイルは 500 行まで）を下げるときは理由を書く。
+
+## デザインの決まりごと（masamoto）
+
+- 画面はエリアに分かれ、どのエリアにも内トンボ（8px、`--inner-trim`）がある。中身をエリアの縁に近づけない。余白を保てないならシェイプのリサイズを拒む。
+- 方眼は 8px。エリアの高さは方眼の整数倍。
+- エリア名：Header、Formula bar、Panel、Canvas、Footer、Toast。HTML の要素名と混ぜない。
+- 水（移ろいのグラデーション）は数式バーと編集中のシェイプにだけ流れる。ヘッダーとフッターは灰色。
+- コードは SOLID/DRY/KISS をほどほどに。AI が読みやすい名前と、丸ごと読める大きさのモジュール。
+
+## 検証で使うコマンド
+
+- `npm run check`、`npm run lint`、`npm test`、`npm run check:file-size`、`npm run build`
+- `npm run dev` で http://localhost:3000。リファレンスのサンプルは「Rikyu Builderで開く」で新しいプロジェクトとして開く。サンプルのシェイプ名や文字列に Ajisai のワード（order、over、record、now など）を使わない。
