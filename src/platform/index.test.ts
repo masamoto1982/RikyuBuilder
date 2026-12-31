@@ -1,3 +1,5 @@
+// RB-VER-011-A (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // detectRuntimeKind, every condition of its two decisions shown to matter (MC/DC).
 //
 // DUT: src/platform/index.ts, detectRuntimeKind()

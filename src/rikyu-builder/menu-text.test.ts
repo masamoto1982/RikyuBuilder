@@ -1,3 +1,5 @@
+// RB-VER-015-C (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FONT_NAMES, HUES, IMAGE_FIT_NAMES, INPUT_KIND_NAMES, ROUNDING_NAMES, TEXT_SIZE_NAMES } from './card-model';

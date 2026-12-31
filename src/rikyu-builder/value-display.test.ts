@@ -1,3 +1,5 @@
+// RB-VER-002-B (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // How a shape writes its value: exactly, or marked `≈`, the same whatever
 // language worked it out.
 

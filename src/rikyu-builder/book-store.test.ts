@@ -1,3 +1,5 @@
+// RB-VER-003-B (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // Rikyu Builder's own store for its workbook: what it carries over from the
 // session that kept it before, and the workbook file it reads.
 

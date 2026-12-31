@@ -1,3 +1,5 @@
+// RB-VER-009-B (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import { asSentence, LineSplitter, MAX_LINE, sameIds, serialPorts, type PortLike, type SerialHost } from './serial-ports';
 

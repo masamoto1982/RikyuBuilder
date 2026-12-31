@@ -1,3 +1,5 @@
+// RB-VER-010-B (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import type { GuestValue } from './guest-language';
 import { drawingPoint, paintDrawing, readDrawing } from './draw-items';

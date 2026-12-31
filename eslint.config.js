@@ -5,7 +5,7 @@ export default [
   {
     ignores: [
       'node_modules/**',
-      'dist/**',
+      'dist/**', 'coverage/**',
       'src/wasm/generated/**',
       'public/**',
       '**/*.js',
@@ -38,7 +38,7 @@ export default [
     },
   },
   {
-    // Rikyu Builder knows no one language: it reaches its formulas' language
+    // RB-VER-013-A. Rikyu Builder knows no one language: it reaches its formulas' language
     // only through the guest it is handed (src/rikyu-builder/guest-language.ts),
     // and imports nothing of the platform, which src/entry/main.ts hands it.
     files: ['src/rikyu-builder/**/*.ts'],

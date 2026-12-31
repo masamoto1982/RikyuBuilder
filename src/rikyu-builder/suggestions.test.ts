@@ -1,3 +1,5 @@
+// RB-VER-015-A (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import { completionAt, nameContext } from './suggestions';
 

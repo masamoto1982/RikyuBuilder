@@ -1,3 +1,5 @@
+// RB-VER-005-H (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // The schedule (Gantt) trial's findings on dates and times (S-03 … S-06,
 // S-15), each from its reproduction steps, in Ajisai and in Lua.
 

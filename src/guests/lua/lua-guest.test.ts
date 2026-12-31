@@ -1,3 +1,5 @@
+// RB-VER-004-D (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // Lua as a guest: the four calls, answered by the real Lua 5.4 (wasmoon),
 // and a workbook of Lua formulas worked out by the same engine Ajisai's are.
 

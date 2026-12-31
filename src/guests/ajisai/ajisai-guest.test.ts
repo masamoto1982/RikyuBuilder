@@ -1,10 +1,12 @@
+// RB-VER-004-C (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // Rikyu Builder's common functions and dates and times as Ajisai Words
 // (`common.ajisai`, `time.ajisai`), run by the real interpreter: the same
 // cases `src/guests/lua/lua-guest.test.ts` and
 // `src/rikyu-builder/time-values.test.ts` check, so every guest agrees.
 
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as wasm from '../../wasm/generated/ajisai_core.js';
 import type { AjisaiInterpreter } from '../../wasm-interpreter-types';
 import type { GuestValue } from '../../rikyu-builder/guest-language';
@@ -229,5 +231,30 @@ describe('a Record whose key is no bare name (R-8)', () => {
         expect(shown("{ 'a b': 1 c: 'x y' }")).toBe("[ 'a b' 'c' ] [ 1/1 'x y' ] RECORD");
         const read = guest.read("{ 'a b': price }");
         expect('error' in read ? read : read.names).toEqual(['price']);
+    });
+});
+
+describe('a value the interpreter keeps for Rikyu Builder', () => {
+    // When the garbage collector lets go is its own affair, so it is stood in
+    // for: this must not depend on whether it happens to run during the tests.
+    it('is let go in Ajisai when Rikyu Builder lets go of it, and only then', () => {
+        const letGo: (() => void)[] = [];
+        vi.stubGlobal('FinalizationRegistry', class {
+            constructor(private readonly done: (id: number) => void) {}
+            register(_value: object, id: number): void { letGo.push(() => this.done(id)); }
+        });
+        try {
+            const interpreter = new wasm.AjisaiInterpreter() as unknown as AjisaiInterpreter;
+            const keeping = ajisaiGuest(interpreter);
+            const before = interpreter.guest_held_count();
+            const made = keeping.evaluate('[ 1 2 ]', {}) as GuestValue;
+            expect(keeping.evaluate('a LENGTH', { a: made })).toMatchObject({ t: 'num', n: '2' });
+            expect(interpreter.guest_held_count()).toBe(before + 1);
+            expect(letGo).toHaveLength(1);
+            letGo[0]!();
+            expect(interpreter.guest_held_count()).toBe(before);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });

@@ -1,3 +1,5 @@
+// RB-VER-003-D (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import { readSampleHash } from './sample-link';
 import { toWorkbookFile } from './book-store';

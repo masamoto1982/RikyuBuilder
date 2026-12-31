@@ -1,0 +1,41 @@
+name: 品質 Issue
+description: 検証の不足、手順からの逸脱、品質の欠陥を記録する
+title: "[品質] "
+body:
+  - type: input
+    id: area
+    attributes:
+      label: 影響する場所
+      placeholder: 計算エンジン、保存、言語アダプタ、画面、文書、CI など
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: 品質レベル
+      description: 意味は docs/quality/QUALITY_POLICY.md にあります
+      options: [QL-A, QL-B, QL-C, QL-D]
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 起きていること
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: あるべき状態
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 証拠
+      description: 再現の手順、ログ、テストの出力、CI の URL、画面の写し
+  - type: textarea
+    id: traceability
+    attributes:
+      label: 関わる要件と検証
+      description: RB-REQ / RB-VER の ID

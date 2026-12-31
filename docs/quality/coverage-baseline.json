@@ -1,0 +1,375 @@
+{
+  "_comment": "Branches and lines covered, of those counted, in each file implementing a QL-A or QL-B requirement. No figure may fall: scripts/check-coverage-ratchet.mjs.",
+  "files": {
+    "src/entry/main.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 34
+      },
+      "lines": {
+        "covered": 0,
+        "count": 94
+      }
+    },
+    "src/guests/ajisai/ajisai-guest.ts": {
+      "branches": {
+        "covered": 109,
+        "count": 119
+      },
+      "lines": {
+        "covered": 144,
+        "count": 151
+      }
+    },
+    "src/guests/lua/lua-guest.ts": {
+      "branches": {
+        "covered": 94,
+        "count": 107
+      },
+      "lines": {
+        "covered": 111,
+        "count": 116
+      }
+    },
+    "src/guests/lua/lua-lexer.ts": {
+      "branches": {
+        "covered": 97,
+        "count": 106
+      },
+      "lines": {
+        "covered": 85,
+        "count": 94
+      }
+    },
+    "src/guests/lua/lua-runtime.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 0
+      },
+      "lines": {
+        "covered": 7,
+        "count": 7
+      }
+    },
+    "src/guests/lua/start-lua.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 0
+      },
+      "lines": {
+        "covered": 0,
+        "count": 2
+      }
+    },
+    "src/guests/scheme/scheme-guest.ts": {
+      "branches": {
+        "covered": 146,
+        "count": 200
+      },
+      "lines": {
+        "covered": 194,
+        "count": 214
+      }
+    },
+    "src/guests/scheme/scheme-lexer.ts": {
+      "branches": {
+        "covered": 152,
+        "count": 239
+      },
+      "lines": {
+        "covered": 184,
+        "count": 252
+      }
+    },
+    "src/guests/scheme/start-scheme.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 0
+      },
+      "lines": {
+        "covered": 0,
+        "count": 2
+      }
+    },
+    "src/platform/index.ts": {
+      "branches": {
+        "covered": 8,
+        "count": 12
+      },
+      "lines": {
+        "covered": 7,
+        "count": 13
+      }
+    },
+    "src/platform/tauri.ts": {
+      "branches": {
+        "covered": 2,
+        "count": 10
+      },
+      "lines": {
+        "covered": 8,
+        "count": 22
+      }
+    },
+    "src/platform/web.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 4
+      },
+      "lines": {
+        "covered": 2,
+        "count": 34
+      }
+    },
+    "src/rikyu-builder/app.ts": {
+      "branches": {
+        "covered": 9,
+        "count": 73
+      },
+      "lines": {
+        "covered": 12,
+        "count": 152
+      }
+    },
+    "src/rikyu-builder/book-store.ts": {
+      "branches": {
+        "covered": 51,
+        "count": 79
+      },
+      "lines": {
+        "covered": 64,
+        "count": 122
+      }
+    },
+    "src/rikyu-builder/card-history.ts": {
+      "branches": {
+        "covered": 9,
+        "count": 11
+      },
+      "lines": {
+        "covered": 20,
+        "count": 20
+      }
+    },
+    "src/rikyu-builder/card-model.ts": {
+      "branches": {
+        "covered": 1368,
+        "count": 1535
+      },
+      "lines": {
+        "covered": 1183,
+        "count": 1201
+      }
+    },
+    "src/rikyu-builder/code-editor.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 47
+      },
+      "lines": {
+        "covered": 0,
+        "count": 100
+      }
+    },
+    "src/rikyu-builder/dom.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 12
+      },
+      "lines": {
+        "covered": 6,
+        "count": 21
+      }
+    },
+    "src/rikyu-builder/draw-items.ts": {
+      "branches": {
+        "covered": 172,
+        "count": 224
+      },
+      "lines": {
+        "covered": 167,
+        "count": 194
+      }
+    },
+    "src/rikyu-builder/drawing.ts": {
+      "branches": {
+        "covered": 182,
+        "count": 230
+      },
+      "lines": {
+        "covered": 285,
+        "count": 312
+      }
+    },
+    "src/rikyu-builder/effects.ts": {
+      "branches": {
+        "covered": 296,
+        "count": 400
+      },
+      "lines": {
+        "covered": 194,
+        "count": 233
+      }
+    },
+    "src/rikyu-builder/guest-language.ts": {
+      "branches": {
+        "covered": 3,
+        "count": 3
+      },
+      "lines": {
+        "covered": 2,
+        "count": 2
+      }
+    },
+    "src/rikyu-builder/icons.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 2
+      },
+      "lines": {
+        "covered": 2,
+        "count": 7
+      }
+    },
+    "src/rikyu-builder/json-values.ts": {
+      "branches": {
+        "covered": 59,
+        "count": 67
+      },
+      "lines": {
+        "covered": 105,
+        "count": 107
+      }
+    },
+    "src/rikyu-builder/panel.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 78
+      },
+      "lines": {
+        "covered": 5,
+        "count": 194
+      }
+    },
+    "src/rikyu-builder/popup-menu.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 109
+      },
+      "lines": {
+        "covered": 5,
+        "count": 191
+      }
+    },
+    "src/rikyu-builder/range-input.ts": {
+      "branches": {
+        "covered": 89,
+        "count": 111
+      },
+      "lines": {
+        "covered": 88,
+        "count": 89
+      }
+    },
+    "src/rikyu-builder/rule-sounds.ts": {
+      "branches": {
+        "covered": 14,
+        "count": 56
+      },
+      "lines": {
+        "covered": 23,
+        "count": 86
+      }
+    },
+    "src/rikyu-builder/same-value.ts": {
+      "branches": {
+        "covered": 33,
+        "count": 48
+      },
+      "lines": {
+        "covered": 18,
+        "count": 22
+      }
+    },
+    "src/rikyu-builder/sample-link.ts": {
+      "branches": {
+        "covered": 6,
+        "count": 7
+      },
+      "lines": {
+        "covered": 9,
+        "count": 9
+      }
+    },
+    "src/rikyu-builder/serial-ports.ts": {
+      "branches": {
+        "covered": 46,
+        "count": 66
+      },
+      "lines": {
+        "covered": 76,
+        "count": 80
+      }
+    },
+    "src/rikyu-builder/sheet-engine.ts": {
+      "branches": {
+        "covered": 299,
+        "count": 323
+      },
+      "lines": {
+        "covered": 251,
+        "count": 252
+      }
+    },
+    "src/rikyu-builder/table-values.ts": {
+      "branches": {
+        "covered": 122,
+        "count": 144
+      },
+      "lines": {
+        "covered": 159,
+        "count": 160
+      }
+    },
+    "src/rikyu-builder/time-values.ts": {
+      "branches": {
+        "covered": 165,
+        "count": 189
+      },
+      "lines": {
+        "covered": 201,
+        "count": 205
+      }
+    },
+    "src/rikyu-builder/value-display.ts": {
+      "branches": {
+        "covered": 200,
+        "count": 226
+      },
+      "lines": {
+        "covered": 195,
+        "count": 198
+      }
+    },
+    "src/rikyu-builder/workspace.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 4121
+      },
+      "lines": {
+        "covered": 11,
+        "count": 5020
+      }
+    },
+    "src/wasm-interpreter-types.ts": {
+      "branches": {
+        "covered": 15,
+        "count": 15
+      },
+      "lines": {
+        "covered": 10,
+        "count": 10
+      }
+    }
+  }
+}

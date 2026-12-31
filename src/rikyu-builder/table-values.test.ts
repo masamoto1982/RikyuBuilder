@@ -1,3 +1,5 @@
+// RB-VER-005-E (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import { columnNames, parseDelimited, pasteInto, rowsInSight, setSquare, squareValue, TABLE_ROW_PX, tableBox, tableColumnWidths, tableFileText, tableValue, tableView, typedNumber, viewSquareText, widestRow } from './table-values';
 import type { GuestValue } from './guest-language';

@@ -1,3 +1,5 @@
+// RB-VER-005-C (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import type { GuestValue } from './guest-language';
 import { evaluateShapes, isPlainText, type EngineShape } from './sheet-engine';

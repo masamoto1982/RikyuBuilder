@@ -1,3 +1,5 @@
+// RB-VER-001-D (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // States moved on in waves (Rikyu Builder specification, Sheet): a state
 // whose Next value reaches a used input through formula shapes moves with
 // it, and a state that reads a state the use changed moves in the wave
