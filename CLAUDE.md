@@ -21,4 +21,5 @@ Rikyu Builder は「配置可能な計算式アプリ」。シェイプを自由
 ## 検証で使うコマンド
 
 - `npm run check`、`npm run lint`、`npm test`、`npm run check:file-size`、`npm run build`
+- デスクトップ版（Tauri、`src-tauri/`）：`npm run tauri:dev`、`npm run tauri:build`。版は `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` でそろえる
 - `npm run dev` で http://localhost:3000。リファレンスのサンプルは「Rikyu Builderで開く」で新しいプロジェクトとして開く。サンプルのシェイプ名や文字列に Ajisai のワード（order、over、record、now など）を使わない。

@@ -3,7 +3,8 @@
 Rikyu Builder itself is licensed under the MIT License (see [`LICENSE`](LICENSE)).
 
 This document lists the software that Rikyu Builder **redistributes**: the
-components that ship inside its built web bundle and `public/vendor/`.
+components that ship inside its built web bundle and `public/vendor/`, and
+the Tauri desktop binary.
 Build-time-only tools that are **not** redistributed are listed at the end.
 
 ---
@@ -96,6 +97,26 @@ that author's name.
 
 ---
 
+## Desktop application (shipped in the Tauri binary)
+
+The desktop build links the following crates. Each is dual-licensed
+**MIT OR Apache-2.0** unless noted; the canonical license texts are those
+published with each crate on <https://crates.io> / its source repository.
+
+| Component | License (SPDX) |
+| --- | --- |
+| `tauri`, `tauri-build` | MIT OR Apache-2.0 |
+| `tauri-plugin-fs` | MIT OR Apache-2.0 |
+| `tauri-plugin-dialog` | MIT OR Apache-2.0 |
+| `tauri-plugin-store` | MIT OR Apache-2.0 |
+| `@tauri-apps/api`, `@tauri-apps/plugin-*` (JS) | MIT OR Apache-2.0 |
+
+To regenerate an authoritative, transitive attribution list for the Rust side,
+run [`cargo-about`](https://github.com/EmbarkStudios/cargo-about) against
+`src-tauri/Cargo.lock`.
+
+---
+
 ## Build-time only (NOT redistributed)
 
 These are `devDependencies` / build tooling. Their own code is not included in
@@ -107,4 +128,5 @@ any shipped artifact. Listed here for completeness only.
 | Vitest | MIT |
 | TypeScript | Apache-2.0 |
 | ESLint, `@typescript-eslint/*` | MIT |
+| `@tauri-apps/cli` | MIT OR Apache-2.0 |
 | `@types/node` | MIT |

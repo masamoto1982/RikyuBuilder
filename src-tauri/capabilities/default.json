@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for Rikyu Builder",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "fs:allow-app-read",
+    "fs:allow-app-write",
+    "dialog:allow-open",
+    "dialog:allow-save"
+  ],
+  "scope": {
+    "fs": [
+      "$APPDATA/rikyu-builder-workbook.json"
+    ]
+  }
+}
