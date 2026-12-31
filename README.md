@@ -13,6 +13,16 @@ same for every language.
 - Reference (Japanese): `public/docs/rikyu-builder/ja/index.html`
 - Licenses of what is redistributed: [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)
 
+## 版
+
+| 項目 | 値 |
+| --- | --- |
+| 実装の版 | 1.0.0-beta.1 |
+| 仕様の版 | 1.0.0-beta.1 (各版の変更は [`spec/CHANGELOG.md`](spec/CHANGELOG.md)) |
+| ビルド番号 | ビルドした日時 `YYYYMMDDHHMM`。起動画面に `版 · build 番号 · Ajisai の版` と出る |
+
+版の上げ方と品質保証の仕組みは [`docs/quality/`](docs/quality/QUALITY_POLICY.md) にあります。
+
 ## Develop
 
 ```sh
@@ -22,6 +32,7 @@ npm run check      # TypeScript
 npm run lint
 npm test           # Vitest
 npm run check:file-size
+npm run prove      # the exhaustive proofs (docs/quality/FORMAL_VERIFICATION.md)
 npm run build      # dist/, deployed to GitHub Pages from main
 ```
 

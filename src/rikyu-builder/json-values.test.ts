@@ -1,3 +1,5 @@
+// RB-VER-005-D (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // JSON typed into a shape is that value for every language, numbers exact.
 
 import { describe, expect, it } from 'vitest';

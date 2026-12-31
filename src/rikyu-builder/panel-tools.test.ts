@@ -1,3 +1,5 @@
+// RB-VER-015-D (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import type { CanvasTools } from './workspace';
 import type { MenuEntry } from './popup-menu';

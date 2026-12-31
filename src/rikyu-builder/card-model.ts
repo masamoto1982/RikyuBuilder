@@ -1332,23 +1332,17 @@ export const restackCards = (cards: Card[], chosen: readonly Card[], how: Restac
         if (how === 'forward') order.reverse();
         for (const card of order) {
             const at = cards.indexOf(card);
-            if (how === 'forward') {
-                const past = cards.findIndex((other, index) => index > at && !isChosen(other) && touches(card, other));
-                if (past < 0) continue;
-                cards.splice(at, 1);
-                cards.splice(past, 0, card);
-            } else {
-                let past = -1;
-                for (let index = at - 1; index >= 0; index -= 1) {
-                    if (!isChosen(cards[index]!) && touches(card, cards[index]!)) {
-                        past = index;
-                        break;
-                    }
-                }
-                if (past < 0) continue;
-                cards.splice(at, 1);
-                cards.splice(past, 0, card);
-            }
+            const passes = (other: Card): boolean => !isChosen(other) && touches(card, other);
+            const past = how === 'forward'
+                ? cards.findIndex((other, index) => index > at && passes(other))
+                : cards.reduce((found, other, index) => (index < at && passes(other) ? index : found), -1);
+            if (past < 0) continue;
+            // The chosen cards on the way go with it, so that none of them passes another.
+            const from = Math.min(at, past);
+            const way = cards.slice(from, Math.max(at, past) + 1);
+            const moving = way.filter(isChosen);
+            const passed = way.filter((other) => !isChosen(other));
+            cards.splice(from, way.length, ...(how === 'forward' ? [...passed, ...moving] : [...moving, ...passed]));
         }
     }
     return cards.some((card, index) => card !== before[index]);

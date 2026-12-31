@@ -15,5 +15,16 @@ export default defineConfig({
         globals: false,
         dangerouslyIgnoreUnhandledErrors: false,
         passWithNoTests: false,
+        // Only `npm run test:coverage` measures. Istanbul counts from the
+        // source, so the figures scripts/check-coverage-ratchet.mjs compares
+        // are the same on every Node version; a file no test loads counts as
+        // 0% rather than going unlisted.
+        coverage: {
+            provider: 'istanbul',
+            include: ['src/**/*.ts'],
+            exclude: ['src/**/*.{test,proof}.ts', 'src/**/*.d.ts', 'src/proof-support.ts', 'src/guests/workbook-driver.ts'],
+            reporter: ['text-summary', 'json-summary', 'lcov', 'html'],
+            reportsDirectory: 'coverage/ts',
+        },
     },
 });

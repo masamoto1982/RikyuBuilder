@@ -1,3 +1,5 @@
+// RB-VER-009-A (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import type { GuestValue } from './guest-language';
 import { newCard, newSheet, readSavedBook, saveBook, SQUARE, type Card } from './card-model';

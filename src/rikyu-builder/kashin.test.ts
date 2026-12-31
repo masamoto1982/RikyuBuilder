@@ -1,3 +1,5 @@
+// RB-VER-015-B (docs/quality/TRACEABILITY_MATRIX.md)
+
 import { describe, expect, it } from 'vitest';
 import { newCard, newSheet, setCardText, type Card, type Sheet } from './card-model';
 import { connectionsOf, formulaParts } from './kashin';

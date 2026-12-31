@@ -125,7 +125,9 @@ any shipped artifact. Listed here for completeness only.
 | Tool | License |
 | --- | --- |
 | Vite | MIT |
-| Vitest | MIT |
+| Vitest, `@vitest/coverage-istanbul` | MIT |
+| fast-check | MIT |
+| linkedom | ISC |
 | TypeScript | Apache-2.0 |
 | ESLint, `@typescript-eslint/*` | MIT |
 | `@tauri-apps/cli` | MIT OR Apache-2.0 |

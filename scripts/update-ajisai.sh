@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# RB-VER-012-B (docs/quality/TRACEABILITY_MATRIX.md), as `--check`.
+#
 # Vendor Ajisai, the first of Rikyu Builder's formula languages, from its own
 # repository (https://github.com/masamoto1982/Ajisai), as Lua (wasmoon) and
 # Scheme (Chibi-Scheme) are vendored: Rikyu Builder builds none of it.

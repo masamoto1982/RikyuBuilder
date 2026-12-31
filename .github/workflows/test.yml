@@ -28,8 +28,46 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Tests
-        run: npm test
+      - name: Tests, with coverage
+        run: npm run test:coverage
+
+      - name: Coverage summary
+        run: npm run -s check:coverage-ratchet -- --summary >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/ts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: QL-A / QL-B coverage ratchet
+        # No file implementing a QL-A or QL-B requirement may lose coverage
+        # against docs/quality/coverage-baseline.json.
+        run: npm run check:coverage-ratchet
+
+      - name: Requirements, implementation and verification are linked
+        run: npm run check:traceability
+
+      - name: Every manifest declares the same version
+        run: npm run check:version-sync
+
+      - name: The specification moves with its version and changelog
+        # The base commit is fetched first; a base from before the lock checks
+        # only the tree's own consistency.
+        env:
+          SPEC_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$SPEC_BASE" ] && ! [[ "$SPEC_BASE" =~ ^0+$ ]]; then
+            git fetch --no-tags --depth=1 origin "$SPEC_BASE"
+            npm run check:spec-version -- --base "$SPEC_BASE"
+          else
+            npm run check:spec-version
+          fi
+
+      - name: The specification version rule's own tests
+        run: npm run test:scripts
 
       - name: File-size budget
         run: npm run check:file-size
@@ -41,3 +79,23 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  formal-verification:
+    # Every case of the spaces docs/quality/FORMAL_VERIFICATION.md lists, run
+    # on the shipped code.
+    name: Formal Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prove
+        run: npm run prove

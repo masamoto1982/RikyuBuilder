@@ -1,3 +1,5 @@
+// RB-VER-002-C (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // A number of many thousand digits is written as quickly as a short one
 // (試験 4 A-1): a denominator past 10^20 is in lowest terms and cannot be a
 // decimal of fifteen digits, so it is rounded at once, and what is written

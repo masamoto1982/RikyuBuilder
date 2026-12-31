@@ -1,3 +1,5 @@
+// RB-VER-007-A (docs/quality/TRACEABILITY_MATRIX.md)
+//
 // Sliders and knobs: a range read from its formula's value, and the value
 // at a notch, exact from exact bounds.
 

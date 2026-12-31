@@ -1,0 +1,21 @@
+# Rikyu Builder specification changelog
+
+What changed in each version of `SPECIFICATION.md`, newest first. Each entry
+opens with its kind:
+
+| Kind | Meaning | Version |
+| --- | --- | --- |
+| `breaking` | Something a workbook shows, or a person does, comes out otherwise | Takes a new version |
+| `compatible` | Something is added; no existing workbook comes out otherwise | Takes a new version |
+| `editorial` | The text changes and the app does not | No new version |
+
+`npm run check:spec-version` holds this file, `spec/version-lock.json`,
+`SPECIFICATION.md`, `README.md` and the Reference to one another
+(`scripts/lib/spec-version.mjs` states the rule). History from before
+Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
+under Presentation Profile.
+
+## 1.0.0-beta.1
+
+- **breaking** Sheet, Order — Bring forward and Send backward keep the order of the shapes chosen together among themselves. With `b` and `c` chosen, overlapping, and `b` alone overlapping `d`, in the order `b c d` from the back, Bring forward gave `c d b`, putting `b` over `c`; it gives `d b c`. (2027-01-01)
+- **editorial** The specification has a version of its own, from here on. (2027-01-01)
