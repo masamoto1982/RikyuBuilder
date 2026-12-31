@@ -25,6 +25,18 @@ npm run check:file-size
 npm run build      # dist/, deployed to GitHub Pages from main
 ```
 
+## Desktop app
+
+The same app as a Tauri 2 desktop app (`src-tauri/`), for use offline: the
+projects are kept in `rikyu-builder-workbook.json` in the app's data folder,
+and workbook files are saved and opened with the system's dialogs. Lua and
+Scheme ship inside the app, so nothing is fetched.
+
+```sh
+npm run tauri:dev    # needs Rust and the Tauri prerequisites for your OS
+npm run tauri:build  # installers in src-tauri/target/release/bundle/
+```
+
 ## The formula languages
 
 | Language | Runtime | Where |

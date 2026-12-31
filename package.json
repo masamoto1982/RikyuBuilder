@@ -7,6 +7,11 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
+    "tauri": "tauri",
+    "tauri:dev": "RB_BUILD_TARGET=tauri tauri dev",
+    "tauri:build": "RB_BUILD_TARGET=tauri tauri build",
+    "dev:tauri": "RB_BUILD_TARGET=tauri vite",
+    "build:tauri-frontend": "RB_BUILD_TARGET=tauri vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "lint": "eslint .",
@@ -18,10 +23,15 @@
     "check:ajisai": "bash ./scripts/update-ajisai.sh --check"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tauri-apps/plugin-store": "^2.5.1",
     "polygon-clipping": "0.15.7",
     "wasmoon": "1.16.0"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^20.11.0",
     "@typescript-eslint/eslint-plugin": "^8.60.0",
     "@typescript-eslint/parser": "^8.60.0",

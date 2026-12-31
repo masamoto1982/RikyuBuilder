@@ -10,3 +10,6 @@ Thumbs.db
 *.swp
 # scripts/update-ajisai.sh clones Ajisai here to build its WebAssembly
 .ajisai-build/
+# The desktop app's build output
+src-tauri/target/
+src-tauri/gen/

@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 
+// The desktop app (src-tauri/) builds with RB_BUILD_TARGET=tauri.
+const target = process.env.RB_BUILD_TARGET === 'tauri' ? 'tauri' : 'web';
+
 const json = (path: string): Record<string, string> =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
@@ -26,8 +29,9 @@ export default defineConfig({
       transformIndexHtml: (html) => html.replaceAll('%RB_BUILD_YEAR%', String(new Date().getFullYear()))
     }
   ],
-  base: './',
+  base: target === 'tauri' ? '/' : './',
   define: {
+    __RB_TARGET__: JSON.stringify(target),
     __RB_BUILD_TIMESTAMP__: JSON.stringify(buildTimestampLabel()),
     __RB_RELEASE_VERSION__: JSON.stringify(releaseVersion),
     __RB_AJISAI_VERSION__: JSON.stringify(`${ajisai.version} (${ajisai.commit.slice(0, 7)})`)
@@ -41,7 +45,12 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    sourcemap: true
+    sourcemap: true,
+    rollupOptions: {
+      // Resolved at runtime inside the Tauri WebView and never bundled:
+      // src/platform/tauri.ts imports them with `@vite-ignore`.
+      external: [/^@tauri-apps\//]
+    }
   },
   optimizeDeps: {
     exclude: ['./src/wasm/generated/ajisai_core.js']
