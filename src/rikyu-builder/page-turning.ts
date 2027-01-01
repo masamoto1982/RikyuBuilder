@@ -66,20 +66,6 @@ export const facesNext = (standing: readonly Orientation[], index: number): bool
     joinsNext(standing, index) &&
     standing.slice(0, index).filter((each) => each === 'portrait').length % 2 === 1;
 
-/** What is shown of the sheet at `index` while the workbook is presented: it and the one that faces it, or, `alone`, it alone. */
-export const openingOn = (index: number, standing: readonly Orientation[], alone: boolean): SheetView => ({
-    active: index,
-    beside: alone ? 0 : facesNext(standing, index) ? 1 : facesNext(standing, index - 1) ? -1 : 0
-});
-
-/** The opening `way` from the one `view` shows, on the first of its sheets; null past either end. */
-export const turnOpening = ({ active, beside }: SheetView, way: -1 | 1, standing: readonly Orientation[], alone: boolean): SheetView | null => {
-    const next = (way === 1 ? Math.max(active, active + beside) : Math.min(active, active + beside)) + way;
-    if (next < 0 || next >= standing.length) return null;
-    const opening = openingOn(next, standing, alone);
-    return openingOn(Math.min(next, next + opening.beside), standing, alone);
-};
-
 /** Where the sheets round the one worked on lie, in its own pixels from its left edge. All are of its size. */
 export interface SheetSpread {
     /** The stretch of what is whole in sight: the sheet worked on, and the one beside it. */

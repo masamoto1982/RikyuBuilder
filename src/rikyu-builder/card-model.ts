@@ -27,6 +27,10 @@ import { tableView, type TableGrid } from './table-values';
  * value is TRUE or FALSE, or a dropdown, whose value is the element of a
  * List (its options, a formula) last chosen.
  */
+/** Where a sheet is presented, other than on any screen: only on one lying wide, only on one standing high, or on none. */
+export const PRESENT_ON = ['wide', 'high', 'never'] as const;
+export type PresentOn = (typeof PRESENT_ON)[number];
+
 export type CellKind = 'formula' | 'text' | 'string' | 'checkbox' | 'dropdown' | 'board' | 'state' | 'button' | 'clock' | 'keys' | 'slider' | 'knob' | 'pad' | 'table' | 'serial';
 
 /**
@@ -266,6 +270,8 @@ export interface Card {
     children?: Card[];
     /** The shape it is inside, by id, on its sheet; none for a shape that lies on the page itself. */
     parent?: string;
+    /** A sheet's: which screens it is presented on (presenting.ts); any without it. */
+    presentOn?: PresentOn;
     /** The language its formulas, and its children's, are written in, by its name; without one, its parent's. */
     language?: string;
 }
@@ -1531,6 +1537,7 @@ export interface SavedCard {
     /** Its corners' radius in squares; `true`, as a workbook saved before there were steps has it, is one square. */
     readonly rounded?: number | boolean;
     readonly language?: string;
+    readonly presentOn?: PresentOn;
     /** The shapes inside it, saved as it is. */
     readonly children?: readonly SavedCard[];
 }
@@ -1596,6 +1603,7 @@ export const saveCards = (
         ...(card.groups && card.groups.length > 0 ? { groups: card.groups } : {}),
         ...(card.rounded ? { rounded: card.rounded } : {}),
         ...(card.language === undefined ? {} : { language: card.language }),
+        ...(card.presentOn === undefined ? {} : { presentOn: card.presentOn }),
         // A sheet's shapes are a flat list of their own; any other shape's are those that name it as `parent`.
         ...(card.children ? { children: saveCards(card.children, keep, nameOf) } : {}),
         ...(!card.children && all.some((each) => each.parent === card.id)
@@ -2414,6 +2422,8 @@ export const readSavedBook = (
             const sheet: Sheet = { ...(shape ?? makeSheet('', name, orientation, [])), id: makeId(), name, children };
             setOrientation(sheet, orientation);
             if (typeof fields.language === 'string') sheet.language = fields.language;
+            const presentOn = PRESENT_ON.find((each) => each === fields.presentOn);
+            if (presentOn) sheet.presentOn = presentOn;
             sheets.push(sheet);
             if (mended.size > 0) shapesMended.set(sheet, mended);
         }

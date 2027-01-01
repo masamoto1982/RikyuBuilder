@@ -163,12 +163,12 @@
     },
     "src/rikyu-builder/card-model.ts": {
       "branches": {
-        "covered": 1338,
-        "count": 1502
+        "covered": 1342,
+        "count": 1506
       },
       "lines": {
-        "covered": 1150,
-        "count": 1168
+        "covered": 1153,
+        "count": 1171
       }
     },
     "src/rikyu-builder/code-editor.ts": {
@@ -404,11 +404,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4262
+        "count": 4289
       },
       "lines": {
         "covered": 11,
-        "count": 5150
+        "count": 5169
       }
     },
     "src/wasm-interpreter-types.ts": {

@@ -25,7 +25,7 @@
 | **RB-REQ-017** | どの成果物も同じ版を名乗り、起動画面でビルドを見分けられる | `package.json`, `vite.config.ts`, `src-tauri/tauri.conf.json` | `scripts/check-version-sync.mjs` — RB-VER-017-A | QL-B |
 | **RB-REQ-018** | 画面は Rust の中核を一つの窓口から呼び、出荷する WebAssembly は `rust/` のソースから作ったものと同じである | `rust/src/bindings.rs`, `src/rikyu-builder/core.ts` | `scripts/build-core.sh` — RB-VER-018-A | QL-A |
 | **RB-REQ-019** | 縦置きのシートは0.5枚ごとにめくれ、綴じ方向と見開きの組のとおりに並ぶ。横置きのシートは1枚だけで見え、1枚ずつめくれる | `src/rikyu-builder/page-turning.ts` | `src/rikyu-builder/page-turning.test.ts` — RB-VER-019-A<br>`e2e/turning.e2e.ts` — RB-VER-019-B | QL-C |
-| **RB-REQ-020** | 作品だけの表示は、横置きを1枚ずつ、縦置きを見開きでめくり、ワークブックを変えない | `src/rikyu-builder/presenting.ts` | `src/rikyu-builder/presenting.test.ts` — RB-VER-020-A<br>`e2e/presenting.e2e.ts` — RB-VER-020-B | QL-C |
+| **RB-REQ-020** | 作品だけの表示は、横置きを1枚ずつ、縦置きを見開きでめくり、その画面に見せると決めたシートだけを見せ、ワークブックを変えない | `src/rikyu-builder/presenting.ts` | `src/rikyu-builder/presenting.test.ts` — RB-VER-020-A<br>`e2e/presenting.e2e.ts` — RB-VER-020-B | QL-C |
 
 ## 要件に結び付けないファイル
 

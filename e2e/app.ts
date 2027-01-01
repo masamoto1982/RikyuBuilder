@@ -23,6 +23,7 @@ export interface SheetOf {
     readonly language?: string;
     /** Whether its page stands high rather than wide. */
     readonly high?: boolean;
+    readonly presentOn?: 'wide' | 'high' | 'never';
     readonly shapes: readonly Shape[];
 }
 
@@ -39,8 +40,8 @@ export const workbookFile = (sheets: readonly SheetOf[]): unknown => ({
         format: 2,
         grid: SQUARE,
         book: {
-            children: sheets.map(({ name, language, high, shapes }) => ({
-                name, rows: high ? 138 : 98, columns: high ? 98 : 138, ...(language ? { language } : {}),
+            children: sheets.map(({ name, language, high, presentOn, shapes }) => ({
+                name, rows: high ? 138 : 98, columns: high ? 98 : 138, ...(language ? { language } : {}), ...(presentOn ? { presentOn } : {}),
                 children: shapes.map((each) => ({ rows: 6, columns: 16, corners: 4, cell: null, ...each }))
             }))
         },
