@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.6</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.7</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -342,7 +342,9 @@
 
                 <section id="lines" class="ref-page">
                     <h2><span class="secnum">2.3</span> 線</h2>
-                    <p>線はシェイプではありません。2つのシェイプがどう関わっているかを示すもので、常にちょうど2つのシェイプをつなぎます。名前も式も持たず、式やエフェクトから読まれることも動かされることもありません。</p>
+                    <p>線には2種類あります。2つのシェイプをつなぐ線と、手で描く自由な線です。どちらもシェイプではないので、名前も式も持たず、式やエフェクトから読まれることも動かされることもありません。</p>
+                    <h3>シェイプをつなぐ線</h3>
+                    <p>2つのシェイプがどう関わっているかを示すもので、常にちょうど2つのシェイプをつなぎます。</p>
                     <ul class="ref-list">
                         <li><strong>作る</strong>: ちょうど2つのシェイプを選んでシェイプメニューの「新しい線」(New line)を選ぶか、空のキャンバスのメニューの「新しい線」のあと、2つのシェイプを順に押します(ドラッグでも)。右クリックか<code>Escape</code>でやめます。</li>
                         <li><strong>1組に1本</strong>: 同じ2つのシェイプを結ぶ線は1本だけです。</li>
@@ -350,6 +352,15 @@
                         <li><strong>一度だけ曲がる</strong>: 線は、2点の間に吊った紐のように一度だけ曲がる放物線で、S字にはなりません。シェイプを動かすと追いかけます。</li>
                         <li><strong>スタイル</strong>: 線の色・太さ・種類と、「矢印」(Arrowheads、なし・始点・終点・両端)を選べます。</li>
                         <li><strong>つなぎ替えない</strong>: 線の端をほかのシェイプへ移すことはできません。消して新しく作ります。シェイプを消すと、その線も消えます。</li>
+                    </ul>
+                    <h3>線を描く</h3>
+                    <p>空のキャンバスのメニューの「線を描く」(Draw a line)で、手で線を描きます。1回選ぶごとに1本描けます。</p>
+                    <ul class="ref-list">
+                        <li><strong>一筆で描く</strong>: ドラッグすると、離すまでが1本になります。指でも描け、描いているあいだページは動きません。1.5ピクセルまでの手の震えは取り除かれます。</li>
+                        <li><strong>点で描く</strong>: クリックすると、方眼に合わせた点を1つずつ置きます。ダブルクリック、最後の点をもう一度クリック、<code>Enter</code>、右クリックのどれかで終わります。<code>Backspace</code>は最後の点を取り消し、<code>Escape</code>は何も作らずにやめます。</li>
+                        <li><strong>閉じると図形</strong>: 始点から画面上で10ピクセル以内に戻ると、始点の印が塗りつぶされます。そこで終えるとその形のシェイプになり、塗り・名前・式を持てます。</li>
+                        <li><strong>離れて終えると自由な線</strong>: どのシェイプにもつながらない線になります。シェイプに吸いつかず、近くのシェイプを動かしても消しても、そのまま残ります。</li>
+                        <li><strong>自由な線を直す</strong>: 色・太さ・種類・矢印は、つなぐ線と同じメニューで変えます。移動、ハンドルでの伸縮、回転、反転、整列、重ね順、グループ化、コピー、複製、削除は、シェイプと同じです。</li>
                     </ul>
                 </section>
 
@@ -1227,6 +1238,7 @@
                             <tr><td><code>Ctrl+E</code></td><td>開発モードと運用モードを切り替える。</td></tr>
                             <tr><td><code>Ctrl+X</code> / <code>Ctrl+C</code> / <code>Ctrl+V</code></td><td>シェイプの切り取り / コピー / 貼り付け。</td></tr>
                             <tr><td><code>Delete</code>・<code>Backspace</code></td><td>選んだシェイプや線を削除する(式や文字の入った値のシェイプが1つだけなら中身を空にする)。</td></tr>
+                            <tr><td><code>Enter</code> / <code>Backspace</code> / <code>Escape</code></td><td>線を描いているとき、そこで終える / 最後の点を取り消す / 何も作らずにやめる。</td></tr>
                             <tr><td><code>Ctrl+G</code> / <code>Ctrl+Shift+G</code></td><td>グループ化 / グループ解除。</td></tr>
                             <tr><td><code>Ctrl+]</code> / <code>Ctrl+[</code>(<code>Shift</code>で最前面・最背面)</td><td>前面へ / 背面へ。</td></tr>
                             <tr><td>矢印キー</td><td>選んだシェイプを1目動かす。スライダーなどでは値を1刻み動かす。表ではマスを選ぶ。</td></tr>

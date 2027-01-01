@@ -230,16 +230,21 @@ export const ARROWS: readonly Arrows[] = ['none', 'start', 'end', 'both'];
 export const ARROW_NAMES: Readonly<Record<Arrows, string>> = { none: 'None', start: 'At the start', end: 'At the end', both: 'At both ends' };
 
 /**
- * A line: its points within its box, start first, and its arrowheads; it
- * may start or end on a shape (`from`, `to`, by the shape's id), and then
- * that end stays on the shape's outline wherever the shape goes.
+ * A line: its points within its box, start first, and its arrowheads. A
+ * connector starts and ends on a shape (`from`, `to`, by the shape's id), and
+ * each end stays on the shape's outline wherever the shape goes. A free line
+ * (`free`), drawn by hand, is on no shape: it stays where it is put.
  */
 export interface CardLine {
     readonly points: Ring;
     readonly arrows: Arrows;
     readonly from?: string;
     readonly to?: string;
+    readonly free?: true;
 }
+
+/** Whether `card` is a line that joins two shapes, not one drawn free: it lies where they put it, and is not moved, turned or copied by itself. */
+export const isConnector = (card: Pick<Card, 'line'>): boolean => card.line !== undefined && !card.line.free;
 
 /** The point the arrowheads of a line `width` pixels wide reach back from its end, in pixels. */
 export const arrowLength = (width: number): number => 6 + 3 * Math.max(1, width);
@@ -436,18 +441,19 @@ const endShape = (line: Card, cards: readonly Card[], id: string | undefined): C
 
 /**
  * Whether `line` (a line card of `cards`, its sheet's) joins two shapes of
- * them. A line shows how one shape stands to another, so it is only ever
- * between two: one that does not is dropped (dropLooseLines).
+ * them. A connector shows how one shape stands to another, so it is only ever
+ * between two: one that does not is dropped (dropLooseLines). A free line
+ * joins none, so it is never laid again (routeLine).
  */
 export const joinsTwo = (line: Card, cards: readonly Card[]): boolean => {
     const own = line.line;
-    if (!own || own.from === own.to) return false;
+    if (!own || own.free || own.from === own.to) return false;
     return endShape(line, cards, own.from) !== undefined && endShape(line, cards, own.to) !== undefined;
 };
 
-/** `cards` (one sheet's) without the lines that do not join two of its shapes, as their shape is deleted. */
+/** `cards` (one sheet's) without the connectors that do not join two of its shapes, as their shape is deleted; free lines stay. */
 export const dropLooseLines = (cards: readonly Card[]): Card[] =>
-    cards.filter((card) => !card.line || joinsTwo(card, cards));
+    cards.filter((card) => !isConnector(card) || joinsTwo(card, cards));
 
 /**
  * Lays `line` (a line card of `cards`, its sheet's) between the two shapes
