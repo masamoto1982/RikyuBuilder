@@ -60,6 +60,7 @@ export const ICONS = {
     kind: '<path d="M4 5h16v14H4zM8 10l2 2 4-4"/>',
     names: '<path d="M4 8h8M4 12h12M4 16h6"/>',
     grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>',
+    rightBound: '<path d="M4 4h16v16H4zM12 4v16M9 9l-3 3 3 3"/>',
     ops: '<path d="M8 5v14l11-7z"/>',
     // The panel's own: rename a project, and close or open the panel.
     rename: '<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>',

@@ -361,6 +361,16 @@
         "count": 241
       }
     },
+    "src/rikyu-builder/sheet-neighbours.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 12
+      },
+      "lines": {
+        "covered": 1,
+        "count": 30
+      }
+    },
     "src/rikyu-builder/table-values.ts": {
       "branches": {
         "covered": 103,
@@ -394,11 +404,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4121
+        "count": 4185
       },
       "lines": {
         "covered": 11,
-        "count": 5020
+        "count": 5097
       }
     },
     "src/wasm-interpreter-types.ts": {

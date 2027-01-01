@@ -21,6 +21,8 @@ export interface Shape {
 export interface SheetOf {
     readonly name: string;
     readonly language?: string;
+    /** Whether its page stands high rather than wide. */
+    readonly high?: boolean;
     readonly shapes: readonly Shape[];
 }
 
@@ -37,8 +39,8 @@ export const workbookFile = (sheets: readonly SheetOf[]): unknown => ({
         format: 2,
         grid: SQUARE,
         book: {
-            children: sheets.map(({ name, language, shapes }) => ({
-                name, rows: 98, columns: 138, ...(language ? { language } : {}),
+            children: sheets.map(({ name, language, high, shapes }) => ({
+                name, rows: high ? 138 : 98, columns: high ? 98 : 138, ...(language ? { language } : {}),
                 children: shapes.map((each) => ({ rows: 6, columns: 16, corners: 4, cell: null, ...each }))
             }))
         },
@@ -100,7 +102,7 @@ export class App {
     async drag(from: Locator, columns: number, rows: number): Promise<void> {
         const box = (await from.boundingBox())!;
         const scale = await from.evaluate((element) => {
-            const sheet = element.closest('section')!;
+            const sheet = element.closest<HTMLElement>('.canvas-surface')!;
             return sheet.getBoundingClientRect().width / parseFloat(sheet.style.width);
         });
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -151,6 +153,15 @@ export class App {
 
     /** The name of the sheet shown, and its place among them. */
     get sheetShown(): Locator { return this.page.locator('.canvas-sheet-place-name'); }
+
+    /** Which sheets are whole in sight, of how many: `1/3`, or `1–2/3` for two. */
+    get sheetsInSight(): Locator { return this.page.locator('.canvas-sheet-place-count'); }
+    /** The pages drawn beside the one worked on. */
+    get sheetsBeside(): Locator { return this.page.locator('.canvas-neighbour'); }
+
+    async turn(way: 'Next sheet' | 'Previous sheet'): Promise<void> {
+        await this.page.getByRole('button', { name: way, exact: true }).click();
+    }
 
     async goToSheet(name: string): Promise<void> {
         await this.page.locator('.canvas-sheet-place').click();

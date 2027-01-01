@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.3</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.4</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -171,9 +171,13 @@
                     <p>ページの縁には8ピクセル(1目)の内トンボがあり、シェイプはその内側にしか置けません。どの領域も同じ幅の内トンボを持つので、紙の端に何かが迫ることはありません。</p>
                     <h3>シートをめくる</h3>
                     <ul class="ref-list">
-                        <li>ページの上端の中央に、シートの位置を示すボタン(<code>2/5</code>など)があり、その左右の<code>‹</code>と<code>›</code>で前後のシートへめくります。最後のシートでは<code>›</code>が<code>+</code>になり、押すと後ろに新しいシートを足します。</li>
+                        <li>ページの上端の中央に、シートの位置を示すボタン(<code>2/5</code>など)があり、その左右の<code>‹</code>と<code>›</code>で前後のシートへめくります。最後のシートが1枚で見えているときは<code>›</code>が<code>+</code>になり、押すと後ろに新しいシートを足します。</li>
+                        <li><strong>縦置きのシートが続くところ</strong>は、本のように並びます。1回で0.5枚ずつめくれ、1枚が中央に来る位置と、2枚の境目が中央に来て両方が丸ごと見える位置が、交互に現れます。横置きのシート(新しいシートは横置きです)は1枚だけで見え、1枚ずつめくります。</li>
+                        <li>並んだシートでは、編集中のシートの左右に前後のシートが薄く見えます。押すとそのシートに移ります。2枚が丸ごと見えているときは、もう1枚のシェイプをそのまま押して選んだり動かしたりできます。</li>
+                        <li>空のキャンバスのメニューの「右綴じ」(Bind on the right)をオンにすると、縦書きの本や漫画のように右から左へシートが並び、めくるボタンとスワイプの向きも入れ替わります。この項目は、縦置きのシートが並ぶワークブックにだけ現れます。設定はワークブックに保存されます。</li>
+                        <li>組になるのは2枚目と3枚目、4枚目と5枚目で、隙間なく付きます。1枚目と、組でないシートのあいだには隙間が空き、そこがページをめくる場所です。横置きのシートは数に入りません。</li>
                         <li>キャンバスの下端のボタンは、表示中のシートの名前と位置(<code>Orders 3/5</code>など)を常に示します。押すとすべてのシートの一覧が出て、どれへでも直接移れます。</li>
-                        <li><code>Ctrl+PageUp</code>・<code>Ctrl+PageDown</code>で1枚ずつめくれます。タッチ画面では、キャンバスを横にスワイプしてもめくれます。</li>
+                        <li><code>Ctrl+PageUp</code>・<code>Ctrl+PageDown</code>でもめくれます。タッチ画面では、キャンバスを横にスワイプしてもめくれます。幅の狭いスマートフォンでは、前後のシートは見えず、1枚ずつめくります。</li>
                     </ul>
                     <p>新しいシートの名前は、ランダムな小文字5つです。名前に意味を持たせないのは、シートを足したり消したりしても名前が嘘にならないようにするためです。</p>
                     <h3>シートの裏面</h3>
@@ -1219,7 +1223,7 @@
                             <tr><td><code>Enter</code>・<code>Tab</code> / <code>Escape</code></td><td>書いたものを確定 / 取り消し。</td></tr>
                             <tr><td><code>Shift+Enter</code>・<code>Alt+Enter</code></td><td>式に改行を入れる。</td></tr>
                             <tr><td><code>Enter</code>・<code>Space</code></td><td>選んだチェックボックス、ボタン、ドロップダウン、クロックを操作する。</td></tr>
-                            <tr><td><code>Ctrl+PageUp</code> / <code>Ctrl+PageDown</code></td><td>前 / 次のシートへめくる。</td></tr>
+                            <tr><td><code>Ctrl+PageUp</code> / <code>Ctrl+PageDown</code></td><td>前 / 次のシートへめくる(縦置きのシートのあいだは0.5枚ずつ)。</td></tr>
                             <tr><td><code>Escape</code></td><td>メニューを1段ずつ閉じる。シートの裏面を表に戻す。開いたシェイプから1段上へ戻る。</td></tr>
                             <tr><td><code>Shift</code>+ハンドルのドラッグ</td><td>白銀比の段で大きさを変える。</td></tr>
                             <tr><td><code>Ctrl</code>・<code>Shift</code>+クリック</td><td>シェイプを選ぶものに足す・外す。</td></tr>

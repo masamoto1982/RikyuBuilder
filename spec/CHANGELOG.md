@@ -15,6 +15,12 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.4
+
+- **breaking** The app, sheets — Between two sheets next to each other that both stand high, a turn stops halfway, the joint of the two in the middle with both whole in sight. Each turn went to the next sheet. To or from a sheet lying wide, and on a phone, it still does. (2027-01-01)
+- **compatible** The app, sheets — Sheets standing high are drawn beside each other, the one before and the one after beside the one worked on, and a press on one works on it. (2027-01-01)
+- **compatible** The app, sheets — Bind on the right, in the empty canvas's menu while two sheets lie side by side, runs the sheets from right to left. (2027-01-01)
+
 ## 1.0.0-beta.3
 
 - **breaking** Where projects are kept — What cannot be read is never saved over. A kept workbook of a newer form, or of which no sheet can be read, was shown blank, and the next change was saved over it; a desktop file cut short, or of a newer app, was taken for no projects, and the next save replaced it with one. Each is now left as it is and told of. (2027-01-01)

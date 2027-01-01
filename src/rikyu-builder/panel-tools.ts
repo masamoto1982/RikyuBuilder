@@ -21,6 +21,8 @@ interface Slot {
     readonly icon?: string;
     /** Shows the item's own label (Ops mode, Dev mode) rather than the slot's. */
     readonly ownLabel?: boolean;
+    /** Left out, not greyed, where nothing offers it: it is for workbooks of one sort only. */
+    readonly onlyOffered?: boolean;
 }
 
 interface Section {
@@ -42,6 +44,7 @@ const SECTIONS: readonly Section[] = [
             { match: /^Turn .+ over$/u, label: 'Turn sheet over', icon: ICONS.flip },
             { match: /^Show names$/u, label: 'Show names', icon: ICONS.names },
             { match: /^Show grid$/u, label: 'Show grid', icon: ICONS.grid },
+            { match: /^Bind on the right$/u, label: 'Bind on the right', icon: ICONS.rightBound, onlyOffered: true },
             { match: /^(Ops|Dev) mode$/u, label: 'Ops mode', icon: ICONS.ops, ownLabel: true }
         ],
         also: /^(Go to sheet|Menu language)$/u
@@ -131,7 +134,8 @@ export interface LaidSection {
 
 /**
  * The sections and their buttons for what the menus offer: in the dev mode
- * every slot keeps its place, greyed when nothing offers it; in the ops
+ * every slot keeps its place, greyed when nothing offers it (but one for
+ * workbooks of one sort only); in the ops
  * mode, or on a sheet's back, only what is offered.
  */
 export const laySections = (tools: CanvasTools): LaidSection[] => {
@@ -147,7 +151,7 @@ export const laySections = (tools: CanvasTools): LaidSection[] => {
         for (const slot of section.slots) {
             const item = items.find((each) => !used.has(each) && slot.match.test(matched(each.label)));
             if (item) used.add(item);
-            if (item || keepSlots) buttons.push({ label: item && slot.ownLabel ? bare(item.label) : tr(slot.label), item: item ?? null, ...(slot.icon ? { icon: slot.icon } : {}) });
+            if (item || (keepSlots && !slot.onlyOffered)) buttons.push({ label: item && slot.ownLabel ? bare(item.label) : tr(slot.label), item: item ?? null, ...(slot.icon ? { icon: slot.icon } : {}) });
         }
         for (const item of items) {
             if (used.has(item) || homeOf(item) !== section.name) continue;

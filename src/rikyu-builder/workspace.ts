@@ -12,6 +12,8 @@
 // which asks the workbook's guest language, in turn with runs.
 
 import { isGuestError, type GuestCatalog, type GuestExamples, type GuestLanguage, type GuestValue, type Notation } from './guest-language';
+import { anyJoined, heldView, layOut, turnView, viewOn, type SheetSpread, type SheetView } from './page-turning';
+import { sheetNeighbours } from './sheet-neighbours';
 import { composing, el, keepInWindow, readDeviceSetting, SVG_NS, writeDeviceSetting } from './dom';
 import { ICONS, strokeIcon } from './icons';
 import { openCodeEditor } from './code-editor';
@@ -633,7 +635,9 @@ export const createWorkspace = (
     const scroller = el('article', 'canvas-scroll');
     scroller.tabIndex = 0;
     const surface = el('section', 'canvas-surface');
-    scroller.append(surface);
+    // The sheets before and after the shown one, drawn beside it (page-turning.ts).
+    const neighbours = sheetNeighbours();
+    scroller.append(neighbours.layer, surface);
     // The sheets are turned through as pages are: a button either side of
     // the sheet's place goes to the one before or after it (a swipe does
     // too), and after the last the button adds a sheet. A sheet is named, stood and
@@ -649,7 +653,7 @@ export const createWorkspace = (
     // edge; pressed, it lists every sheet to go straight to any of them.
     const sheetPlace = el('button', 'canvas-sheet-place');
     sheetPlace.type = 'button';
-    sheetPlace.title = 'Go to another sheet (Ctrl+PageUp / Ctrl+PageDown turn one sheet)';
+    sheetPlace.title = 'Go to another sheet (Ctrl+PageUp / Ctrl+PageDown turn the sheets)';
     sheetPlace.setAttribute('aria-haspopup', 'menu');
     // The chosen shape's connections, as 仮身 at the canvas's foot: what it
     // reads, what reads it, what it drives, what drives it.
@@ -1103,8 +1107,7 @@ export const createWorkspace = (
         return where?.children.find((card) => card.name.toUpperCase() === own)?.image ?? null;
     };
     /** The shown sheet's shapes as their effects drive them, back to front. */
-    const shownCards = (): Card[] => {
-        const reader = sheet();
+    const shownCards = (reader: Sheet = sheet()): Card[] => {
         return drivenOrder(reader.children.filter(inOpened), driven.drives).map((card) => drivenCard(card, driven.drives.get(card.id), imageOf(reader)));
     };
 
@@ -1722,15 +1725,21 @@ export const createWorkspace = (
 
     /** Writes the cards' values on their cells: only those of `only`, or every one. */
     const paintValues = (only?: ReadonlySet<string>): void => {
-        const cards = new Map(sheet().children.map((card) => [card.id, card]));
+        // A card on a sheet not in sight is painted when its sheet is drawn.
+        unpainted = new Set();
+        paintCells(surface, sheet(), only);
+        for (const { index, surface: beside } of neighbours.pages()) if (sheets[index]) paintCells(beside, sheets[index], only);
+        paintFormulaBar();
+    };
+    /** Writes the values of `of`'s shapes (those of `only`, or all) on `on`, the page it is drawn on. */
+    const paintCells = (on: HTMLElement, of: Sheet, only?: ReadonlySet<string>): void => {
+        const cards = new Map(of.children.map((card) => [card.id, card]));
         const cells = only
             ? [...only].flatMap((id) => {
-                const cell = cards.has(id) ? surface.querySelector<HTMLElement>(`.card-cell[data-card="${CSS.escape(id)}"]`) : null;
+                const cell = cards.has(id) ? on.querySelector<HTMLElement>(`.card-cell[data-card="${CSS.escape(id)}"]`) : null;
                 return cell ? [cell] : [];
             })
-            : surface.querySelectorAll<HTMLElement>('.card-cell');
-        // A card on another sheet is painted when its sheet is drawn.
-        unpainted = new Set();
+            : on.querySelectorAll<HTMLElement>('.card-cell');
         for (const cell of cells) {
             const card = cards.get(cell.dataset.card ?? '');
             const shown = cell.querySelector<HTMLElement>('.card-cell-value');
@@ -1800,7 +1809,6 @@ export const createWorkspace = (
                 paintValue(cell, shown, result.value, card.style);
             }
         }
-        paintFormulaBar();
     };
 
     // ── Drawing ──────────────────────────────────────────────────────────────
@@ -1834,6 +1842,7 @@ export const createWorkspace = (
         const panel = workspaceAreas.querySelector<HTMLElement>(':scope > .panel.is-closed');
         return workspaceAreas.clientHeight - (panel?.offsetHeight ?? 0);
     };
+    const isNarrow = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(width <= 768px)').matches;
     const sizeSurface = (): void => {
         let { width, height } = page();
         // A sheet's back fits what shows of the canvas, so its corners, where
@@ -1846,6 +1855,13 @@ export const createWorkspace = (
         surface.style.width = `${width}px`;
         surface.style.height = `${height}px`;
         surface.dataset.orientation = orientationOf(sheet());
+        laid = sheetsInSight();
+        const { sight } = laid;
+        // The room the sheet beside it takes, so the two lie in the middle of the canvas together.
+        surface.style.margin = [0, sight.x + sight.width - width, 0, -sight.x].map((each) => `${flipped ? 0 : each}px`).join(' ');
+        if (!flipped) ({ width } = sight);
+        // Two sheets side by side may be drawn smaller than one is, as both are to be seen whole.
+        const least = beside === 0 ? 0.5 : 0.2;
         // An opened shape is enlarged to fill what shows of the canvas, as a sheet's page does, up to six times its size.
         const at = flipped ? null : openShape();
         const room = 2 * 32;
@@ -1855,10 +1871,10 @@ export const createWorkspace = (
         // until the whole of it shows, never smaller than half; on a phone
         // it keeps its size and the canvas scrolls.
         const fixed = flipped || isNarrow() || scroller.clientWidth === 0;
-        const wholeFit = fixed ? 1 : Math.max(0.5, Math.min(1, (scroller.clientWidth - room) / width, (canvasHeight() - roomDown) / height));
+        const wholeFit = fixed ? 1 : Math.max(least, Math.min(1, (scroller.clientWidth - room) / width, (canvasHeight() - roomDown) / height));
         // Fitted as chosen beside the sheet's place (U-08): whole, as above; the page's width filling the canvas's; or its own size.
         const fit = fixed ? 1
-            : fitting === 'width' ? Math.max(0.5, Math.min(PINCH_MOST, (scroller.clientWidth - room) / width))
+            : fitting === 'width' ? Math.max(least, Math.min(PINCH_MOST, (scroller.clientWidth - room) / width))
                 : fitting === 'actual' ? 1 : wholeFit;
         if (at) zoom = Math.max(1, Math.min(6, (scroller.clientWidth - room) / cardRect(at).width, (canvasHeight() - room) / cardRect(at).height));
         else if (flipped || scroller.clientWidth === 0) zoom = 1;
@@ -1874,11 +1890,32 @@ export const createWorkspace = (
         zoomBtn.setAttribute('aria-label', `Zoom ${Math.round(zoom * 100)}%: choose how the page fits`);
         // Name tags keep their size on the screen (.card-name-tag).
         surface.style.setProperty('--zoom', String(zoom));
+        neighbours.place(laid.others, page(), surface, zoom);
         placeFoot();
+    };
+    /** Which sheet beside the shown one is whole in sight with it, if any (page-turning.ts). */
+    let beside: SheetView['beside'] = 0;
+    /** Whether the sheets run to the left, as the pages of a book bound on the right do, a setting the workbook keeps. */
+    let rightBound = false;
+    /** Where the sheets round the shown one lie, as last laid out. */
+    let laid: SheetSpread = { sight: { x: 0, width: 0 }, others: [] };
+    /** On a phone two sheets do not fit: each is shown alone, and turned whole. */
+    const showsNeighbours = (): boolean => !flipped && !openShape() && !isNarrow();
+    const sheetsInSight = (): SheetSpread => {
+        ({ beside } = heldView({ active, beside: isNarrow() ? 0 : beside }, sheets.map(orientationOf)));
+        const { width } = page();
+        return showsNeighbours() ? layOut({ active, beside }, sheets.map(orientationOf), width, rightBound) : { sight: { x: 0, width }, others: [] };
     };
     /** Centres the row of the sheet's place on what shows of the page, or on the canvas when none of it shows. */
     const placeFoot = (): void => {
-        const page = surface.getBoundingClientRect();
+        const shown = surface.getBoundingClientRect();
+        // With two sheets whole in sight, the middle is their joint's.
+        const { sight } = laid;
+        const page = flipped || beside === 0 ? shown : {
+            left: shown.left + sight.x * zoom,
+            right: shown.left + (sight.x + sight.width) * zoom,
+            top: shown.top
+        };
         const canvas = scroller.getBoundingClientRect();
         const from = Math.max(page.left, canvas.left);
         const to = Math.min(page.right, canvas.right);
@@ -1907,10 +1944,17 @@ export const createWorkspace = (
     if (typeof ResizeObserver !== 'undefined') {
         let seenWidth = -1;
         let seenHeight = -1;
+        let seenNarrow = isNarrow();
         new ResizeObserver(() => {
             if ((scroller.clientWidth === seenWidth && scroller.clientHeight === seenHeight) || sheets.length === 0) return;
             seenWidth = scroller.clientWidth;
             seenHeight = scroller.clientHeight;
+            // Grown past a phone's width, or shrunk to it, the canvas shows the sheets beside, or no longer does.
+            if (isNarrow() !== seenNarrow) {
+                seenNarrow = !seenNarrow;
+                draw();
+                return;
+            }
             sizeSurface();
             paintTurns();
         }).observe(scroller);
@@ -1981,7 +2025,7 @@ export const createWorkspace = (
         readonly element: HTMLElement;
         readonly key: string;
     }
-    /** The shown sheet's shapes as last drawn, by card id. */
+    /** The shapes in sight as last drawn, the shown sheet's and those beside it, by card id. */
     let drawn = new Map<string, Drawn>();
     /** Marks a gesture leaves on an element for a moment; an element wearing one is drawn afresh. */
     const TRANSIENT = ['is-editing', 'is-resizing', 'is-moving'];
@@ -2280,15 +2324,20 @@ export const createWorkspace = (
      * inner trim is not drawn.
      */
     let showGrid = false;
-    const gridLayer = document.createElementNS(SVG_NS, 'svg');
-    gridLayer.setAttribute('class', 'canvas-grid');
-    gridLayer.setAttribute('aria-hidden', 'true');
-    let gridDrawn = '';
-    const paintGrid = (): void => {
-        const { width, height } = page();
-        const key = `${width}x${height}`;
-        if (key === gridDrawn) return;
-        gridDrawn = key;
+    /** The grid of a page standing as `orientation`, on `on`, the page's own layer for it, made the first time. */
+    const gridOn = (on: HTMLElement, orientation: Orientation): SVGSVGElement => {
+        const known = gridLayers.get(on);
+        if (known?.orientation === orientation) return known.layer;
+        const layer = gridOf(orientation);
+        gridLayers.set(on, { orientation, layer });
+        return layer;
+    };
+    const gridLayers = new WeakMap<HTMLElement, { readonly orientation: Orientation; readonly layer: SVGSVGElement }>();
+    const gridOf = (orientation: Orientation): SVGSVGElement => {
+        const gridLayer = document.createElementNS(SVG_NS, 'svg');
+        gridLayer.setAttribute('class', 'canvas-grid');
+        gridLayer.setAttribute('aria-hidden', 'true');
+        const { width, height } = pageRect(orientation);
         gridLayer.setAttribute('width', String(width));
         gridLayer.setAttribute('height', String(height));
         gridLayer.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -2297,7 +2346,7 @@ export const createWorkspace = (
             parts.push(`<line class="${kind}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`);
         };
         // Laid out from the inner trim, inside it, so whole blocks of 8 squares fill it and nothing is drawn at the edge.
-        const trim = pageTrim(orientationOf(sheet()));
+        const trim = pageTrim(orientation);
         const [left, top, right, bottom] = [trim.x, trim.y, width - trim.x, height - trim.y];
         const dots: string[] = [];
         for (let y = top + SQUARE; y < bottom; y += SQUARE) {
@@ -2309,6 +2358,7 @@ export const createWorkspace = (
         for (let x = left + 4 * SQUARE; x < right; x += 4 * SQUARE) line(x, top, x, bottom, (x - left) % (8 * SQUARE) === 0 ? 'grid-pale' : 'grid-dotted');
         for (let y = top + 4 * SQUARE; y < bottom; y += 4 * SQUARE) line(left, y, right, y, (y - top) % (8 * SQUARE) === 0 ? 'grid-pale' : 'grid-dotted');
         gridLayer.innerHTML = parts.join('');
+        return gridLayer;
     };
     const overlaps = document.createElementNS(SVG_NS, 'svg');
     overlaps.setAttribute('class', 'canvas-overlaps');
@@ -2430,6 +2480,37 @@ export const createWorkspace = (
     /** The shapes lying on what the opened shape lies on, back to front. */
     const openedSiblings = (at: Card): Card[] => sheet().children.filter((card) => !card.line && card.parent === at.parent);
     let toolsDue = 0;
+    /**
+     * The elements of `of`'s shapes for `on`, the page it is drawn on, back
+     * to front, each added to `drawn` and, built anew, to `fresh`. With a
+     * thousand shapes, building every one again on each click would be
+     * felt: a shape in `was`, drawn there as it is now, is kept, put in place.
+     */
+    const shapesOf = (on: HTMLElement, of: Sheet, was: ReadonlyMap<string, Drawn>, fresh: Set<string>): Element[] =>
+        shownCards(of).map((card) => {
+            const key = drawnKey(card);
+            const before = was.get(card.id);
+            if (before && before.key === key && before.element.parentElement === on && !TRANSIENT.some((name) => before.element.classList.contains(name))) {
+                placeElement(before.element, cardRect(card));
+                drawn.set(card.id, before);
+                return before.element;
+            }
+            const element = cardElement(card);
+            drawn.set(card.id, { element, key });
+            fresh.add(card.id);
+            return element;
+        });
+    /** Leaves `elements`, in their order, all that `page` holds. */
+    const layIn = (page: HTMLElement, elements: readonly Element[]): void => {
+        const wanted = new Set<Element>(elements);
+        for (const child of [...page.children]) {
+            if (!wanted.has(child)) child.remove();
+        }
+        elements.forEach((element, index) => {
+            const there = page.children[index];
+            if (there !== element) page.insertBefore(element, there ?? null);
+        });
+    };
     const draw = (): void => {
         // The panel's back follows what the menus would offer, once a frame.
         if (callbacks.onToolsChanged && toolsDue === 0) {
@@ -2451,24 +2532,10 @@ export const createWorkspace = (
             return;
         }
         surface.classList.remove('is-back');
-        // With a thousand shapes, building every one again on each click
-        // would be felt: a shape drawn as it is now is kept, put in place.
         const fresh = new Set<string>();
-        const kept = new Map<string, Drawn>();
-        const elements: Element[] = shownCards().map((card) => {
-            const key = drawnKey(card);
-            const was = drawn.get(card.id);
-            if (was && was.key === key && was.element.isConnected && !TRANSIENT.some((name) => was.element.classList.contains(name))) {
-                placeElement(was.element, cardRect(card));
-                kept.set(card.id, was);
-                return was.element;
-            }
-            const element = cardElement(card);
-            kept.set(card.id, { element, key });
-            fresh.add(card.id);
-            return element;
-        });
-        drawn = kept;
+        const was = drawn;
+        drawn = new Map();
+        const elements = shapesOf(surface, sheet(), was, fresh);
         // An opened shape is the page: the canvas covers the rest of the sheet, round it.
         const at = openShape();
         pageTag.textContent = at ? openedPath(at) : sheet().name;
@@ -2480,21 +2547,17 @@ export const createWorkspace = (
             elements.unshift(pageTag);
         }
         if (showGrid && !at) {
-            paintGrid();
-            elements.unshift(gridLayer);
+            elements.unshift(gridOn(surface, orientationOf(sheet())));
         }
         // Only what changed is taken out or put in: anything else on the
         // surface goes, and each shape stands in the sheet's order, the
         // later in front; over them all, the outlines of shapes lain over.
         elements.push(overlaps, links);
-        const wanted = new Set<Element>(elements);
-        for (const child of [...surface.children]) {
-            if (!wanted.has(child)) child.remove();
+        layIn(surface, elements);
+        for (const { index, surface: page } of neighbours.pages()) {
+            const shapes = shapesOf(page, sheets[index]!, was, fresh);
+            layIn(page, showGrid ? [gridOn(page, orientationOf(sheets[index]!)), ...shapes] : shapes);
         }
-        elements.forEach((element, index) => {
-            const there = surface.children[index];
-            if (there !== element) surface.insertBefore(element, there ?? null);
-        });
         paintOverlaps();
         for (const id of unpainted) fresh.add(id);
         paintValues(fresh);
@@ -4342,6 +4405,8 @@ export const createWorkspace = (
         }
     });
 
+    /** When a press last brought another sheet to the middle: the rest of a double-click there is not for what came under the pointer. */
+    let movedAt = -Infinity;
     const cellUnder = (x: number, y: number): { card: Card } | null => {
         const target = document.elementFromPoint(x, y)?.closest<HTMLElement>('.card-cell, .card-hit');
         const card = findCard(target?.dataset.card);
@@ -4462,7 +4527,6 @@ export const createWorkspace = (
         window.addEventListener('pointercancel', stop);
     };
     /** Whether the screen is a phone's: the canvas then lies over the panel, and the page keeps its size. */
-    const isNarrow = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(width <= 768px)').matches;
     /** The canvas still gliding after a flick, stopped by the next press. */
     let glide = 0;
     /**
@@ -4593,6 +4657,17 @@ export const createWorkspace = (
         // The canvas's scroll bars scroll it.
         const frame = scroller.getBoundingClientRect();
         if (event.clientX - frame.left >= scroller.clientWidth || event.clientY - frame.top >= scroller.clientHeight) return;
+        // A press on a sheet beside the shown one works on it: where both are whole in sight already neither moves, and the press goes on there.
+        const next = neighbours.pressed(event.target);
+        if (next !== null) {
+            const moves = viewOn({ active, beside }, next).beside === 0;
+            showSheetAt(next);
+            if (moves) {
+                movedAt = event.timeStamp;
+                event.preventDefault();
+                return;
+            }
+        }
         const touch = event.pointerType === 'touch';
         pressMenuShown = false;
         longPressHeld = false;
@@ -4994,9 +5069,15 @@ export const createWorkspace = (
         });
     };
 
+    /** The longest a double-click takes, in milliseconds. */
+    const DOUBLE_CLICK = 500;
     surface.addEventListener('dblclick', (event) => {
         if (drawMode) {
             // A double-click while New line is on turns no sheet over.
+            event.stopImmediatePropagation();
+            return;
+        }
+        if (event.timeStamp - movedAt < DOUBLE_CLICK) {
             event.stopImmediatePropagation();
             return;
         }
@@ -6462,6 +6543,8 @@ export const createWorkspace = (
             { label: tr('Turn {name} over', { name: (openShape() ?? sheet()).name }), icon: menuIcon(ICONS.flip), run: () => flip(true, openShape()) },
             { label: `${tr('Show names')}${showNames ? ' ✓' : ''}`, title: tr('Shows each shape\'s name outside its top-left corner, printed while shown'), run: () => setShowNames(!showNames) },
             { label: `${tr('Show grid')}${showGrid ? ' ✓' : ''}`, title: tr('Grid paper under the shapes: a dot where shapes snap, a dotted line every 4 squares, a pale line every 8; printed while shown'), run: () => setShowGrid(!showGrid) },
+            // Which way the sheets run is asked only where two lie side by side.
+            ...(rightBound || anyJoined(sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('The sheets run from right to left, as the pages of a book written down the page do; printed the same'), run: () => setRightBound(!rightBound) }] : []),
             { label: tr('Ops mode'), shortcut: 'Ctrl+E', title: tr('Shapes are used and typed into, never moved, and choosing one blurs nothing'), run: () => setUsing(true) },
             ...(sheets.length > 1 ? [{ label: tr('Go to sheet'), side: sheetEntries() } as MenuEntry] : []),
             menuLanguageEntry(),
@@ -6524,6 +6607,11 @@ export const createWorkspace = (
     const setShowNames = (on: boolean): void => {
         showNames = on;
         root.classList.toggle('shows-names', on);
+        saveSession();
+    };
+    const setRightBound = (on: boolean): void => {
+        rightBound = on;
+        draw();
         saveSession();
     };
     const setShowGrid = (on: boolean): void => {
@@ -6718,7 +6806,7 @@ export const createWorkspace = (
         if (key === 'pageup' || key === 'pagedown') {
             if (flipped) return;
             if (key === 'pageup') turnBack();
-            else if (active < sheets.length - 1) showSheetAt(active + 1);
+            else turnSheets(1);
             event.preventDefault();
             return;
         }
@@ -6791,8 +6879,20 @@ export const createWorkspace = (
     });
 
     // ── Sheets: turning through them, and each one's back ───────────────────
-    const showSheetAt = (index: number): void => {
-        if (index === active) return;
+    /** Shows the sheet at `index` to be worked on: in the middle, or, whole in sight already, where it is. */
+    const showSheetAt = (index: number): void => showView(viewOn({ active, beside }, index));
+    const showView = (view: SheetView): void => {
+        const { active: index } = view;
+        // The two sheets whole in sight stay where they are as one or the other is worked on.
+        const stays = view.beside !== 0 && index === active + beside;
+        if (index === active) {
+            if (view.beside === beside) return;
+            beside = view.beside;
+            editor?.blur();
+            draw();
+            scroller.scrollTo({ left: 0, top: 0 });
+            return;
+        }
         opened = null;
         editor?.blur();
         // Keys listen on the shown sheet alone: those left go quiet, letting go of what they held without moving anything.
@@ -6805,14 +6905,14 @@ export const createWorkspace = (
             }
         }
         if (quieted) recompute();
-        active = index;
+        ({ active, beside } = view);
         flipped = false;
         backOf = null;
         selection = null;
         picked = new Set();
         toast('');
         draw();
-        scroller.scrollTo({ left: 0, top: 0 });
+        if (!stays) scroller.scrollTo({ left: 0, top: 0 });
         onChanged();
     };
 
@@ -6832,8 +6932,14 @@ export const createWorkspace = (
             if (next) openAt(next);
             return;
         }
-        if (active < sheets.length - 1) showSheetAt(active + 1);
-        else addSheet();
+        if (!turnSheets(1)) addSheet();
+    };
+    /** Turns the sheets one step forward or back (page-turning.ts); whether there was anywhere to turn to. */
+    const turnSheets = (way: -1 | 1): boolean => {
+        const next = turnView({ active, beside }, way, sheets.map(orientationOf), isNarrow());
+        if (next === null || next === 'add') return false;
+        showView(next);
+        return true;
     };
     const turnBack = (): void => {
         const at = openShape();
@@ -6843,15 +6949,21 @@ export const createWorkspace = (
             if (before) openAt(before);
             return;
         }
-        if (active > 0) showSheetAt(active - 1);
+        turnSheets(-1);
     };
 
     /** The buttons at the page's sides: none before the first sheet, and + after the last; and the sheet's place among them. */
     function paintTurns(): void {
+        // Asked before the project's language has started (its name comes sooner), there is no sheet yet: it is written once there is.
+        if (sheets.length === 0) return;
         scroller.setAttribute('aria-label', callbacks.projectName?.() || 'Project');
         surface.setAttribute('aria-label', (openShape() ?? sheet()).name);
         const at = openShape();
+        // Where the sheets run to the left, the button to the one after stands at the left; an opened shape's siblings have no such order.
+        foot.classList.toggle('is-right-bound', rightBound && !at);
         if (at) {
+            const mark = previousBtn.querySelector('svg');
+            if (mark) mark.innerHTML = ICONS.previous;
             // An open shape's place: the shapes it lies in, from its sheet down, and which of its siblings it is.
             const siblings = openedSiblings(at);
             const place = siblings.indexOf(at);
@@ -6871,25 +6983,29 @@ export const createWorkspace = (
             return;
         }
         nextBtn.hidden = false;
+        // Two sheets whole in sight are both counted, and the name is the one's worked on.
+        const first = Math.min(active, active + beside) + 1;
+        const place = beside === 0 ? `${active + 1}` : `${first}–${first + 1}`;
         // The sheet's name and its place, so where one is is always seen (U-05);
         // on a phone, where the panel lies under the page, the project's name before it (U-10).
         const project = isNarrow() ? callbacks.projectName?.() ?? '' : '';
-        sheetPlace.replaceChildren(el('span', 'canvas-sheet-place-name', project ? `${project} › ${sheet().name}` : sheet().name), el('span', 'canvas-sheet-place-count', `${active + 1}/${sheets.length}`));
+        sheetPlace.replaceChildren(el('span', 'canvas-sheet-place-name', project ? `${project} › ${sheet().name}` : sheet().name), el('span', 'canvas-sheet-place-count', `${place}/${sheets.length}`));
         // A clock running on another sheet is marked here, as it keeps running unseen (B-5).
         const elsewhere = sheets.filter((each, index) => index !== active && runningClocks(each).length > 0).map((each) => each.name);
         sheetPlace.classList.toggle('has-clock-elsewhere', elsewhere.length > 0);
         sheetPlace.title = elsewhere.length > 0
-            ? `A clock runs on ${elsewhere.join(', ')}: press to stop it or go there (Ctrl+PageUp / Ctrl+PageDown turn one sheet)`
-            : 'Go to another sheet (Ctrl+PageUp / Ctrl+PageDown turn one sheet)';
+            ? `A clock runs on ${elsewhere.join(', ')}: press to stop it or go there (Ctrl+PageUp / Ctrl+PageDown turn the sheets)`
+            : 'Go to another sheet (Ctrl+PageUp / Ctrl+PageDown turn the sheets)';
         sheetPlace.dataset.baseTitle = sheetPlace.title;
-        sheetPlace.setAttribute('aria-label', `${sheet().name}, sheet ${active + 1} of ${sheets.length}${elsewhere.length > 0 ? `, a clock runs on ${elsewhere.join(', ')}` : ''}: go to another sheet`);
-        previousBtn.hidden = active === 0;
-        const last = active === sheets.length - 1;
+        sheetPlace.setAttribute('aria-label', `${sheet().name}, sheet ${active + 1} of ${sheets.length}${beside === 0 ? '' : `, beside ${sheets[active + beside]!.name}`}${elsewhere.length > 0 ? `, a clock runs on ${elsewhere.join(', ')}` : ''}: go to another sheet`);
+        previousBtn.hidden = active === 0 && beside === 0;
+        const last = active === sheets.length - 1 && beside === 0;
         nextBtn.classList.toggle('is-add', last);
         nextBtn.setAttribute('aria-label', last ? 'Add sheet' : 'Next sheet');
         nextBtn.title = last ? 'Add a sheet after this one' : 'The sheet after this one';
-        const svg = nextBtn.querySelector('svg');
-        if (svg) svg.innerHTML = last ? ICONS.add : ICONS.next;
+        const [before, after] = [previousBtn.querySelector('svg'), nextBtn.querySelector('svg')];
+        if (before) before.innerHTML = rightBound ? ICONS.next : ICONS.previous;
+        if (after) after.innerHTML = last ? ICONS.add : rightBound ? ICONS.previous : ICONS.next;
     }
     previousBtn.addEventListener('click', turnBack);
     nextBtn.addEventListener('click', turnForward);
@@ -6968,8 +7084,11 @@ export const createWorkspace = (
         const dx = touch.clientX - start.x;
         const dy = touch.clientY - start.y;
         if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) / 2) return;
-        if (dx > 0 && start.atLeft) turnBack();
-        else if (dx < 0 && start.atRight && active < sheets.length - 1) showSheetAt(active + 1);
+        // The page follows the finger: dragged to the right, the one at its left comes, which is the one after where the sheets run to the left.
+        const back = (dx > 0) !== rightBound;
+        if (dx > 0 ? !start.atLeft : !start.atRight) return;
+        if (back) turnBack();
+        else if (!openShape()) turnSheets(1);
     }, { passive: true });
 
     const deleteSheet = (): void => {
@@ -7858,6 +7977,7 @@ export const createWorkspace = (
         const copy = surface.cloneNode(true) as HTMLElement;
         // Printed at its own size, however enlarged on screen.
         copy.style.zoom = '';
+        copy.style.margin = '';
         // A copied canvas is blank: each drawing is drawn into the copy again, at three times its size so the paper shows it sharp (V-02).
         const pictures = [...surface.querySelectorAll<HTMLCanvasElement>('canvas.card-drawing')];
         copy.querySelectorAll<HTMLCanvasElement>('canvas.card-drawing').forEach((blank, index) => {
@@ -7904,7 +8024,7 @@ export const createWorkspace = (
     // A state a clock or keys move is saved at its start, unless set to be saved as it is.
     function saveWorkbook(): SavedBook {
         const book = saveBook(sheets, active, Object.fromEntries(libraries), (card) => card.keepValue === true || !isLive(card));
-        return showNames || using || showGrid ? { ...book, book: { ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(using ? { using: true } : {}) } } : book;
+        return showNames || using || showGrid || rightBound ? { ...book, book: { ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(rightBound ? { rightBound: true } : {}), ...(using ? { using: true } : {}) } } : book;
     }
 
     /** Puts `saved` in place of the workbook, with nothing to undo; `then` once its languages have started and it shows. */
@@ -7920,6 +8040,8 @@ export const createWorkspace = (
         root.classList.toggle('shows-names', showNames);
         const grid = (outer.book as { showGrid?: unknown } | undefined)?.showGrid;
         showGrid = grid === true;
+        rightBound = (outer.book as { rightBound?: unknown } | undefined)?.rightBound === true;
+        beside = 0;
         noteUsing((outer.book as { using?: unknown } | undefined)?.using === true);
         const book = readSavedBook(saved, makeId);
         startLanguages(book.sheets.map(languageOf), () => {

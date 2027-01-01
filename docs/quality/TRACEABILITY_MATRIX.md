@@ -21,9 +21,10 @@
 | **RB-REQ-013** | `src/rikyu-builder/` は、どの言語も知らない | `src/rikyu-builder/guest-language.ts` | `eslint.config.js` — RB-VER-013-A | QL-B |
 | **RB-REQ-014** | 仕様、実装、リファレンスは、同じことを言う | `SPECIFICATION.md`, `public/docs/rikyu-builder/ja/index.html`, `public/docs/rikyu-builder/reference-rb.js` | `src/guests/reference-samples.test.ts` — RB-VER-014-A<br>`src/documents.test.ts` — RB-VER-014-B<br>`scripts/check-spec-version.mjs`, `scripts/check-spec-version.test.mjs` — RB-VER-014-C | QL-B |
 | **RB-REQ-015** | 入力の候補、メニュー、パネルの並びが、操作を助ける | `src/rikyu-builder/suggestions.ts`, `src/rikyu-builder/kashin.ts`, `src/rikyu-builder/menu-text.ts`, `src/rikyu-builder/panel-tools.ts` | `src/rikyu-builder/suggestions.test.ts` — RB-VER-015-A<br>`src/rikyu-builder/kashin.test.ts` — RB-VER-015-B<br>`src/rikyu-builder/menu-text.test.ts` — RB-VER-015-C<br>`src/rikyu-builder/panel-tools.test.ts` — RB-VER-015-D | QL-C |
-| **RB-REQ-016** | 画面は、操作を模型に正しく伝え、結果を正しく映す | `src/entry/main.ts`, `src/rikyu-builder/app.ts`, `src/rikyu-builder/workspace.ts`, `src/rikyu-builder/panel.ts`, `src/rikyu-builder/popup-menu.ts`, `src/rikyu-builder/code-editor.ts`, `src/rikyu-builder/dom.ts`, `src/rikyu-builder/icons.ts`, `src/rikyu-builder/rule-sounds.ts` | `e2e/building.e2e.ts` — RB-VER-016-A<br>`e2e/projects.e2e.ts` — RB-VER-016-B<br>`e2e/using.e2e.ts` — RB-VER-016-C<br>`e2e/starting.e2e.ts` — RB-VER-016-D | QL-B |
+| **RB-REQ-016** | 画面は、操作を模型に正しく伝え、結果を正しく映す | `src/entry/main.ts`, `src/rikyu-builder/app.ts`, `src/rikyu-builder/workspace.ts`, `src/rikyu-builder/sheet-neighbours.ts`, `src/rikyu-builder/panel.ts`, `src/rikyu-builder/popup-menu.ts`, `src/rikyu-builder/code-editor.ts`, `src/rikyu-builder/dom.ts`, `src/rikyu-builder/icons.ts`, `src/rikyu-builder/rule-sounds.ts` | `e2e/building.e2e.ts` — RB-VER-016-A<br>`e2e/projects.e2e.ts` — RB-VER-016-B<br>`e2e/using.e2e.ts` — RB-VER-016-C<br>`e2e/starting.e2e.ts` — RB-VER-016-D | QL-B |
 | **RB-REQ-017** | どの成果物も同じ版を名乗り、起動画面でビルドを見分けられる | `package.json`, `vite.config.ts`, `src-tauri/tauri.conf.json` | `scripts/check-version-sync.mjs` — RB-VER-017-A | QL-B |
 | **RB-REQ-018** | 画面は Rust の中核を一つの窓口から呼び、出荷する WebAssembly は `rust/` のソースから作ったものと同じである | `rust/src/bindings.rs`, `src/rikyu-builder/core.ts` | `scripts/build-core.sh` — RB-VER-018-A | QL-A |
+| **RB-REQ-019** | 縦置きのシートは0.5枚ごとにめくれ、綴じ方向と見開きの組のとおりに並ぶ。横置きのシートは1枚だけで見え、1枚ずつめくれる | `src/rikyu-builder/page-turning.ts` | `src/rikyu-builder/page-turning.test.ts` — RB-VER-019-A<br>`e2e/turning.e2e.ts` — RB-VER-019-B | QL-C |
 
 ## 要件に結び付けないファイル
 
@@ -34,7 +35,7 @@
 
 ## 既知の不足
 
-- **RB-REQ-016**：ブラウザのテストは、主な操作（作る、書く、動かす、伸ばす、重ねる、複製する、消す、元に戻す、保存する、切り替える、使う）だけを確かめる。見た目、印刷、指での操作、音、規則や図表などの細かい設定、Chromium 以外のブラウザは確かめていない。画面のカバレッジも測っていない。`src/rikyu-builder/workspace.ts` は約 8,000 行あり、リポジトリで最も大きい。
+- **RB-REQ-016**：ブラウザのテストは、主な操作（作る、書く、動かす、伸ばす、重ねる、複製する、消す、元に戻す、シートをめくる、保存する、切り替える、使う）だけを確かめる。見た目、印刷、指での操作、音、規則や図表などの細かい設定、Chromium 以外のブラウザは確かめていない。画面のカバレッジも測っていない。`src/rikyu-builder/workspace.ts` は約 8,000 行あり、リポジトリで最も大きい。
 - **RB-REQ-011**：QL-A だが、`src/platform/web.ts` はほとんど実行されていない。MC/DC と証明もない。
 - **RB-REQ-003**：次の三つはまだ防いでいない。
   - 同じプロジェクトを二つのタブで同時に編集すると、あとから保存したほうが残る。
