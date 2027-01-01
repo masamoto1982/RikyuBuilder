@@ -1691,11 +1691,25 @@ body[data-page="sheet"] .container {
 
     & > .canvas-sheet-place {
         grid-column: 2;
+        grid-row: 1;
     }
 
     & > .is-next {
         grid-column: 3;
         justify-self: start;
+    }
+
+    /* The sheets run to the left: the one after is turned to at the left. */
+    &.is-right-bound > .is-previous {
+        grid-column: 3;
+        grid-row: 1;
+        justify-self: start;
+    }
+
+    &.is-right-bound > .is-next {
+        grid-column: 1;
+        grid-row: 1;
+        justify-self: end;
     }
     gap: calc(var(--space-xs) - var(--mark-slack));
     max-width: calc(100% - 1rem);
@@ -2604,6 +2618,28 @@ body[data-page="sheet"] .container {
     grid-area: 2 / 2;
     background: var(--color-white);
     box-shadow: 0 0 0 1px var(--color-border), 0 2px 8px oklch(0% 0 0 / 0.08);
+}
+
+/* The sheets before and after the shown one, beside its page (see
+   sheet-neighbours.ts), cut at the canvas's edges. The layer fills the
+   canvas's grid and asks nothing of it, so it never makes it scroll. */
+.canvas-neighbours {
+    position: relative;
+    grid-area: 1 / 1 / -1 / -1;
+    contain: size;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.canvas-neighbour {
+    position: absolute;
+    pointer-events: auto;
+    cursor: pointer;
+
+    /* A page only partly in sight stands back from the one worked on. */
+    &:not(.is-whole) > .canvas-surface {
+        opacity: 0.45;
+    }
 }
 
 /* Printing: the page alone, scaled to the paper (see preparePrint), on white. */

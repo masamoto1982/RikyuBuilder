@@ -2247,6 +2247,8 @@ export interface SavedBook {
         readonly showNames?: boolean;
         /** Whether the grid is shown under the shapes (Show grid); off without it. */
         readonly showGrid?: boolean;
+        /** Whether the sheets run from right to left, bound on the right; from left to right without it. */
+        readonly rightBound?: boolean;
         /** Whether it opens in the ops mode, where shapes are used and not moved (U-03). */
         readonly using?: boolean;
         readonly children: readonly SavedCard[];
