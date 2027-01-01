@@ -25,9 +25,9 @@ Ajisai と同じ方式である。
 
 - [ ] 実装の版を上げ、`npm run check:version-sync` が通る。
 - [ ] 仕様の変更が `spec/CHANGELOG.md` に書かれ、`npm run check:spec-version` が通る。
-- [ ] リリースするコミットで、CI の Quality Gate、Rust Core、二つの Formal Verification がすべて通っている。
+- [ ] リリースするコミットで、CI の Quality Gate、Screen (browser)、Rust Core、二つの Formal Verification がすべて通っている。
 - [ ] `docs/quality/TRACEABILITY_MATRIX.md` の「既知の不足」を読み、このリリースで受け入れられると判断した。
-- [ ] 自動テストのない画面（RB-REQ-016）を手で確かめた：シェイプを置く、式を書く、動かす、重ね順を変える、元に戻す、保存して開き直す。
+- [ ] 画面のうち自動テストの届かない部分（RB-REQ-016、「既知の不足」）を手で確かめた：見た目、印刷、スマートフォンの指での操作、音。
 - [ ] リファレンスのサンプルを一つ「Rikyu Builderで開く」で開いた。
 - [ ] 起動画面の版とビルド番号が、リリースするものと同じである。
 - [ ] デスクトップ版を出すなら、`npm run tauri:build` で作ったものを起動し、保存と読み込みを確かめた。保存の直後に強制終了して開き直し、プロジェクトが残ることも確かめた。

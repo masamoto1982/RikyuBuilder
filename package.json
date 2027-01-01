@@ -13,11 +13,12 @@
     "dev:tauri": "RB_BUILD_TARGET=tauri vite",
     "build:tauri-frontend": "RB_BUILD_TARGET=tauri vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc -p e2e",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
     "test:scripts": "node --test scripts/check-spec-version.test.mjs",
     "build:core": "bash scripts/build-core.sh",
     "check:core": "bash scripts/build-core.sh --check",
@@ -42,6 +43,7 @@
     "wasmoon": "1.16.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^20.11.0",
     "@typescript-eslint/eslint-plugin": "^8.60.0",

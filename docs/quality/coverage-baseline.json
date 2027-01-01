@@ -133,22 +133,22 @@
     },
     "src/rikyu-builder/book-saver.ts": {
       "branches": {
-        "covered": 14,
-        "count": 19
+        "covered": 22,
+        "count": 23
       },
       "lines": {
-        "covered": 35,
-        "count": 39
+        "covered": 45,
+        "count": 45
       }
     },
     "src/rikyu-builder/book-store.ts": {
       "branches": {
-        "covered": 60,
-        "count": 63
+        "covered": 64,
+        "count": 67
       },
       "lines": {
-        "covered": 83,
-        "count": 89
+        "covered": 101,
+        "count": 103
       }
     },
     "src/rikyu-builder/card-history.ts": {

@@ -31,6 +31,7 @@ Rikyu Builder は「配置可能な計算式アプリ」。シェイプを自由
 ## 検証で使うコマンド
 
 - `npm run check`、`npm run lint`、`npm test`、`npm run check:file-size`、`npm run build`
+- 画面：`npm run test:e2e`（ブラウザで動かす。開発サーバーに向けるなら `E2E_BASE_URL=http://localhost:3000`）。画面の構造を知るのは `e2e/app.ts` だけにし、構造を変えたらそこを直す
 - 品質保証：`npm run test:coverage`、`npm run check:coverage-ratchet`、`npm run prove`、`npm run check:traceability`、`npm run check:spec-version`、`npm run check:version-sync`、`npm run test:scripts`
 - Rust の中核：`npm run build:core`、`npm run check:core`、`npm run test:core`、`npm run prove:kani`、`rust/` で `cargo fmt` と `cargo clippy --all-targets --features wasm -- -D warnings`
 - デスクトップ版（Tauri、`src-tauri/`）：`npm run tauri:dev`、`npm run tauri:build`。版の上げ方は `docs/quality/RELEASE_VERIFICATION_CHECKLIST.md`

@@ -5,7 +5,7 @@ export default [
   {
     ignores: [
       'node_modules/**',
-      'dist/**', 'coverage/**',
+      'dist/**', 'coverage/**', 'test-results/**', 'playwright-report/**',
       'src/wasm/generated/**',
       'src/core/generated/**',
       'rust/target/**',
@@ -16,7 +16,7 @@ export default [
     ],
   },
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.ts', 'e2e/**/*.ts', 'playwright.config.ts'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
