@@ -39,6 +39,7 @@ import {
     type AlignDown,
     type TextSize
 } from './card-model';
+import { readPattern, type CardFill } from './tones';
 
 /** The parts an effect can drive, in the order the effects panel offers them. */
 export const EFFECT_ITEMS = [
@@ -68,7 +69,7 @@ export const EFFECT_ITEM_HINTS: Readonly<Record<EffectItem, string>> = {
     position: '[column row], in squares from the page\'s top-left',
     size: '[columns rows], in squares',
     outline: 'a count of corners, 1 (an ellipse) or 2 (a lens) to 12',
-    fill: 'a colour\'s name such as red, blue-2, #ff8800 or none',
+    fill: 'a colour\'s name such as red, blue-2, #ff8800 or none, or a Record of a pattern, its tone being dots or lines or its lines focus or speed',
     image: 'the name of a shape whose background image it shows (an empty String for none)',
     line: 'a colour\'s name such as grey-4, blue or none',
     lineWidth: '0 to 4 pixels',
@@ -147,7 +148,7 @@ export interface Drive {
     readonly columns?: number;
     readonly rows?: number;
     readonly corners?: number;
-    readonly fill?: CardColor;
+    readonly fill?: CardFill;
     /** The name of the shape whose image is shown; '' for none. */
     readonly image?: string;
     readonly line?: CardColor;
@@ -285,6 +286,10 @@ export const readDrive = (item: EffectItem, value: GuestValue): Drive | { proble
         case 'fill':
         case 'line':
         case 'textColor': {
+            if (item === 'fill' && value.t === 'record') {
+                const pattern = readPattern(value);
+                return 'problem' in pattern ? { problem: `${EFFECT_ITEM_NAMES.fill}: ${pattern.problem}` } : { fill: pattern };
+            }
             const colour = colourOf(value);
             if (!colour || (item === 'textColor' && colour === 'none')) return wrong;
             return { [item]: colour };

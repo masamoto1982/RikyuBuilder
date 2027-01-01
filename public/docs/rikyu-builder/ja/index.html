@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.9</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.10</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -327,7 +327,7 @@
                     <table class="ref-table">
                         <thead><tr><th>項目</th><th>選べるもの</th></tr></thead>
                         <tbody>
-                            <tr><td>塗りつぶしの色</td><td>パレット(グレー・青・緑・赤・オレンジの各4段の濃さ、白、黒)、塗りなし、その他の色。</td></tr>
+                            <tr><td>塗りつぶしの色</td><td>パレット(グレー・青・緑・赤・オレンジの各4段の濃さ、白、黒)、塗りなし、その他の色。その下の「トーン」と「線」で、色の代わりに<a href="#patterns">模様</a>を選べる。</td></tr>
                             <tr><td>線の色・線の太さ・線の種類</td><td>太さはなし・1〜4ピクセル。種類は実線・破線・点線・一点鎖線。</td></tr>
                             <tr><td>文字の色・文字の大きさ・フォント</td><td>大きさは小・大・強調・特大(12・17・24・68px、1 : √2 : 2 : 4√2)。フォントは等幅・ゴシック・明朝・丸ゴシック。</td></tr>
                             <tr><td>文字の位置</td><td>左・中央・右と、上・中央・下の組み合わせの9か所。</td></tr>
@@ -336,6 +336,40 @@
                             <tr><td>背景画像</td><td>PNG画像をシェイプの塗りの上、値の下に敷く。引き伸ばす・全体を収める・隙間なく覆う。</td></tr>
                         </tbody>
                     </table>
+                    </div>
+                    <h3 id="patterns">塗りの模様</h3>
+                    <p>「塗りつぶし」では、色の代わりに模様を選べます。選ぶとメニューは開いたまま、濃さなどの欄が出ます。式では、<a href="#boards">手描き</a>の<code>fill</code>と<a href="#effects">エフェクト</a>のFillに、次のRecordを書きます。画面と式のどちらで指定しても、同じ絵になります。</p>
+                    <div class="ref-table-wrap">
+                    <table class="ref-table">
+                        <thead><tr><th>模様</th><th>Record</th><th>添えられるものと、省いたときの値</th></tr></thead>
+                        <tbody>
+                            <tr><td>網点</td><td><code>{ tone: 'dots' }</code></td><td><code>density</code>(黒が占める面積の百分率、30)、<code>pitch</code>(点の間隔、8ピクセル)、<code>angle</code>(並びの角度、45)</td></tr>
+                            <tr><td>平行線</td><td><code>{ tone: 'lines' }</code></td><td>網点と同じ</td></tr>
+                            <tr><td>網点のグラデーション</td><td><code>{ tone: 'dots' density: [ 10 60 ] }</code></td><td><code>density</code>に始まりと終わりの2つ。<code>toward</code>(変わる向き、90で下へ)</td></tr>
+                            <tr><td>集中線</td><td><code>{ lines: 'focus' }</code></td><td><code>at</code>(集まる点、<code>[ 50 50 ]</code>)、<code>count</code>(本数、60)、<code>inner</code>(中央の空き、40)、<code>vary</code>(長さのばらつき、30)、<code>seed</code>(乱数の種、1)</td></tr>
+                            <tr><td>流線</td><td><code>{ lines: 'speed' }</code></td><td><code>angle</code>(流れる向き、0で右へ)、<code>count</code>(30)、<code>vary</code>(30)、<code>seed</code>(1)</td></tr>
+                        </tbody>
+                    </table>
+                    </div>
+                    <p>どの模様にも<code>color</code>(点と線の色、黒)と<code>ground</code>(下地、白。<code>'none'</code>で透ける)を添えられます。角度は右向きを0とした時計回りの度数、<code>at</code>・<code>inner</code>・<code>vary</code>はシェイプの箱に対する百分率です。<code>seed</code>が同じなら、いつ開いても同じ線になります。網点と平行線はページを基準に並ぶので、隣り合うシェイプの間でずれず、シェイプを伸ばしても細かさは変わりません。</p>
+                    <p>模様の上の文字が読みにくいときは、<code>density</code>を10〜15ほどに下げるか、文字を白いシェイプに入れて、模様のシェイプの上に重ねます。手描きの中では、文字の前に白い長方形を描きます(下の見本の<code>caption</code>)。</p>
+                    <div class="sample" data-name="ref-patterns">
+                        <div class="ref-table-wrap">
+                        <table class="ref-table">
+                            <thead>
+                                <tr><th>シェイプ</th><th>種類</th><th>入力</th><th>表示</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr data-kind="drawing" data-size="24,16" data-at="4,6"><td>burst</td><td>手描き</td><td><code class="f">{ rect: [ 0 0 192 128 ] fill: { lines: 'focus' at: [ 50 40 ] inner: 50 } }</code></td><td>(集中線)</td></tr>
+                                <tr data-kind="drawing" data-size="24,16" data-at="32,6"><td>dusk</td><td>手描き</td><td><code class="f">{ oval: [ 8 8 176 112 ] fill: { tone: 'dots' density: [ 70 5 ] } }</code></td><td>(上が濃い網点の楕円)</td></tr>
+                                <tr data-kind="drawing" data-size="24,16" data-at="60,6"><td>caption</td><td>手描き</td><td><code class="f">{ rect: [ 0 0 192 128 ] fill: { tone: 'dots' density: 30 } } { rect: [ 48 48 96 32 ] fill: 'white' } { text: 'Rikyu' at: [ 96 64 ] } 3 COLLECT</code></td><td>(網点の上の、白い下地の文字)</td></tr>
+                            </tbody>
+                        </table>
+                        </div>
+                        <p class="ref-note">Luaでは<code>{rect = {0, 0, 192, 128}, fill = {lines = "focus", inner = 50}}</code>。</p>
+                        <div class="sample-actions">
+                            <a class="btn js-open-rikyu" href="../../../index.html">Rikyu Builderで開く</a>
+                        </div>
                     </div>
                     <p>パレットの4つの色相には、デザイン言語の意味があります。青は操作できるもの、緑は完了、赤は警告、オレンジは注意です。PNGファイルをページにドロップするか貼り付けると、その画像を持つ長方形ができます。</p>
                 </section>
@@ -371,7 +405,7 @@
                         <li><strong>登録する</strong>: シェイプ・自由な線・グループを選び、メニューの「シンボルとして登録…」(Register as symbol…)で名前と基準点を決めます。基準点は絵の箱の9つの点から選び、標準は下辺の中央です。描いた絵のあった場所には、置いたシンボルが入ります。ほかのシェイプの式やエフェクト、つなぐ線が関わっているシェイプは、そのまま残ります。</li>
                         <li><strong>登録できるもの</strong>: 絵だけです。式・入力・盤・手描き(Drawing)や、条件付き書式・エフェクト・表示する条件・入力規則を持つシェイプが混ざっていると、項目が薄くなり、指すと理由が出ます。文字だけのテキストは登録できます。</li>
                         <li><strong>置く</strong>: 空のキャンバスのメニューの「シンボルを置く」(Place a symbol)を選ぶと、小さな絵の付いた一覧が出ます。選んだものが、メニューを開いた場所に基準点を合わせて置かれます。</li>
-                        <li><strong>1つずつ変える</strong>: 位置、大きさ、角度、反転は、置いた1つずつ別に変えられます。縦横の比率は保たれ、線の太さも一緒に伸び縮みします。反転しても文字は裏返しになりません。</li>
+                        <li><strong>1つずつ変える</strong>: 位置、大きさ、角度、反転は、置いた1つずつ別に変えられます。縦横の比率は保たれ、線の太さと、塗りの模様の細かさも一緒に伸び縮みします。反転しても文字は裏返しになりません。</li>
                         <li><strong>元を直す</strong>: 置いたシンボルをダブルクリックするか、メニューの「シンボルを編集」(Edit the symbol)で、元の絵が専用のページに開きます。「完了」(Done)か<code>Escape</code>でシートに戻ります。ここで書いた文字は、式としては計算されません。</li>
                         <li><strong>つながりを切る</strong>: 「リンクを解除」(Break link)で、置いた1つを普通のシェイプのグループに戻します。</li>
                         <li><strong>名前の変更と削除</strong>: 一覧のボタンで行います。名前を変えると、置いたシンボルはついていきますが、式の中の名前は書いたまま残り、見つからないことを知らせます。削除の前には使っている数が出て、置いたものは普通のシェイプに戻ります。</li>
@@ -683,7 +717,7 @@
                         </tbody>
                     </table>
                     </div>
-                    <p>どのRecordにも<code>fill</code>(塗り、文字なら文字の色)、<code>line</code>(線の色)、<code>width</code>(線の太さ)、<code>size</code>(文字の大きさ1〜4、シンボルは高さ)、<code>clip: [ x y w h ]</code>(その外を描かない)を添えられます。数や色の位置にListを書くと、要素ごとに1つずつ描くので、<code>{ rect: { xs 100 8 hs } fill: 'blue' }</code>は棒グラフになり、<code>{ use: 'nagi' at: [ [ 60 200 ] 92 ] size: [ 78 40 ] }</code>は同じシンボルを2つの大きさで描きます。Ajisaiでは<code>[ ]</code>の中の名前はSymbolなので、シェイプを読む位置は<code>{ }</code>で書きます。読めないRecordは除いて描き、左下のオレンジの角で理由を示します。手描きの値は最後に押した点(図の単位で小数第2位まで)です。</p>
+                    <p>どのRecordにも<code>fill</code>(塗り、文字なら文字の色。文字以外には<a href="#patterns">模様</a>も)、<code>line</code>(線の色)、<code>width</code>(線の太さ)、<code>size</code>(文字の大きさ1〜4、シンボルは高さ)、<code>clip: [ x y w h ]</code>(その外を描かない)を添えられます。数や色の位置にListを書くと、要素ごとに1つずつ描くので、<code>{ rect: { xs 100 8 hs } fill: 'blue' }</code>は棒グラフになり、<code>{ use: 'nagi' at: [ [ 60 200 ] 92 ] size: [ 78 40 ] }</code>は同じシンボルを2つの大きさで描きます。Ajisaiでは<code>[ ]</code>の中の名前はSymbolなので、シェイプを読む位置は<code>{ }</code>で書きます。読めないRecordは除いて描き、左下のオレンジの角で理由を示します。手描きの値は最後に押した点(図の単位で小数第2位まで)です。</p>
                     <div class="sample" data-name="ref-drawing">
                         <div class="ref-table-wrap">
                         <table class="ref-table">
@@ -883,7 +917,7 @@
                         <tbody>
                             <tr><td>Position・Size</td><td><code>[列 行]</code>・<code>[列数 行数]</code>(目の数)。</td></tr>
                             <tr><td>Outline</td><td>角の数(1〜12)。</td></tr>
-                            <tr><td>Fill・Line colour・Text colour</td><td>パレットの名前、色相、盤と同じ1〜9、<code>#rrggbb</code>、<code>'none'</code>(文字以外)。</td></tr>
+                            <tr><td>Fill・Line colour・Text colour</td><td>パレットの名前、色相、盤と同じ1〜9、<code>#rrggbb</code>、<code>'none'</code>(文字以外)。Fillは<a href="#patterns">模様</a>のRecordも。</td></tr>
                             <tr><td>Background image</td><td>画像を借りるシェイプの名前(<code>''</code>でなし)。</td></tr>
                             <tr><td>Line width・Text size・Bold text・Font・Text position</td><td>0〜4、1〜4、真偽値、フォント、<code>'top left'</code>など。</td></tr>
                             <tr><td>Shown・Opacity・In front</td><td>見せるか、不透明度(0〜1)、最前面(<code>TRUE</code>)か最背面(<code>FALSE</code>)か。</td></tr>

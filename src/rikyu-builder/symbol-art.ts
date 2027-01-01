@@ -9,11 +9,12 @@ import {
     cardRect, cssColor, enclosingRect, ELLIPSE, lineDashes, shapeCorners, shapeRings, SQUARE, TEXT_LINE_PX, TEXT_SIZE_PX,
     type Card, type CardAlign, type CardFont, type CardImage, type PlacedSymbol, type Rect
 } from './card-model';
+import { isPattern, LIMITS, paintPattern, type CardFill, type Pattern } from './tones';
 import { ellipseRing, lineWithHeads, placeOfText, toPixels, type Point, type Ring, type Turn } from './drawing';
 
 /** One thing painted of a symbol, in pixels of the page its shapes lie on; `clip` is the box of what the shape is inside, outside which it is not seen. */
 export type Mark = { readonly clip?: Rect } & (
-    | { readonly kind: 'outline'; readonly rings: readonly Ring[]; readonly fill: string | null; readonly image?: CardImage; readonly box: Rect; readonly line: string | null; readonly width: number; readonly dashes: readonly number[] }
+    | { readonly kind: 'outline'; readonly rings: readonly Ring[]; readonly fill: CardFill | null; readonly image?: CardImage; readonly box: Rect; readonly line: string | null; readonly width: number; readonly dashes: readonly number[] }
     | { readonly kind: 'line'; readonly points: readonly Point[]; readonly heads: readonly Ring[]; readonly line: string; readonly width: number; readonly dashes: readonly number[] }
     | { readonly kind: 'text'; readonly text: string; readonly box: Rect; readonly align: CardAlign; readonly color: string; readonly size: number; readonly leading: number; readonly font: CardFont }
 );
@@ -69,7 +70,7 @@ const marksOf = (card: Card, cards: readonly Card[]): Mark[] => {
         add({ kind: 'line', points: run, heads, line, width: style.lineWidth, dashes });
         return marks;
     }
-    const fill = style.fill === 'none' ? null : cssColor(style.fill);
+    const fill = style.fill === 'none' ? null : style.fill;
     if (fill || line || card.image) {
         add({ kind: 'outline', rings: toPixels(roundedRings(card), box), fill, line, width: line ? style.lineWidth : 0, dashes, box, ...(card.image ? { image: card.image } : {}) });
     }
@@ -111,6 +112,9 @@ export const artOf = (cards: readonly Card[], base: readonly [number, number]): 
         edge: Math.max(...marks.map((mark) => (mark.kind === 'text' ? 0 : mark.width / 2)))
     };
 };
+
+/** Whether anything in `art` is filled with a pattern, whose fine dots and lines want drawing as large as they are shown. */
+export const artHasPatterns = (art: SymbolArt): boolean => art.marks.some((mark) => mark.kind === 'outline' && isPattern(mark.fill));
 
 // ── Where a symbol placed lies ──────────────────────────────────────────────
 
@@ -180,6 +184,23 @@ export const symbolPlace = (art: SymbolArt, placed: PlacedSymbol, scale: number,
         x: held(x, room.x, room.x + room.width - size.columns * SQUARE, offset.x),
         y: held(y, room.y, room.y + room.height - size.rows * SQUARE, offset.y)
     };
+};
+
+/**
+ * `pattern` as a shape of its own has it once flipped, turned and `scale`
+ * times as large, as a symbol placed shows it: its dots and lines as far
+ * apart and its angles turned; `at` answers where a point of its box, in
+ * percentages, comes to be.
+ */
+export const placedPattern = (pattern: Pattern, { turn, flip }: Omit<PlacedSymbol, 'name'>, scale: number, at: (point: readonly [number, number]) => readonly [number, number]): Pattern => {
+    const turned = (angle: number): number => Math.round(((flip ? 180 - angle : angle) + turn) * 100) / 100 % 360;
+    const held = (part: 'pitch' | 'at', value: number): number => Math.min(LIMITS[part][1], Math.max(LIMITS[part][0], Math.round(value * 100) / 100));
+    if ('tone' in pattern) {
+        return { ...pattern, pitch: held('pitch', pattern.pitch * scale), angle: turned(pattern.angle), ...(pattern.toward === undefined ? {} : { toward: turned(pattern.toward) }) };
+    }
+    if (pattern.lines === 'speed') return { ...pattern, angle: turned(pattern.angle) };
+    const [x, y] = at(pattern.at);
+    return { ...pattern, at: [held('at', x), held('at', y)] };
 };
 
 /** Where the point `point` of a symbol's own page lies on the sheet, for it placed as `card` is. */
@@ -330,8 +351,15 @@ export const paintSymbol = (context: CanvasRenderingContext2D, art: SymbolArt, s
             };
             if (mark.kind === 'outline') {
                 tracing();
-                if (mark.fill) {
-                    context.fillStyle = mark.fill;
+                if (isPattern(mark.fill)) {
+                    context.save();
+                    context.clip('evenodd');
+                    paintPattern(context, mark.fill, mark.box, mark.box);
+                    context.restore();
+                    // The pattern was a path of its own.
+                    tracing();
+                } else if (mark.fill) {
+                    context.fillStyle = cssColor(mark.fill);
                     context.fill('evenodd');
                 }
                 const picture = mark.image ? pictureOf(mark.image.src) : null;

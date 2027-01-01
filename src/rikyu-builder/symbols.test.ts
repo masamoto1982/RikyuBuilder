@@ -3,16 +3,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cardRect, DEFAULT_ALIGN, DEFAULT_STYLE, placeRect, readSavedBook, rectHolds, saveBook, SQUARE, type Card, type PlacedSymbol } from './card-model';
-import { paintDrawing, readDrawing } from './draw-items';
+import { hasPatterns, paintDrawing, readDrawing } from './draw-items';
 import { turnCards } from './drawing';
 import type { GuestValue } from './guest-language';
+import { pictureScale } from './picture-canvases';
 import {
-    artOf, draggedSymbol, FONT_STACKS, paintSymbol, pointPlaced, refitSymbol, symbolBox, symbolPlace, symbolScale, textLines, turnedSymbol, type SymbolArt
+    artHasPatterns, artOf, draggedSymbol, FONT_STACKS, paintSymbol, placedPattern, pointPlaced, refitSymbol, symbolBox, symbolPlace, symbolScale, textLines, turnedSymbol, type SymbolArt
 } from './symbol-art';
 import {
     bringSymbols, brokenLink, DEFAULT_BASE, freshSymbolName, noSuchSymbol, placedCard, quotesName, readSymbols, renameSymbol, savedSymbolsOf, saveSymbols,
     symbolNamed, symbolNameProblem, symbolOf, symbolPage, symbolProblem, usedSymbols, usesOf, type CardSymbol
 } from './symbols';
+import { PATTERNS, type Pattern } from './tones';
 
 let ids = 0;
 const makeId = (): string => `id${(ids += 1)}`;
@@ -47,6 +49,7 @@ const recording = () => {
         save: () => kept.push([...now]), restore: () => (now = kept.pop()!),
         translate: (x: number, y: number) => by([1, 0, 0, 1, x, y]), scale: (x: number, y: number) => by([x, 0, 0, y, 0, 0]),
         rotate: (r: number) => by([Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]),
+        arc: (x: number, y: number) => calls.push(`dot ${at(x, y).join(' ')}`), fillRect: () => calls.push('ground'),
         beginPath: () => {}, closePath: () => {}, moveTo: point, lineTo: point, setLineDash: (dashes: number[]) => calls.push(`dash ${dashes.join(' ')}`),
         rect: (x: number, y: number) => calls.push(`rect ${at(x, y).join(' ')}`), clip: () => calls.push('clip'), fill: () => calls.push('fill'), stroke: () => calls.push('stroke'),
         drawImage: (_image: unknown, x: number, y: number, w: number, h: number) => calls.push(`image ${x} ${y} ${w} ${h}`),
@@ -369,5 +372,43 @@ describe('use, in a drawing', () => {
         const xs = points.map(([x]) => x);
         const ys = points.map(([, y]) => y);
         expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([184, 216, 84, 180]);
+    });
+});
+
+describe('a pattern in a symbol', () => {
+    const toned = (fill: Pattern): Card => card('sky', 0, 0, { style: { ...DEFAULT_STYLE, fill, line: 'none' } });
+    const asIs = (point: readonly [number, number]): readonly [number, number] => point;
+    it('is painted in the outline, as large and turned as the symbol is', () => {
+        const it = artOf([toned({ ...PATTERNS.dots, angle: 0 })], [0, 0])!;
+        const dots = (scale: number, turn: number): string[] => {
+            const { context, calls } = recording();
+            paintSymbol(context, it, { x: 0, y: 0, anchor: it.base, scale, turn, flip: false }, () => null);
+            expect(calls.indexOf('clip')).toBeLessThan(calls.indexOf('ground'));
+            return calls.filter((each) => each.startsWith('dot'));
+        };
+        expect(dots(1, 0)).toContain('dot 8 16');
+        expect(dots(2, 0)).toContain('dot 16 32');
+        expect(dots(2, 90)).toContain('dot -32 16');
+    });
+    it('makes the symbol, and a drawing that uses it, one to be drawn as large as it is shown', () => {
+        const [plain, patterned] = [artOf([card('s', 0, 0)], [0, 0])!, artOf([toned(PATTERNS.focus)], [0, 0])!];
+        expect([plain, patterned].map(artHasPatterns)).toEqual([false, true]);
+        const uses = (it: SymbolArt): boolean => hasPatterns({ view: null, problems: [], items: [{ kind: 'use', art: it, x: 0, y: 0, size: 9, turn: 0, flip: false }] });
+        expect([plain, patterned].map(uses)).toEqual([false, true]);
+        expect(pictureScale({ width: 100, height: 100 }, 6)).toBe(6);
+        expect(pictureScale({ width: 4000, height: 2000 }, 6)).toBeCloseTo(Math.SQRT2);
+        expect(pictureScale({ width: 8000, height: 8000 }, 6)).toBe(1);
+    });
+    it('is flipped, turned and scaled with a link broken, within what a pattern may be', () => {
+        expect(placedPattern(PATTERNS.lines, { turn: 30, flip: false }, 2, asIs)).toEqual({ ...PATTERNS.lines, pitch: 16, angle: 75 });
+        expect(placedPattern(PATTERNS.lines, { turn: 0, flip: true }, 0.1, asIs)).toEqual({ ...PATTERNS.lines, pitch: 4, angle: 135 });
+        expect(placedPattern(PATTERNS.gradient, { turn: 90, flip: false }, 1, asIs)).toMatchObject({ angle: 135, toward: 180 });
+        expect(placedPattern(PATTERNS.speed, { turn: 300, flip: true }, 1, asIs)).toMatchObject({ angle: 120 });
+        const symbol = symbolOf('nagi', DEFAULT_BASE, [toned({ ...PATTERNS.focus, at: [0, 0] })], makeId);
+        const it = art(symbol);
+        const there = card('p', 400, 400, { ...symbolBox(it, placed(90), 2), symbol: placed(90) });
+        expect(brokenLink(there, symbol, it, 'g', makeId, (name) => name)[0]!.style.fill).toMatchObject({ lines: 'focus', at: [100, 0] });
+        const plain = nagi();
+        expect(brokenLink({ ...there, symbol: placed() }, plain, art(plain), 'g', makeId, (name) => name)[0]!.style.fill).toBe('blue-1');
     });
 });

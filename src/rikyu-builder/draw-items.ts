@@ -4,16 +4,19 @@
 // one `view` that sets the drawing's own width and height. Lists given
 // where a number or a colour goes draw one thing per element, so a bar
 // chart is one Record, not a loop; nested Lists are drawn flat, and NIL
-// draws nothing, so a part of a drawing can be left out by a formula.
+// draws nothing, so a part of a drawing can be left out by a formula. A
+// fill is a colour or a pattern (tones.ts), which is drawn in the box's own
+// pixels whatever the view, as a line's width is.
 
 import type { GuestValue } from './guest-language';
 import { colourOf, COLOUR_NAMES, cssColor, TEXT_SIZE_PX, type CardColor, type TextSize } from './card-model';
 import { numberOf } from './effects';
-import { paintSymbol, type PictureOf, type SymbolArt } from './symbol-art';
+import { artHasPatterns, paintSymbol, type PictureOf, type SymbolArt } from './symbol-art';
 
 /** The symbol of a name: its picture, null while nothing is in it, or why there is none. */
 export type SymbolOf = (name: string) => SymbolArt | null | { readonly problem: string };
 const NO_SYMBOLS: SymbolOf = (name) => ({ problem: `there is no symbol '${name}'` });
+import { isPattern, paintPattern, readPattern, type Box, type Pattern } from './tones';
 
 /** Which side of its point a text stands on: `center` (the default) has the point at its middle, `left` at its start, `right` at its end. */
 export type TextAlign = 'left' | 'center' | 'right';
@@ -21,8 +24,8 @@ const ALIGNS: readonly TextAlign[] = ['left', 'center', 'right'];
 
 /** One thing drawn, in the drawing's own units (`view`), its colours already read. */
 export type DrawItem = (
-    | { readonly kind: 'rect' | 'oval'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly fill: string | null; readonly line: string | null; readonly width: number }
-    | { readonly kind: 'path'; readonly points: readonly number[]; readonly fill: string | null; readonly line: string | null; readonly width: number }
+    | { readonly kind: 'rect' | 'oval'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly fill: string | Pattern | null; readonly line: string | null; readonly width: number }
+    | { readonly kind: 'path'; readonly points: readonly number[]; readonly fill: string | Pattern | null; readonly line: string | null; readonly width: number }
     | { readonly kind: 'text'; readonly text: string; readonly x: number; readonly y: number; readonly color: string; readonly size: number; readonly align: TextAlign }
     /** A symbol, its base point at (`x`, `y`), `size` high (its own height without one), flipped left to right, then turned clockwise by degrees. */
     | { readonly kind: 'use'; readonly art: SymbolArt; readonly x: number; readonly y: number; readonly size: number; readonly turn: number; readonly flip: boolean }
@@ -171,6 +174,13 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
         if (read === null) throw new Error(`${name} is not a colour: ${show(value)}; ${COLOUR_NAMES}`);
         return read === 'none' ? null : cssColor(read as CardColor);
     };
+    const filling = (index: number): string | Pattern | null => {
+        const value = fillPlace < 0 ? null : at(places[fillPlace]!, index);
+        if (value?.t !== 'record') return colour(fillPlace, index, 'fill');
+        const pattern = readPattern(value);
+        if ('problem' in pattern) throw new Error(`fill: ${pattern.problem}`);
+        return pattern;
+    };
     try {
         if (kind === 'path') {
             if (body.t !== 'list') return null;
@@ -178,7 +188,7 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
             if (named?.t === 'sym') return symbolHint(named.v, body);
             const points = pathPoints(body, show);
             if (typeof points === 'string') return points;
-            const fill = colour(fillPlace, 0, 'fill');
+            const fill = filling(0);
             const line = colour(linePlace, 0, 'line');
             into.push(clipped({ kind, points, fill, line: line ?? (fill ? null : '#1f1f1f'), width: widthPlace < 0 ? 1 : number(widthPlace, 0, 'width') }));
             return null;
@@ -216,7 +226,7 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
                 continue;
             }
             const [x, y, w, h] = coordinates.map((place, part) => number(place, index, ['x', 'y', 'width', 'height'][part]!));
-            const fill = colour(fillPlace, index, 'fill');
+            const fill = filling(index);
             const line = colour(linePlace, index, 'line');
             drawn.push(clipped({ kind, x: x!, y: y!, w: w!, h: h!, fill, line: line ?? (fill ? null : '#1f1f1f'), width: widthPlace < 0 ? 1 : number(widthPlace, index, 'width') }));
         }
@@ -293,13 +303,13 @@ export const paintDrawing = (context: CanvasRenderingContext2D, drawing: Drawing
         if (item.kind === 'use') {
             // A symbol keeps its proportions, as a text's letters do, however the view is stretched.
             paintSymbol(context, item.art, { x: item.x * sx, y: item.y * sy, anchor: item.art.base, scale: (item.size * scale) / item.art.ink.height, turn: item.turn, flip: item.flip }, pictureOf);
-        } else paintItem(context, item, sx, sy, scale);
+        } else paintItem(context, item, sx, sy, scale, { x: 0, y: 0, width, height });
         context.restore();
     }
 };
 
 /** Draws one item, its units scaled by `sx` and `sy`, and a text's letters by `textScale`, the smaller of the two, so they keep their shape (V-09). */
-const paintItem = (context: CanvasRenderingContext2D, item: Exclude<DrawItem, { kind: 'use' }>, sx: number, sy: number, textScale: number): void => {
+const paintItem = (context: CanvasRenderingContext2D, item: Exclude<DrawItem, { kind: 'use' }>, sx: number, sy: number, textScale: number, window: Box): void => {
     if (item.kind === 'text') {
         context.fillStyle = item.color;
         context.font = `${item.size * textScale}px ui-monospace, SFMono-Regular, Menlo, monospace`;
@@ -308,6 +318,45 @@ const paintItem = (context: CanvasRenderingContext2D, item: Exclude<DrawItem, { 
         context.fillText(item.text, item.x * sx, item.y * sy);
         return;
     }
+    outlineItem(context, item, sx, sy);
+    if (isPattern(item.fill)) {
+        context.save();
+        context.clip();
+        paintPattern(context, item.fill, boxOf(item, sx, sy), window);
+        context.restore();
+        // The pattern was a path of its own.
+        outlineItem(context, item, sx, sy);
+    } else if (item.fill) {
+        context.fillStyle = item.fill;
+        context.fill();
+    }
+    if (item.line && item.width > 0) {
+        context.strokeStyle = item.line;
+        context.lineWidth = item.width;
+        context.lineJoin = 'round';
+        context.stroke();
+    }
+};
+
+type Figure = Exclude<DrawItem, { kind: 'text' | 'use' }>;
+
+/** The box a figure fills, in pixels. */
+const boxOf = (item: Figure, sx: number, sy: number): Box => {
+    const [xs, ys] = item.kind === 'path'
+        ? [0, 1].map((odd) => item.points.filter((each, index) => index % 2 === odd && !Number.isNaN(each)))
+        : [[item.x, item.x + item.w], [item.y, item.y + item.h]];
+    const least = (all: readonly number[]): number => all.reduce((a, b) => Math.min(a, b), Infinity);
+    const greatest = (all: readonly number[]): number => all.reduce((a, b) => Math.max(a, b), -Infinity);
+    if (xs!.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
+    const [x, y] = [least(xs!) * sx, least(ys!) * sy];
+    return { x, y, width: greatest(xs!) * sx - x, height: greatest(ys!) * sy - y };
+};
+
+/** Whether any of `drawing`, or of a symbol it uses, is filled with a pattern, whose fine dots and lines want drawing as large as they are shown. */
+export const hasPatterns = (drawing: Drawing): boolean => drawing.items.some((item) => (item.kind === 'use' ? artHasPatterns(item.art) : item.kind !== 'text' && isPattern(item.fill)));
+
+/** Makes the outline of a figure the path of `context`. */
+const outlineItem = (context: CanvasRenderingContext2D, item: Figure, sx: number, sy: number): void => {
     context.beginPath();
     if (item.kind === 'rect') context.rect(item.x * sx, item.y * sy, item.w * sx, item.h * sy);
     else if (item.kind === 'oval') context.ellipse((item.x + item.w / 2) * sx, (item.y + item.h / 2) * sy, Math.abs(item.w * sx) / 2, Math.abs(item.h * sy) / 2, 0, 0, Math.PI * 2);
@@ -325,15 +374,5 @@ const paintItem = (context: CanvasRenderingContext2D, item: Exclude<DrawItem, { 
             } else context.lineTo(x, y);
         }
         if (item.fill && !starting) context.closePath();
-    }
-    if (item.fill) {
-        context.fillStyle = item.fill;
-        context.fill();
-    }
-    if (item.line && item.width > 0) {
-        context.strokeStyle = item.line;
-        context.lineWidth = item.width;
-        context.lineJoin = 'round';
-        context.stroke();
     }
 };

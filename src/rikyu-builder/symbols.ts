@@ -12,7 +12,8 @@ import {
 } from './card-model';
 import { boxRings, outlineRings, toPixels, type Point, type Ring } from './drawing';
 import { shapeFormulas } from './kashin';
-import { artOf, cornerFor, pointPlaced, roundedRings, symbolBox, symbolPlace, symbolScale, type SymbolArt } from './symbol-art';
+import { isPattern } from './tones';
+import { artOf, cornerFor, placedPattern, pointPlaced, roundedRings, symbolBox, symbolPlace, symbolScale, type SymbolArt } from './symbol-art';
 
 /** A symbol: its name, its base point as fractions of what is seen of it, and its shapes as they lie on the page it is edited on. */
 export interface CardSymbol {
@@ -211,6 +212,17 @@ export const brokenLink = (card: Card, symbol: CardSymbol, art: SymbolArt, group
         }
         // A rectangle or an ellipse stays one where its box, upright, lies on the grid as it is.
         const fills = [0, 1].every((axis) => [0, 1].every((edge) => box.rings[0]!.some((point) => Math.abs(point[axis]! - edge) < 1e-3)));
+        if (isPattern(each.style.fill)) {
+            const own = cardRect(each);
+            const now = cardRect(made);
+            made.style = {
+                ...made.style,
+                fill: placedPattern(each.style.fill, placed, scale, ([across, down]) => {
+                    const [x, y] = pointPlaced(art, card, placed, [own.x + (across / 100) * own.width, own.y + (down / 100) * own.height]);
+                    return [((x - now.x) / now.width) * 100, ((y - now.y) / now.height) * 100];
+                })
+            };
+        }
         if (baked) delete made.rounded;
         if (upright && fills && !baked && !each.path && (each.corners === 4 || each.corners === ELLIPSE)) delete made.path;
         else made.path = box.rings;
