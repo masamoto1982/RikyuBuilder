@@ -114,6 +114,34 @@ export class App {
         await this.page.mouse.up();
     }
 
+    // ── Fills ──
+
+    /** The pattern the shape is filled with, drawn on it. */
+    pattern(name: string): Locator { return this.shape(name).locator('.card-pattern'); }
+
+    /** Opens the Fill menu of the shape. */
+    async openFill(name: string): Promise<Locator> {
+        await this.shape(name).locator('.card-paper').click({ button: 'right' });
+        await this.page.getByRole('menuitem', { name: 'Fill', exact: true }).click();
+        return this.page.getByRole('dialog', { name: 'Fill colour' });
+    }
+
+    /** How much of a part of the shape, as it is seen, is dark, in percent; the part in hundredths of its box: from the left, the top, its width and its height. */
+    async ink(name: string, [x, y, width, height]: readonly [number, number, number, number]): Promise<number> {
+        const box = (await this.shape(name).boundingBox())!;
+        const clip = { x: box.x + (box.width * x) / 100, y: box.y + (box.height * y) / 100, width: (box.width * width) / 100, height: (box.height * height) / 100 };
+        const seen = (await this.page.screenshot({ clip })).toString('base64');
+        return this.page.evaluate(async (data) => {
+            const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+            const context = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!;
+            context.drawImage(image, 0, 0);
+            const { data: pixels } = context.getImageData(0, 0, image.width, image.height);
+            let dark = 0;
+            for (let at = 0; at < pixels.length; at += 4) dark += 1 - pixels[at]! / 255;
+            return (400 * dark) / pixels.length;
+        }, seen);
+    }
+
     // ── The formula bar ──
 
     get formula(): Locator { return this.page.getByRole('textbox', { name: 'Formula', exact: true }); }
@@ -140,7 +168,8 @@ export class App {
     projects(): Locator { return this.panel.locator('.project-name'); }
 
     async openProject(name: string): Promise<void> {
-        await this.panel.locator('.project-open', { hasText: name }).click();
+        // By its name alone: a row also says when it was changed, and souko at 14:40 reads `souko14:40`, which holds `souko1`.
+        await this.panel.locator('.project-open').filter({ has: this.page.locator('.project-name', { hasText: new RegExp(`^${name}$`) }) }).click();
     }
 
     /** Uses a button of the Tools, on the panel's back, which is turned up for it. */

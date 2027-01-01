@@ -1130,6 +1130,18 @@ body[data-page="sheet"] .container {
         grid-template-columns: repeat(4, 24px);
     }
 
+    /* The colours, and under them the patterns, whose fields are wider. */
+    &.is-fill {
+        grid-template-columns: repeat(4, 24px) minmax(0, 1fr);
+        width: 15.5rem;
+        max-height: calc(100dvh - 8px);
+        overflow-y: auto;
+
+        & > :nth-child(4n + 1):not(.canvas-choice-other, .canvas-patterns) {
+            grid-column: 1;
+        }
+    }
+
     &.is-list {
         grid-template-columns: 1fr;
         min-width: 10rem;
@@ -1595,6 +1607,61 @@ body[data-page="sheet"] .container {
         padding: 0;
         border: 0;
         background: none;
+    }
+}
+
+/* The tones and the lines a shape can be filled with, under the colours,
+   and a field for each part of the one it has (pattern-menu.ts). */
+.canvas-patterns {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--color-medium);
+    font-size: var(--text-xs);
+}
+
+.canvas-pattern-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.canvas-pattern-name {
+    flex: 0 0 3.5rem;
+    color: var(--color-text-light);
+}
+
+.canvas-pattern-sample {
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px oklch(0% 0 0 / 0.15);
+
+    .canvas-chip & {
+        width: 100%;
+        height: 100%;
+    }
+}
+
+.canvas-pattern-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    white-space: nowrap;
+
+    & input, & select {
+        box-sizing: border-box;
+        width: 5.5rem;
+        height: 24px;
+        padding: 0 4px;
+        border: var(--border-main);
+        border-radius: 4px;
+        background: var(--color-white);
+        color: var(--color-text);
+        font-size: inherit;
     }
 }
 
@@ -3063,6 +3130,26 @@ body.is-presenting :is(header, footer),
         font-weight: var(--weight-bold);
         font-style: italic;
     }
+}
+
+/* Over the cell's colour and under its value, cut with it to its outline: a
+   pattern it is filled with (fill-layer.ts), then its background image. */
+.card-pattern,
+.card-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+
+    .card.is-editing & {
+        display: none;
+    }
+}
+
+.card-image {
+    background-repeat: no-repeat;
+    background-position: center;
 }
 
 /* Where the value is set: the room the outline holds (placed by

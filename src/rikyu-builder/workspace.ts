@@ -194,7 +194,10 @@ import { connectionsOf, formulaParts, type Connections } from './kashin';
 import { clampNotch, fractionOf, notchAt, readPadRange, rangeStep, rangeValue, readRange, type PadRange, type Range } from './range-input';
 import { showPopupMenu, type MenuEntry, type SideMenu } from './popup-menu';
 import { getMenuLanguage, MENU_LANGUAGES, MENU_LANGUAGE_NAMES, setMenuLanguage, tr } from './menu-text';
-import { drawingPoint, paintDrawing, readDrawing, type Drawing } from './draw-items';
+import { drawingPoint, hasPatterns, paintDrawing, readDrawing, type Drawing } from './draw-items';
+import { fillLayers, patternSample } from './fill-layer';
+import { patternChoices } from './pattern-menu';
+import { isPattern, isSeenThrough, type CardFill } from './tones';
 import { parseDelimited, pasteInto, rowsInSight, setSquare, TABLE_ROW_PX, tableBox, tableColumnWidths, tableFileText, tableView, viewSquareText, widestRow, type TableGrid, type TableView } from './table-values';
 import { notTimeReason } from './time-values';
 import {
@@ -1002,7 +1005,9 @@ export const createWorkspace = (
         // An effect drives a part over a rule, a rule over the shape's own.
         const drive = driven.drives.get(card.id);
         const rule = activeRule(card, extraValues.get(card.id));
-        cell.style.backgroundColor = cssColor(drive?.fill ?? rule?.fill ?? card.style.fill);
+        // A line has no inside to fill with a pattern.
+        const fill = drive?.fill ?? rule?.fill ?? card.style.fill;
+        fills.paint(cell.closest('.card') ?? cell, cell, card.line && isPattern(fill) ? 'none' : fill);
         cell.style.setProperty('--card-ink', cssColor(drive?.textColor ?? rule?.textColor ?? card.style.textColor));
         cell.classList.toggle('is-ruled', rule !== null);
         cell.classList.toggle('is-bold', drive?.bold === true);
@@ -1463,24 +1468,49 @@ export const createWorkspace = (
      */
     /** What each drawing's canvas shows, and its size in CSS pixels, so a print can draw it again finer (V-02). */
     const drawnPictures = new WeakMap<HTMLCanvasElement, { readonly drawing: Drawing; readonly width: number; readonly height: number }>();
+    /**
+     * Draws `drawing` on `canvas` at `scale` pixels to one of its own, and
+     * never more than 16 million in all. One with a pattern is drawn as
+     * large as it is shown, whatever size the page is, so its dots and
+     * lines are as sharp as a shape's.
+     */
+    const drawFinely = (canvas: HTMLCanvasElement, drawing: Drawing, width: number, height: number, finest: number): void => {
+        const scale = Math.min(finest, Math.max(1, Math.sqrt(16_000_000 / Math.max(1, width * height))));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        context.setTransform(scale, 0, 0, scale, 0, 0);
+        paintDrawing(context, drawing, width, height);
+    };
+    const screenScale = (drawing: Drawing): number => (window.devicePixelRatio || 1) * (hasPatterns(drawing) ? zoom : 1);
+    /** The enlargement the drawings with patterns were last drawn for, and the wait before they are drawn for another. */
+    let patternZoom = 1;
+    let redrawing: ReturnType<typeof setTimeout> | undefined;
+    /** Draws the drawings with patterns again once the page has come to rest at another size. */
+    const sharpenPatterns = (): void => {
+        clearTimeout(redrawing);
+        if (zoom === patternZoom) return;
+        redrawing = setTimeout(() => {
+            patternZoom = zoom;
+            for (const page of [surface, ...neighbours.pages().map((each) => each.surface)]) {
+                for (const canvas of page.querySelectorAll<HTMLCanvasElement>('canvas.card-drawing')) {
+                    const known = drawnPictures.get(canvas);
+                    if (known && hasPatterns(known.drawing)) drawFinely(canvas, known.drawing, known.width, known.height, screenScale(known.drawing));
+                }
+            }
+        }, 120);
+    };
     const paintDrawingCell = (card: Card, cell: HTMLElement, shown: HTMLElement, drawing: Drawing): void => {
         cell.classList.remove('is-number', 'is-over-zero');
         if (drawing.problems.length > 0) cell.title = drawing.problems.join('\n');
         else cell.removeAttribute('title');
         const width = card.columns * SQUARE;
         const height = card.rows * SQUARE;
-        const scale = window.devicePixelRatio || 1;
         const canvas = shown.querySelector<HTMLCanvasElement>('canvas.card-drawing') ?? el('canvas', 'card-drawing');
-        canvas.width = Math.max(1, Math.round(width * scale));
-        canvas.height = Math.max(1, Math.round(height * scale));
         if (drawing.view) canvas.dataset.view = JSON.stringify(drawing.view);
         else delete canvas.dataset.view;
-        const context = canvas.getContext('2d');
-        if (context) {
-            context.setTransform(scale, 0, 0, scale, 0, 0);
-            context.clearRect(0, 0, width, height);
-            paintDrawing(context, drawing, width, height);
-        }
+        drawFinely(canvas, drawing, width, height, screenScale(drawing));
         drawnPictures.set(canvas, { drawing, width, height });
         if (canvas.parentElement !== shown) shown.replaceChildren(canvas);
     };
@@ -1901,6 +1931,7 @@ export const createWorkspace = (
         // Name tags keep their size on the screen (.card-name-tag).
         surface.style.setProperty('--zoom', String(zoom));
         neighbours.place(laid.others, page(), surface, zoom);
+        sharpenPatterns();
         placeFoot();
     };
     /** Which sheet beside the shown one is whole in sight with it, if any (page-turning.ts). */
@@ -2039,12 +2070,14 @@ export const createWorkspace = (
     /** How many times larger the surface is drawn than its own pixels: above 1 while an opened shape is enlarged, below 1 while a page larger than the canvas is fitted to it, and either while pinched. */
     let zoom = 1;
 
+    const fills = fillLayers();
     /** Places `element` where `rect` is on the canvas. */
     const placeElement = (element: HTMLElement, rect: Rect): void => {
         element.style.left = `${rect.x}px`;
         element.style.top = `${rect.y}px`;
         element.style.width = `${rect.width}px`;
         element.style.height = `${rect.height}px`;
+        fills.place(element, rect);
     };
 
     /** A shape's element as last drawn, and what it was drawn from. */
@@ -2057,14 +2090,13 @@ export const createWorkspace = (
     /** Marks a gesture leaves on an element for a moment; an element wearing one is drawn afresh. */
     const TRANSIENT = ['is-editing', 'is-resizing', 'is-moving'];
     /** Everything a shape's element is built from but its place and its value. */
-    /** Lays a shape's background image on its cell, over its fill, as its fit says; the outline cuts it. */
+    /** Lays a shape's background image on its cell, over its fill, a pattern too, as its fit says; the outline cuts it. */
     const paintImage = (cell: HTMLElement, image: CardImage | undefined): void => {
         if (!image) return;
-        cell.style.backgroundImage = `url("${image.src}")`;
-        cell.style.backgroundRepeat = 'no-repeat';
-        cell.style.backgroundPosition = 'center';
-        cell.style.backgroundSize = image.fit === 'stretch' ? '100% 100%' : image.fit === 'fit' ? 'contain' : 'cover';
-        cell.classList.add('has-image');
+        const layer = el('div', 'card-image');
+        layer.style.backgroundImage = `url("${image.src}")`;
+        layer.style.backgroundSize = image.fit === 'stretch' ? '100% 100%' : image.fit === 'fit' ? 'contain' : 'cover';
+        cell.append(layer);
     };
 
     const drawnKey = (card: Card): string =>
@@ -2106,7 +2138,7 @@ export const createWorkspace = (
         const outline = card.path ? ringsClipPath(shapeRings(card)) : shapeOutline(card);
         const { style } = card;
         // A shape with no fill casts no shadow: the canvas shows through it.
-        if (style.fill !== 'none') {
+        if (!isSeenThrough(style.fill)) {
             const shade = el('div', 'card-shade');
             const edge = el('div', 'card-shade-edge');
             if (outline) edge.style.clipPath = outline;
@@ -2117,7 +2149,7 @@ export const createWorkspace = (
         const cell = el('div', `card-cell font-${style.font}`);
         cell.dataset.card = card.id;
         if (outline) cell.style.clipPath = outline;
-        cell.style.backgroundColor = cssColor(style.fill);
+        fills.paint(element, cell, style.fill);
         paintImage(cell, card.image);
         cell.style.setProperty('--card-ink', cssColor(style.textColor));
         cell.style.fontSize = `${TEXT_SIZE_PX[style.textSize]}px`;
@@ -2631,7 +2663,7 @@ export const createWorkspace = (
         className: string,
         // `null` keeps a place empty, so the palette's columns line up.
         choices: readonly (Choice | null)[],
-        extra?: (close: () => void) => HTMLElement
+        extra?: (close: () => void) => readonly HTMLElement[]
     ): SideMenu => (close) => {
         const dialog = el('div', `canvas-choices ${className}`);
         dialog.setAttribute('role', 'dialog');
@@ -2654,11 +2686,16 @@ export const createWorkspace = (
             });
             dialog.append(button);
         }
-        if (extra) dialog.append(extra(close));
+        if (extra) dialog.append(...extra(close));
         return dialog;
     };
 
-    const chip = (color: string): HTMLElement => {
+    const chip = (color: CardFill): HTMLElement => {
+        if (isPattern(color)) {
+            const shown = el('span', 'canvas-chip');
+            shown.append(patternSample(color, 32));
+            return shown;
+        }
         const shown = el('span', `canvas-chip${color === 'none' ? ' is-none' : ''}`);
         if (color !== 'none') shown.style.background = cssColor(color);
         return shown;
@@ -2666,7 +2703,8 @@ export const createWorkspace = (
 
     /** The palette: none, white and black, then grey and the four hues in four densities each, and any colour besides. */
     const paletteChoices = (label: string, key: 'fill' | 'line' | 'textColor'): SideMenu => {
-        const current = styledCard()?.style[key];
+        const fill = styledCard()?.style[key];
+        const current = isPattern(fill) ? undefined : fill;
         const named = (color: string): string => {
             if (color === 'none') return tr(key === 'textColor' ? 'None' : key === 'fill' ? 'No fill' : 'No line');
             const [hue, density] = color.split('-');
@@ -2680,7 +2718,7 @@ export const createWorkspace = (
         ];
         const choices = colors.map((color) => color === null ? null
             : { content: chip(color), title: named(color), chosen: current === color, run: () => restyle(key, color) });
-        return choiceDialog(label, 'is-palette', choices, (close) => {
+        return choiceDialog(label, key === 'fill' ? 'is-palette is-fill' : 'is-palette', choices, (close) => {
             // Any colour, beyond the palette's.
             const other = el('label', 'canvas-choice-other');
             const input = el('input');
@@ -2691,7 +2729,8 @@ export const createWorkspace = (
                 restyle(key, input.value.toLowerCase());
             });
             other.append(input, el('span', undefined, tr('Other…')));
-            return other;
+            if (key !== 'fill') return [other];
+            return [other, patternChoices({ current: () => styledCard()?.style.fill, fill: (chosen) => restyle('fill', chosen), named })];
         });
     };
 
@@ -5308,8 +5347,7 @@ export const createWorkspace = (
                 };
                 elements.forEach((element, index) => {
                     if (!element) return;
-                    element.style.left = `${origins[index]!.x + shift.x}px`;
-                    element.style.top = `${origins[index]!.y + shift.y}px`;
+                    placeElement(element, { ...cardRect(cards[index]!), x: origins[index]!.x + shift.x, y: origins[index]!.y + shift.y });
                 });
                 followLines(new Map(cards.map((card, index) => [card.id, { ...card, x: origins[index]!.x + shift.x, y: origins[index]!.y + shift.y }])));
                 return;
@@ -8042,16 +8080,12 @@ export const createWorkspace = (
     const printedPicture = (canvas: HTMLCanvasElement): HTMLCanvasElement => {
         const fine = el('canvas', 'card-drawing');
         const known = drawnPictures.get(canvas);
-        // Three times over, but never more than 16 million pixels for one drawing.
-        const scale = known ? Math.max(1, Math.min(3, Math.sqrt(16_000_000 / Math.max(1, known.width * known.height)))) : 1;
-        fine.width = known ? Math.max(1, Math.round(known.width * scale)) : canvas.width;
-        fine.height = known ? Math.max(1, Math.round(known.height * scale)) : canvas.height;
-        const context = fine.getContext('2d');
-        if (!context) return fine;
-        if (known) {
-            context.setTransform(scale, 0, 0, scale, 0, 0);
-            paintDrawing(context, known.drawing, known.width, known.height);
-        } else context.drawImage(canvas, 0, 0);
+        // Three times over, six with a pattern, whose dots and lines are fine (drawFinely keeps it within bounds).
+        if (known) drawFinely(fine, known.drawing, known.width, known.height, hasPatterns(known.drawing) ? 6 : 3);
+        else {
+            [fine.width, fine.height] = [canvas.width, canvas.height];
+            fine.getContext('2d')?.drawImage(canvas, 0, 0);
+        }
         return fine;
     };
     const preparePrint = (): void => {

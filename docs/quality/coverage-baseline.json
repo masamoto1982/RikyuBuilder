@@ -163,8 +163,8 @@
     },
     "src/rikyu-builder/card-model.ts": {
       "branches": {
-        "covered": 1342,
-        "count": 1506
+        "covered": 1344,
+        "count": 1508
       },
       "lines": {
         "covered": 1153,
@@ -203,12 +203,12 @@
     },
     "src/rikyu-builder/draw-items.ts": {
       "branches": {
-        "covered": 172,
-        "count": 224
+        "covered": 209,
+        "count": 240
       },
       "lines": {
-        "covered": 167,
-        "count": 194
+        "covered": 210,
+        "count": 217
       }
     },
     "src/rikyu-builder/drawing.ts": {
@@ -223,12 +223,12 @@
     },
     "src/rikyu-builder/effects.ts": {
       "branches": {
-        "covered": 296,
-        "count": 400
+        "covered": 302,
+        "count": 406
       },
       "lines": {
-        "covered": 194,
-        "count": 233
+        "covered": 197,
+        "count": 236
       }
     },
     "src/rikyu-builder/file-book-store.ts": {
@@ -239,6 +239,16 @@
       "lines": {
         "covered": 52,
         "count": 52
+      }
+    },
+    "src/rikyu-builder/fill-layer.ts": {
+      "branches": {
+        "covered": 6,
+        "count": 22
+      },
+      "lines": {
+        "covered": 12,
+        "count": 49
       }
     },
     "src/rikyu-builder/guest-language.ts": {
@@ -279,6 +289,16 @@
       "lines": {
         "covered": 5,
         "count": 194
+      }
+    },
+    "src/rikyu-builder/pattern-menu.ts": {
+      "branches": {
+        "covered": 13,
+        "count": 41
+      },
+      "lines": {
+        "covered": 15,
+        "count": 73
       }
     },
     "src/rikyu-builder/popup-menu.ts": {
@@ -391,6 +411,16 @@
         "count": 76
       }
     },
+    "src/rikyu-builder/tones.ts": {
+      "branches": {
+        "covered": 143,
+        "count": 147
+      },
+      "lines": {
+        "covered": 188,
+        "count": 190
+      }
+    },
     "src/rikyu-builder/value-display.ts": {
       "branches": {
         "covered": 103,
@@ -404,11 +434,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4289
+        "count": 4305
       },
       "lines": {
         "covered": 11,
-        "count": 5169
+        "count": 5183
       }
     },
     "src/wasm-interpreter-types.ts": {
