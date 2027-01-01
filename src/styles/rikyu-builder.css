@@ -2620,6 +2620,45 @@ body[data-page="sheet"] .container {
     box-shadow: 0 0 0 1px var(--color-border), 0 2px 8px oklch(0% 0 0 / 0.08);
 }
 
+/* Presented, the sheets stand alone on the screen: what makes them is put
+   away, and the sheet's place and the way out stand back until wanted. */
+body.is-presenting :is(header, footer),
+.workspace.is-presenting :is(.formula-bar, .panel, .canvas-zoom, .card-language) {
+    display: none;
+}
+
+.canvas-present-end {
+    display: none;
+}
+
+.workspace.is-presenting {
+    & .workspace-areas > .canvas {
+        flex: 1;
+    }
+
+    & .canvas-scroll {
+        --canvas-edge: var(--inner-trim);
+        --canvas-head: calc(6 * var(--square));
+        grid-template-rows: minmax(var(--canvas-head), 1fr) auto minmax(var(--canvas-edge), 1fr);
+    }
+
+    & .canvas-present-end {
+        position: absolute;
+        top: var(--inner-trim);
+        right: var(--inner-trim);
+        z-index: 6;
+        display: inline-flex;
+    }
+
+    & :is(.canvas-foot, .canvas-present-end) {
+        opacity: 0.45;
+
+        &:is(:hover, :focus-within, :focus-visible) {
+            opacity: 1;
+        }
+    }
+}
+
 /* The sheets before and after the shown one, beside its page (see
    sheet-neighbours.ts), cut at the canvas's edges. The layer fills the
    canvas's grid and asks nothing of it, so it never makes it scroll. */

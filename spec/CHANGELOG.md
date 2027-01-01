@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.5
+
+- **compatible** The app, modes — Present shows the sheets alone on the screen: those lying wide as slides, those standing high as a book opens, the shapes used as in the ops mode. (2027-01-01)
+
 ## 1.0.0-beta.4
 
 - **breaking** The app, sheets — Between two sheets next to each other that both stand high, a turn stops halfway, the joint of the two in the middle with both whole in sight. Each turn went to the next sheet. To or from a sheet lying wide, and on a phone, it still does. (2027-01-01)

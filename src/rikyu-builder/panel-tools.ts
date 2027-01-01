@@ -45,6 +45,7 @@ const SECTIONS: readonly Section[] = [
             { match: /^Show names$/u, label: 'Show names', icon: ICONS.names },
             { match: /^Show grid$/u, label: 'Show grid', icon: ICONS.grid },
             { match: /^Bind on the right$/u, label: 'Bind on the right', icon: ICONS.rightBound, onlyOffered: true },
+            { match: /^Present$/u, label: 'Present', icon: ICONS.present },
             { match: /^(Ops|Dev) mode$/u, label: 'Ops mode', icon: ICONS.ops, ownLabel: true }
         ],
         also: /^(Go to sheet|Menu language)$/u
