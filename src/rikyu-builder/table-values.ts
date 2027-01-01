@@ -8,6 +8,7 @@
 // it, and any value of a table's shape (a Record of Lists, a List of
 // Records, a List of Lists) is shown as a table.
 
+import * as core from './core';
 import type { GuestValue } from './guest-language';
 import { timeLiteral } from './time-values';
 import { isNumber, showValue } from './value-display';
@@ -25,25 +26,10 @@ export const widestRow = (rows: readonly (readonly unknown[])[]): number => {
     return widest;
 };
 
-const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? (a < 0n ? -a : a) : gcd(b, a % b));
-
 /** A decimal written as numbers are typed (`-1,234.50`, `1e3`), as the exact number it spells; null for anything else. */
 export const typedNumber = (text: string): GuestValue | null => {
-    const trimmed = text.trim();
-    const match = /^([+-]?)((?:\d{1,3}(?:,\d{3})+)|\d+)?(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/u.exec(trimmed);
-    if (!match || (match[2] === undefined && match[3] === undefined)) return null;
-    const whole = (match[2] ?? '0').replace(/,/gu, '');
-    const part = match[3] ?? '';
-    const exponent = Number(match[4] ?? '0') - part.length;
-    if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 4096) return null;
-    let top = BigInt(whole + part) * (match[1] === '-' ? -1n : 1n);
-    let bottom = 1n;
-    if (exponent >= 0) top *= 10n ** BigInt(exponent);
-    else bottom = 10n ** BigInt(-exponent);
-    const common = gcd(top, bottom) || 1n;
-    top /= common;
-    bottom /= common;
-    return { t: 'num', n: top.toString(), d: bottom.toString() };
+    const number = core.typedNumber(text.trim());
+    return number === null ? null : { t: 'num', n: String(number[0]), d: String(number[1]) };
 };
 
 /** What a square typed `text` holds: NIL when empty, a number, a date or a time, a truth value, else the String typed. */

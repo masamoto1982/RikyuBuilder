@@ -11,7 +11,7 @@ export const RETIRED_HEADING = '## 退役したID';
 export const ID = /\bRB-(?:REQ-\d{3}|VER-\d{3}-[A-Z])\b/g;
 
 /** Repository paths written in backticks: a separator or a known file name at the root, and an extension. */
-const PATH = /`((?:[\w.@-]+\/)*[\w.@-]+\.(?:ts|mjs|js|sh|md|html|json|yml|toml|css))`/g;
+const PATH = /`((?:[\w.@-]+\/)*[\w.@-]+\.(?:ts|rs|mjs|js|sh|md|html|json|yml|toml|css))`/g;
 export const pathsIn = (text) => [...text.matchAll(PATH)].map((match) => match[1]);
 
 /** The text under `heading`, up to the next heading of the same depth; null when there is none. */

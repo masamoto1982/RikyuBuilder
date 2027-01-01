@@ -8,7 +8,10 @@
 | テスト | 要件ごとの振る舞い。言語は本物の処理系で動かす | `npm test` |
 | MC/DC | 主要な複合条件で、条件の一つひとつが単独で結果を変えること | `npm test` に含む |
 | 性質テスト | 全数検査では届かない大きさの入力で、同じ法則が成り立つこと。種は固定 | `npm test` に含む |
-| 全数証明 | 小さい範囲のすべての場合で、法則が成り立つこと | `npm run prove` |
+| Kani の証明 | Rust の中核の法則が、範囲内のすべての入力で成り立ち、桁あふれや範囲外の参照も起きないこと | `npm run prove:kani` |
+| 全数検査 | 出荷する形（WebAssembly を含む）で、小さい範囲のすべての場合に法則が成り立つこと | `npm run prove` |
+| Rust の検査 | 整形、clippy、テスト | `rust/` で `cargo fmt --check`、`cargo clippy --all-targets --features wasm -- -D warnings`、`npm run test:core` |
+| 中核のビルド | コミットされた WebAssembly が `rust/` のソースから作ったものと同じこと | `npm run check:core` |
 | カバレッジの下限 | QL-A と QL-B の実装ファイルで、分岐と行の割合が記録より下がらないこと | `npm run test:coverage`、`npm run check:coverage-ratchet` |
 | トレーサビリティ | 要件、実装、検証の結び付きが両端で一致すること | `npm run check:traceability` |
 | 仕様の版 | 仕様の本文が変わったら、変更履歴と版も変わること | `npm run check:spec-version` |
@@ -29,4 +32,4 @@
 
 ## 欠陥を見つけたとき
 
-欠陥を再現するテストを先に書き、失敗を見てから直す。全数証明の反例は、入力がそのまま表示されるので、それをテストにする。
+欠陥を再現するテストを先に書き、失敗を見てから直す。全数検査の反例は、入力がそのまま表示されるので、それをテストにする。Kani の反例は `cargo kani -Z concrete-playback --concrete-playback=print --harness <名前>` でテストの形に書き出せる。

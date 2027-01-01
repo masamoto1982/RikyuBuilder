@@ -17,6 +17,7 @@
 - [ ] `docs/quality/TRACEABILITY_MATRIX.md` を直した、または直す必要がない
 - [ ] `npm run check`、`npm run lint`、`npm run test:coverage`、`npm run check:coverage-ratchet`
 - [ ] 証明のある核を変えたなら `npm run prove`
+- [ ] `rust/` を変えたなら `npm run build:core`、`npm run test:core`、`npm run prove:kani`
 - [ ] QL-A の複合条件を変えたなら、MC/DC のテストを足した
 - [ ] リリースの確認表への影響を考えた
 

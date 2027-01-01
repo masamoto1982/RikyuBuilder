@@ -20,6 +20,8 @@ same('package-lock.json', lock.version);
 same('package-lock.json, packages[""]', lock.packages[''].version);
 same('src-tauri/Cargo.toml', match('src-tauri/Cargo.toml', /^version = "([^"]+)"/m));
 same('src-tauri/Cargo.lock', match('src-tauri/Cargo.lock', /name = "rikyu-builder-tauri"\nversion = "([^"]+)"/));
+same('rust/Cargo.toml', match('rust/Cargo.toml', /^version = "([^"]+)"/m));
+same('rust/Cargo.lock', match('rust/Cargo.lock', /name = "rikyu-core"\nversion = "([^"]+)"/));
 const tauri = readJson('src-tauri/tauri.conf.json');
 same('src-tauri/tauri.conf.json', tauri.version);
 // Windows Installer takes numbers only, so X.Y.Z-beta.N is X.Y.Z.N there.

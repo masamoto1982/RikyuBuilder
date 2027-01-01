@@ -1,7 +1,10 @@
 // Undo and redo for the Sheet (SPECIFICATION.md): the workbook's
 // states, oldest first, each as it is saved, and where the workbook stands
 // among them. A change records the state it leaves; undo and redo step back
-// and forth; a change after an undo drops the states ahead of it.
+// and forth; a change after an undo drops the states ahead of it. Which
+// states those are is worked out by the core (rust/src/history.rs).
+
+import { historyRecord, historyRedo, historyUndo } from './core';
 
 export interface History {
     /** Starts again from `state`, with nothing to undo or redo. */
@@ -32,6 +35,13 @@ export interface KeptHistory {
 export const createHistory = (limit = 100): History => {
     let states: string[] = [];
     let at = -1;
+    const stepTo = (place: number | null): string | null => {
+        if (place === null) return null;
+        at = place;
+        return states[at]!;
+    };
+    const undone = (): number | null => historyUndo(states.length, at);
+    const redone = (): number | null => historyRedo(states.length, at);
     return {
         reset: (state) => {
             states = [state];
@@ -39,19 +49,18 @@ export const createHistory = (limit = 100): History => {
         },
         record: (state) => {
             if (states[at] === state) return false;
-            states = states.slice(0, at + 1);
-            states.push(state);
-            if (states.length > limit) states.shift();
-            at = states.length - 1;
+            const recorded = historyRecord(states.length, at, limit);
+            states = [...states.slice(0, recorded.keep), state].slice(recorded.drop);
+            at = recorded.at;
             return true;
         },
         amend: (state) => {
             if (at >= 0) states[at] = state;
         },
-        undo: () => (at > 0 ? states[(at -= 1)]! : null),
-        redo: () => (at < states.length - 1 ? states[(at += 1)]! : null),
-        canUndo: () => at > 0,
-        canRedo: () => at < states.length - 1,
+        undo: () => stepTo(undone()),
+        redo: () => stepTo(redone()),
+        canUndo: () => undone() !== null,
+        canRedo: () => redone() !== null,
         keep: () => ({ states: [...states], at }),
         take: (kept) => {
             states = [...kept.states];

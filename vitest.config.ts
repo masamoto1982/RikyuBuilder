@@ -11,6 +11,7 @@ export default defineConfig({
     },
     test: {
         include: ['src/**/*.test.ts'],
+        setupFiles: ['./vitest.setup.ts'],
         environment: 'node',
         globals: false,
         dangerouslyIgnoreUnhandledErrors: false,

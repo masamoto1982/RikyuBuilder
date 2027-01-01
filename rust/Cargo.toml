@@ -1,0 +1,32 @@
+[package]
+name = "rikyu-core"
+version = "1.0.0-beta.1"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Rikyu Builder's rules for values, dates, ranges, order and history, whatever language formulas are in"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+num-bigint = "0.4"
+num-integer = "0.1"
+num-traits = "0.2"
+wasm-bindgen = { version = "=0.2.132", optional = true }
+
+[features]
+# The JavaScript bindings (src/bindings.rs), for scripts/build-core.sh alone.
+wasm = ["dep:wasm-bindgen"]
+
+# `cfg(kani)` is set by `cargo kani`, which compiles the proofs
+# (docs/quality/FORMAL_VERIFICATION.md); a plain build never sees it.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+panic = "abort"
+strip = "debuginfo"

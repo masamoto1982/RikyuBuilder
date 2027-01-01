@@ -1,0 +1,36 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const civil_from_days: (a: number) => [number, number];
+export const clamp_notch: (a: number, b: number) => number;
+export const days_from_civil: (a: number, b: number, c: number) => number;
+export const group_digits: (a: number, b: number) => [number, number];
+export const history_record: (a: number, b: number, c: number) => [number, number];
+export const history_redo: (a: number, b: number) => number;
+export const history_undo: (a: number, b: number) => number;
+export const leading_parts: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const offset_seconds: (a: number, b: number) => number;
+export const range_steps: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number];
+export const range_value: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number, number];
+export const rational_of_decimal: (a: number, b: number) => [number, number];
+export const rational_of_float: (a: number) => [number, number];
+export const read_json: (a: number, b: number) => [number, number];
+export const read_time: (a: number, b: number) => [number, number];
+export const reduced: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+export const restack: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+export const short_decimal: (a: number, b: number) => [number, number];
+export const show_approximation: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const show_fixed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const show_fixed_approximation: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const show_rational: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const time_text: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+export const tree_order: (a: number, b: number, c: any) => [number, number];
+export const typed_number: (a: number, b: number) => [number, number];
+export const why_text: (a: number, b: number) => [number, number];
+export const work_order: (a: number, b: number, c: number) => [number, number];
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __externref_table_dealloc: (a: number) => void;
+export const __wbindgen_start: () => void;

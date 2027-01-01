@@ -11,200 +11,33 @@
 // are written in Rikyu Builder's own notation (RIKYU_BUILDER_NOTATION), the
 // same in a sheet of any language, as the specification says; a value
 // written into a formula is written in that formula's language. Nothing
-// here is part of the value: what a formula reads is the value itself.
+// here is part of the value: what a formula reads is the value itself. The
+// numbers are written by the core (rust/src/decimal.rs).
 
+import * as core from './core';
 import type { GuestValue, Notation } from './guest-language';
 import { timeText } from './time-values';
 
 const SIGNIFICANT = 10;
-const EXACT_DIGITS = 15;
-const MIN_EXPONENT = -6;
-const MAX_EXPONENT = 14;
-/** How far below one a number's first digit is looked for before it is written `≈0`. */
-const SMALLEST_EXPONENT = -400;
-
-const abs = (n: bigint): bigint => (n < 0n ? -n : n);
-const pow10 = (k: number): bigint => 10n ** BigInt(k);
-
-/** Whether `n / d` ≥ 10^e, for positive `n` and `d`. */
-const atLeast = (n: bigint, d: bigint, e: number): boolean =>
-    e >= 0 ? n >= d * pow10(e) : n * pow10(-e) >= d;
-
-/** `⌊log10 (n / d)⌋` for positive `n` and `d`, or null below the smallest exponent looked at. */
-const exponentOf = (n: bigint, d: bigint): number | null => {
-    let e = n.toString().length - d.toString().length;
-    while (!atLeast(n, d, e)) e -= 1;
-    while (atLeast(n, d, e + 1)) e += 1;
-    return e < SMALLEST_EXPONENT ? null : e;
-};
-
-/** The first `count` digits of `n / d` (positive) whose exponent is `e`, cut. */
-const leadingDigits = (n: bigint, d: bigint, e: number, count: number): string => {
-    const shift = count - 1 - e;
-    const cut = shift >= 0 ? (n * pow10(shift)) / d : n / (d * pow10(-shift));
-    return cut.toString();
-};
-
-const trimZeros = (text: string): string =>
-    text.includes('.') ? text.replace(/0+$/u, '').replace(/\.$/u, '') : text;
-
-/** `n / 10^places` in decimal, at least one digit before the point. */
-const spell = (n: bigint, places: number): string => {
-    const digits = n.toString().padStart(places + 1, '0');
-    return places === 0 ? digits : `${digits.slice(0, -places)}.${digits.slice(-places)}`;
-};
-
-/** The first `count` of `digits` as a number, rounded by the digit after it (away from zero). */
-const roundDigits = (digits: string, count: number): bigint => {
-    const kept = BigInt(digits.slice(0, count).padEnd(count, '0') || '0');
-    return Number(digits[count] ?? '0') >= 5 ? kept + 1n : kept;
-};
-
-/**
- * A number given by its sign, exponent and leading digits (at least
- * seventeen, cut), rounded and marked: ten significant digits, fixed while
- * the exponent is from -6 to 14, else scientific (`≈1.2676506e30`).
- */
-const approximate = (sign: string, exponent: number | null, digits: string, significant = SIGNIFICANT): string => {
-    if (exponent === null) return '≈0';
-    if (exponent >= MIN_EXPONENT && exponent <= MAX_EXPONENT) {
-        const places = Math.max(0, significant - 1 - exponent);
-        const kept = roundDigits(digits, exponent + 1 + places);
-        return `≈${sign}${trimZeros(spell(kept, places))}`;
-    }
-    let mantissa = roundDigits(digits, significant);
-    let e = exponent;
-    if (mantissa >= pow10(significant)) {
-        mantissa /= 10n;
-        e += 1;
-    }
-    return `≈${sign}${trimZeros(spell(mantissa, significant - 1))}e${e}`;
-};
-
-/** A number to be written rounded: its sign, its exponent (null below the smallest looked at) and its first seventeen digits, cut. */
-export interface Approximation {
-    readonly sign: '' | '-';
-    readonly exponent: number | null;
-    readonly digits: string;
-}
-
-const strip = (n: bigint, factor: bigint): [number, bigint] => {
-    let count = 0;
-    let rest = n;
-    while (rest % factor === 0n) {
-        rest /= factor;
-        count += 1;
-    }
-    return [count, rest];
-};
-
-/** `n / d`'s decimal in full, when `d` has no prime factor but 2 and 5. */
-const decimalSpelling = (n: bigint, d: bigint): string | null => {
-    const [twos, afterTwos] = strip(d, 2n);
-    const [fives, rest] = strip(afterTwos, 5n);
-    if (rest !== 1n) return null;
-    const places = Math.max(twos, fives);
-    const scaled = (abs(n) * pow10(places)) / d;
-    return `${n < 0n ? '-' : ''}${trimZeros(spell(scaled, places))}`;
-};
-
-const significantDigits = (text: string): number => text.replace(/[^0-9]/gu, '').replace(/^0+/u, '').length;
-
-const gcd = (a: bigint, b: bigint): bigint => {
-    let [x, y] = [abs(a), abs(b)];
-    while (y !== 0n) [x, y] = [y, x % y];
-    return x;
-};
-
-/**
- * The greatest denominator a number written exactly as a decimal can have
- * in lowest terms: at most fifteen significant digits and an exponent of
- * -6 or more leave at most twenty digits after the point, so 10^20.
- */
-const EXACT_DENOMINATOR = pow10(EXACT_DIGITS - 1 - MIN_EXPONENT);
-
-/** The sign, exponent and first seventeen digits (cut) of `n / d`, any signs, `d` not 0. */
-const partsOf = (numerator: bigint, denominator: bigint): Approximation => {
-    const n = abs(numerator);
-    const d = abs(denominator);
-    const exponent = n === 0n ? null : exponentOf(n, d);
-    return {
-        sign: numerator < 0n !== denominator < 0n && n !== 0n ? '-' : '',
-        exponent,
-        digits: exponent === null ? '' : leadingDigits(n, d, exponent, 17)
-    };
-};
-
-/**
- * A number `n / d` as Rikyu Builder writes it, an approximation to
- * `significant` digits. A denominator past 10^20 is taken to be in lowest
- * terms, as every number crossing from a guest is (`GuestData`), so such a
- * number is rounded at once: it cannot be a decimal of fifteen digits, and
- * reducing a fraction of many thousand digits would take seconds.
- */
-export const showRational = (numerator: bigint, denominator: bigint, significant = SIGNIFICANT): string => {
-    if (denominator === 0n) return `${numerator === 0n ? 0 : 1}/0`;
-    if (numerator === 0n) return '0';
-    if (abs(denominator) > EXACT_DENOMINATOR) {
-        const parts = partsOf(numerator, denominator);
-        return approximate(parts.sign, parts.exponent, parts.digits, significant);
-    }
-    const divisor = gcd(numerator, denominator);
-    const sign = numerator < 0n !== denominator < 0n ? -1n : 1n;
-    const n = (abs(numerator) / divisor) * sign;
-    const d = abs(denominator) / divisor;
-    const exponent = exponentOf(abs(n), d);
-    const exact = decimalSpelling(n, d);
-    if (exact !== null && significantDigits(exact) <= EXACT_DIGITS
-        && exponent !== null && exponent >= MIN_EXPONENT && exponent <= MAX_EXPONENT) {
-        return exact;
-    }
-    return approximate(n < 0n ? '-' : '', exponent, exponent === null ? '' : leadingDigits(abs(n), d, exponent, 17), significant);
-};
-
-/** A decimal numeral (`518.4`, `1e+21`, `-2.5e-7`) as the rational it names. */
-const rationalOfDecimal = (text: string): [bigint, bigint] => {
-    const [mantissa = '0', power = '0'] = text.toLowerCase().split('e');
-    const [whole = '0', part = ''] = mantissa.split('.');
-    const n = BigInt(`${whole}${part}`.replace(/^(-?)$/u, '$10'));
-    const e = Number(power) - part.length;
-    return e >= 0 ? [n * pow10(e), 1n] : [n, pow10(-e)];
-};
-
+/** The most significant digits a float's shortest decimal is written with in full. */
 const FLOAT_DIGITS = 15;
 
-/**
- * A finite float as Rikyu Builder writes it: the shortest decimal that reads
- * back as it, while that has at most fifteen significant digits; any other
- * float is rounded as a number that is no decimal is, and marked.
- */
-const showFloat = (v: number, significant: number): string => {
-    const [n, d] = Number(v.toPrecision(FLOAT_DIGITS)) === v ? rationalOfDecimal(String(v)) : rationalOfFloat(v);
-    return showRational(n, d, significant);
-};
+/** A number to be written rounded: its sign, its exponent (null below the smallest looked at) and its first seventeen digits, cut. */
+export type Approximation = core.Approximation;
+
+/** A number `n / d` as Rikyu Builder writes it, an approximation to `significant` digits. */
+export const showRational = (numerator: bigint, denominator: bigint, significant = SIGNIFICANT): string =>
+    core.showRational(numerator, denominator, significant);
 
 /** The exact rational a binary float is; NaN is `0/0` and either infinity `1/0`. */
-export const rationalOfFloat = (v: number): [bigint, bigint] => {
-    if (Number.isNaN(v)) return [0n, 0n];
-    if (!Number.isFinite(v)) return [1n, 0n];
-    if (v === 0) return [0n, 1n];
-    const view = new DataView(new ArrayBuffer(8));
-    view.setFloat64(0, v);
-    const bits = view.getBigUint64(0);
-    const negative = bits >> 63n === 1n;
-    const biased = Number((bits >> 52n) & 0x7ffn);
-    const fraction = bits & ((1n << 52n) - 1n);
-    const [mantissa, exponent] = biased === 0 ? [fraction, -1074] : [fraction | (1n << 52n), biased - 1075];
-    const signed = negative ? -mantissa : mantissa;
-    if (exponent >= 0) return [signed << BigInt(exponent), 1n];
-    // In lowest terms: the denominator is a power of two.
-    let [n, shift] = [signed, -exponent];
-    while (shift > 0 && (n & 1n) === 0n) {
-        n >>= 1n;
-        shift -= 1;
-    }
-    return [n, 1n << BigInt(shift)];
-};
+export const rationalOfFloat = (v: number): core.Rational => core.rationalOfFloat(v);
+
+/**
+ * The rational a float is written as: the shortest decimal that reads back
+ * as it, while that has at most fifteen significant digits, else exactly what it is.
+ */
+const rationalShown = (v: number): core.Rational =>
+    Number.isFinite(v) && Number(v.toPrecision(FLOAT_DIGITS)) === v ? core.rationalOfDecimal(String(v)) : core.rationalOfFloat(v);
 
 /**
  * `n / d` with exactly `places` digits after the point, a tie away from
@@ -212,37 +45,17 @@ export const rationalOfFloat = (v: number): [bigint, bigint] => {
  * is `≈0.33`, `1/4` is `0.25`). The two points over zero have no decimal
  * and are written as themselves.
  */
-export const showFixed = (numerator: bigint, denominator: bigint, places: number): string => {
-    if (denominator === 0n) return showRational(numerator, denominator);
-    const negative = numerator < 0n !== denominator < 0n;
-    const scaled = abs(numerator) * pow10(places);
-    const d = abs(denominator);
-    let kept = scaled / d;
-    const rest = scaled % d;
-    if (rest * 2n >= d) kept += 1n;
-    const sign = negative && kept !== 0n ? '-' : '';
-    return `${rest === 0n ? '' : '≈'}${sign}${spell(kept, places)}`;
-};
-
-/** An exact irrational, given by its sign, exponent and leading digits, at `places` digits after the point. */
-const fixedReal = (sign: string, exponent: number | null, digits: string, places: number): string => {
-    const count = exponent === null ? 0 : exponent + 1 + places;
-    const kept = count <= 0 ? (count === 0 && Number(digits[0] ?? '0') >= 5 ? 1n : 0n) : roundDigits(digits, count);
-    return `≈${kept === 0n ? '' : sign}${spell(kept, places)}`;
-};
+export const showFixed = (numerator: bigint, denominator: bigint, places: number): string =>
+    core.showFixed(numerator, denominator, places);
 
 const showNumberAt = (value: GuestValue, places: number): string | null => {
     switch (value.t) {
         case 'num':
-            return showFixed(BigInt(value.n), BigInt(value.d), places);
-        case 'float': {
-            const [n, d] = Number.isFinite(value.v) && Number(value.v.toPrecision(FLOAT_DIGITS)) === value.v
-                ? rationalOfDecimal(String(value.v))
-                : rationalOfFloat(value.v);
-            return showFixed(n, d, places);
-        }
+            return core.showFixed(value.n, value.d, places);
+        case 'float':
+            return core.showFixed(...rationalShown(value.v), places);
         case 'real':
-            return fixedReal(value.sign, value.exponent, value.digits, places);
+            return core.showFixedApproximation(value, places);
         default:
             return null;
     }
@@ -251,14 +64,11 @@ const showNumberAt = (value: GuestValue, places: number): string | null => {
 const showNumber = (value: GuestValue, significant: number): string | null => {
     switch (value.t) {
         case 'num':
-            return showRational(BigInt(value.n), BigInt(value.d), significant);
-        case 'float': {
-            if (Number.isFinite(value.v)) return showFloat(value.v, significant);
-            const [n, d] = rationalOfFloat(value.v);
-            return showRational(n, d, significant);
-        }
+            return core.showRational(value.n, value.d, significant);
+        case 'float':
+            return core.showRational(...rationalShown(value.v), significant);
         case 'real':
-            return approximate(value.sign, value.exponent, value.digits, significant);
+            return core.showApproximation(value, significant);
         default:
             return null;
     }
@@ -272,15 +82,10 @@ const showNumber = (value: GuestValue, significant: number): string | null => {
  */
 export const approximationOf = (value: GuestValue): Approximation | null => {
     switch (value.t) {
-        case 'num': {
-            const d = BigInt(value.d);
-            return d === 0n ? null : partsOf(BigInt(value.n), d);
-        }
-        case 'float': {
-            if (!Number.isFinite(value.v)) return null;
-            const [n, d] = Number(value.v.toPrecision(FLOAT_DIGITS)) === value.v ? rationalOfDecimal(String(value.v)) : rationalOfFloat(value.v);
-            return partsOf(n, d);
-        }
+        case 'num':
+            return BigInt(value.d) === 0n ? null : core.leadingParts(value.n, value.d);
+        case 'float':
+            return Number.isFinite(value.v) ? core.leadingParts(...rationalShown(value.v)) : null;
         case 'real':
             return { sign: value.sign, exponent: value.exponent, digits: value.digits };
         default:
@@ -289,8 +94,7 @@ export const approximationOf = (value: GuestValue): Approximation | null => {
 };
 
 /** A number given by `approximationOf`, rounded to `significant` digits and marked, as `showValue` writes it. */
-export const showApproximation = (parts: Approximation, significant: number): string =>
-    approximate(parts.sign, parts.exponent, parts.digits, significant);
+export const showApproximation = (parts: Approximation, significant: number): string => core.showApproximation(parts, significant);
 
 /**
  * Rikyu Builder's own notation, in which every shape shows its value whatever
@@ -330,13 +134,7 @@ export interface ShowOptions {
  * with Digit grouping writes it. The two points over zero, an exponent
  * and the digits after the point are left as they are.
  */
-export const groupDigits = (text: string): string => {
-    if (text.endsWith('/0')) return text;
-    const match = /^(≈?-?)(\d+)(.*)$/su.exec(text);
-    if (match === null) return text;
-    const [, sign = '', whole = '', rest = ''] = match;
-    return `${sign}${whole.replace(/\B(?=(\d{3})+$)/gu, ',')}${rest}`;
-};
+export const groupDigits = (text: string): string => core.groupDigits(text);
 
 /** A value inside a List or Record: a String in quotes, as a program writes it. */
 const showInside = (value: GuestValue, options: ShowOptions): string =>

@@ -13,8 +13,12 @@ Rikyu Builder は「配置可能な計算式アプリ」。シェイプを自由
 6. **品質保証は `docs/quality/` に従う**（DO-178B の考え方をモデルにしたもの。Ajisai から継承）。
    - 要件、実装、テストは `docs/quality/TRACEABILITY_MATRIX.md` で結ぶ。新しい `src/**/*.ts` は要件の行に、新しいテストと証明は先頭のコメントに `RB-VER-` の ID を書く。
    - 仕様を変えたら `spec/CHANGELOG.md` に書き、振る舞いが変わるなら仕様の版も上げて `npm run check:spec-version -- --update`。
-   - QL-A の複合条件を変えたら MC/DC のテストを、証明のある核を変えたら `npm run prove` を。反例が出たら範囲を縮めず、原因を直す。
+   - QL-A の複合条件を変えたら MC/DC のテストを、証明のある核を変えたら `npm run prove`（`rust/` なら `npm run prove:kani` も）を。反例が出たら範囲を縮めず、原因を直す。
    - カバレッジが動いたら `npm run check:coverage-ratchet -- --update`。下げるときは理由を書く。
+
+7. **誤ると値や操作が失われる規則は Rust の中核（`rust/`）に置く**。画面と言語アダプタは TypeScript のままで、中核は `src/rikyu-builder/core.ts` からだけ呼ぶ。
+   - 中核の新しい規則は、素のデータを受け取る小さい関数にして、`*_proofs.rs` に Kani の証明を書く。書いたら一度わざと壊し、証明が失敗するのを見る。
+   - `src/core/generated/` は手で編集しない。`rust/` を変えたら `npm run build:core` で作り直し、同じ差分に入れる（`npm run check:core` が確かめる）。
 
 ## デザインの決まりごと（masamoto）
 
@@ -28,5 +32,6 @@ Rikyu Builder は「配置可能な計算式アプリ」。シェイプを自由
 
 - `npm run check`、`npm run lint`、`npm test`、`npm run check:file-size`、`npm run build`
 - 品質保証：`npm run test:coverage`、`npm run check:coverage-ratchet`、`npm run prove`、`npm run check:traceability`、`npm run check:spec-version`、`npm run check:version-sync`、`npm run test:scripts`
+- Rust の中核：`npm run build:core`、`npm run check:core`、`npm run test:core`、`npm run prove:kani`、`rust/` で `cargo fmt` と `cargo clippy --all-targets --features wasm -- -D warnings`
 - デスクトップ版（Tauri、`src-tauri/`）：`npm run tauri:dev`、`npm run tauri:build`。版の上げ方は `docs/quality/RELEASE_VERIFICATION_CHECKLIST.md`
 - `npm run dev` で http://localhost:3000。リファレンスのサンプルは「Rikyu Builderで開く」で新しいプロジェクトとして開く。サンプルのシェイプ名や文字列に Ajisai のワード（order、over、record、now など）を使わない。

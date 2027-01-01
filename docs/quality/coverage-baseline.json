@@ -143,22 +143,22 @@
     },
     "src/rikyu-builder/card-history.ts": {
       "branches": {
-        "covered": 9,
-        "count": 11
+        "covered": 6,
+        "count": 7
       },
       "lines": {
-        "covered": 20,
-        "count": 20
+        "covered": 25,
+        "count": 25
       }
     },
     "src/rikyu-builder/card-model.ts": {
       "branches": {
-        "covered": 1368,
-        "count": 1535
+        "covered": 1336,
+        "count": 1502
       },
       "lines": {
-        "covered": 1183,
-        "count": 1201
+        "covered": 1150,
+        "count": 1168
       }
     },
     "src/rikyu-builder/code-editor.ts": {
@@ -169,6 +169,16 @@
       "lines": {
         "covered": 0,
         "count": 100
+      }
+    },
+    "src/rikyu-builder/core.ts": {
+      "branches": {
+        "covered": 15,
+        "count": 20
+      },
+      "lines": {
+        "covered": 53,
+        "count": 54
       }
     },
     "src/rikyu-builder/dom.ts": {
@@ -233,12 +243,12 @@
     },
     "src/rikyu-builder/json-values.ts": {
       "branches": {
-        "covered": 59,
-        "count": 67
+        "covered": 6,
+        "count": 6
       },
       "lines": {
-        "covered": 105,
-        "count": 107
+        "covered": 5,
+        "count": 5
       }
     },
     "src/rikyu-builder/panel.ts": {
@@ -263,12 +273,12 @@
     },
     "src/rikyu-builder/range-input.ts": {
       "branches": {
-        "covered": 89,
-        "count": 111
+        "covered": 71,
+        "count": 87
       },
       "lines": {
-        "covered": 88,
-        "count": 89
+        "covered": 73,
+        "count": 74
       }
     },
     "src/rikyu-builder/rule-sounds.ts": {
@@ -313,42 +323,42 @@
     },
     "src/rikyu-builder/sheet-engine.ts": {
       "branches": {
-        "covered": 299,
-        "count": 323
+        "covered": 293,
+        "count": 317
       },
       "lines": {
-        "covered": 251,
-        "count": 252
+        "covered": 240,
+        "count": 241
       }
     },
     "src/rikyu-builder/table-values.ts": {
       "branches": {
-        "covered": 122,
-        "count": 144
+        "covered": 103,
+        "count": 121
       },
       "lines": {
-        "covered": 159,
-        "count": 160
+        "covered": 145,
+        "count": 146
       }
     },
     "src/rikyu-builder/time-values.ts": {
       "branches": {
-        "covered": 165,
-        "count": 189
+        "covered": 49,
+        "count": 55
       },
       "lines": {
-        "covered": 201,
-        "count": 205
+        "covered": 75,
+        "count": 76
       }
     },
     "src/rikyu-builder/value-display.ts": {
       "branches": {
-        "covered": 200,
-        "count": 226
+        "covered": 103,
+        "count": 111
       },
       "lines": {
-        "covered": 195,
-        "count": 198
+        "covered": 74,
+        "count": 75
       }
     },
     "src/rikyu-builder/workspace.ts": {
