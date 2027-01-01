@@ -65,3 +65,25 @@ test('a shape moved keeps to the page\'s lattice, and an effect fills another sh
     // At 88, 96 the lattice of 20 pixels is 8 and 16 pixels on.
     await expect(app.pattern('ami')).toHaveAttribute('viewBox', /^(8|7\.9\d+|8\.0\d+) (16|15\.9\d+|16\.0\d+) 160 160$/);
 });
+
+test('a shape drawn by hand and closed takes dots and focus lines, none of them past its outline', async ({ app, page }) => {
+    await app.openWith({ name: 'Sheet1', shapes: [shape('kei', 800, 600)] });
+    await app.tool('Draw a line');
+    // A triangle, its right angle at the bottom left, drawn in one stroke back to its start.
+    const corners = [[200, 160], [440, 400], [200, 400], [200, 160]] as const;
+    await app.stroke(corners.slice(0, -1).flatMap(([x, y], side) => {
+        const [toX, toY] = corners[side + 1]!;
+        return Array.from({ length: 13 }, (_, step) => [x + ((toX - x) * step) / 12, y + ((toY - y) * step) / 12] as const);
+    }));
+    const drawn = (await app.order()).find((name) => name !== 'kei')!;
+    for (const [pattern, part, value] of [['Dots', 'Density (%)', '90'], ['Focus lines', 'Clear middle (%)', '0']] as const) {
+        const menu = await app.openFill(drawn, { x: 30, y: 110 });
+        await menu.getByRole('button', { name: pattern, exact: true }).click();
+        await menu.getByLabel(part).fill(value);
+        await menu.getByLabel(part).press('Enter');
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        await expect.poll(() => app.ink(drawn, [10, 55, 30, 30])).toBeGreaterThan(pattern === 'Dots' ? 80 : 20);
+        expect(await app.ink(drawn, [60, 5, 30, 30])).toBeLessThan(1);
+    }
+});

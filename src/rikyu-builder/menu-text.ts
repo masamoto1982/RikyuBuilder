@@ -148,6 +148,8 @@ const JA: Readonly<Record<string, string>> = {
 
     // Arranging.
     'New line': '新しい線',
+    'Draw a line': '線を描く',
+    'Drag to draw in one stroke, or click point by point; ended back at its start, it closes into a shape': 'ドラッグで一筆に描くか、クリックで点を一つずつ置きます。始点に戻って終えると図形になります',
     'A line between the two shapes, that shows how they stand and follows them': '2 つのシェイプを線でつなぎます。線は両者の関係を示し、動けばついていきます',
     'Align shapes': '整列',
     'Left edges': '左揃え',
@@ -271,6 +273,8 @@ const JA: Readonly<Record<string, string>> = {
     'Duplicate {n} shapes': '{n} 個のシェイプを複製',
     'Delete shape': 'シェイプを削除',
     'Delete {n} shapes': '{n} 個のシェイプを削除',
+    'Duplicate line': '線を複製',
+    'Duplicate {n} lines': '{n} 本の線を複製',
     'Delete line': '線を削除',
     'Delete {n} lines': '{n} 本の線を削除',
     'The List of options is empty': '選択肢のリストが空です',

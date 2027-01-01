@@ -13,7 +13,7 @@
 import type { GuestValue, Notation } from './guest-language';
 import type { EngineShape } from './sheet-engine';
 import { effectExtra, readEffects, saveEffects, type Effect, type SavedEffect } from './effects';
-import type { CardLine, Ring } from './drawing';
+import { isConnector, type CardLine, type Ring } from './drawing';
 import * as core from './core';
 import { defaultNotch } from './range-input';
 import { tableView, type TableGrid } from './table-values';
@@ -120,7 +120,7 @@ export const treeOrder = (cards: Card[]): Card[] => {
     if (cards.every((card) => card.parent === undefined)) return cards;
     const places = new Map(cards.map((card, at) => [card.id, at]));
     const { order, parents } = core.treeOrder(cards.map((card) =>
-        card.parent === undefined || card.line || card.parent === card.id ? -1 : places.get(card.parent) ?? -1));
+        card.parent === undefined || isConnector(card) || card.parent === card.id ? -1 : places.get(card.parent) ?? -1));
     cards.forEach((card, at) => {
         if (parents[at] === -1) delete card.parent;
     });
@@ -1533,8 +1533,8 @@ export interface SavedCard {
     readonly image?: CardImage;
     readonly effects?: readonly SavedEffect[];
     readonly path?: readonly Ring[];
-    /** A line's, its ends' shapes by name on its own sheet. */
-    readonly line?: { readonly points: Ring; readonly arrows: CardLine['arrows']; readonly from?: string; readonly to?: string };
+    /** A line's, its ends' shapes by name on its own sheet; `free` for one drawn by hand, on no shape. */
+    readonly line?: { readonly points: Ring; readonly arrows: CardLine['arrows']; readonly from?: string; readonly to?: string; readonly free?: true };
     readonly groups?: readonly string[];
     /** Its corners' radius in squares; `true`, as a workbook saved before there were steps has it, is one square. */
     readonly rounded?: number | boolean;
@@ -1617,6 +1617,7 @@ export const saveCards = (
 
 /** A line as saved: the shapes it runs between by name, as ids are the session's own. */
 const savedLine = (line: CardLine, cards: readonly Card[]): SavedCard['line'] => {
+    if (line.free) return { points: line.points, arrows: line.arrows, free: true };
     const name = (id: string | undefined): string | undefined => cards.find((card) => card.id === id && !card.line)?.name;
     const from = name(line.from);
     const to = name(line.to);
@@ -1822,10 +1823,10 @@ export const readSavedCards = (
         const line = saved.line !== null && typeof saved.line === 'object' ? saved.line as Record<string, unknown> : null;
         const points = line ? readRings([line.points], 2)[0] : undefined;
         if (line && points) {
-            card.line = { points, arrows: ARROW_ENDS.includes(line.arrows as CardLine['arrows']) ? line.arrows as CardLine['arrows'] : 'none' };
+            card.line = { points, arrows: ARROW_ENDS.includes(line.arrows as CardLine['arrows']) ? line.arrows as CardLine['arrows'] : 'none', ...(line.free === true ? { free: true } : {}) };
             delete card.path;
             // Its ends' shapes are found by name once the sheet is read.
-            if (typeof line.from === 'string' || typeof line.to === 'string') lineEnds.push([card, line.from, line.to]);
+            if (line.free !== true && (typeof line.from === 'string' || typeof line.to === 'string')) lineEnds.push([card, line.from, line.to]);
         }
         if (Array.isArray(saved.groups)) {
             const groups = saved.groups.filter(isGroupMark).slice(0, 32);
@@ -1864,8 +1865,8 @@ export const readSavedCards = (
         card.line = { ...card.line!, ...(start ? { from: start } : {}), ...(end ? { to: end } : {}) };
     }
     // A line that does not join two shapes (one saved before every line had
-    // to, or whose shape is gone) is dropped.
-    return cards.filter((card) => !card.line || (card.line.from !== undefined && card.line.to !== undefined && card.line.from !== card.line.to));
+    // to, or whose shape is gone) is dropped, unless it was drawn free.
+    return cards.filter((card) => !card.line || card.line.free || (card.line.from !== undefined && card.line.to !== undefined && card.line.from !== card.line.to));
 };
 
 /**
@@ -1965,9 +1966,16 @@ export const duplicateCards = (
     if (!place) return null;
     const [dx, dy] = place;
     const copies: Card[] = [];
-    // The copies of a group are a group of their own; a line is copied only
-    // when both its shapes are, and joins their copies.
+    // The copies of a group are a group of their own; a connector is copied only
+    // when both its shapes are, and joins their copies; a free line as a shape is.
     const groupCopies = new Map<string, string>();
+    const regroup = (copy: Card): void => {
+        copy.groups = copy.groups?.map((group) => {
+            if (!groupCopies.has(group)) groupCopies.set(group, `${group}c${makeId().replace(/[^A-Za-z0-9]/gu, '')}`.slice(-40));
+            return groupCopies.get(group)!;
+        });
+        if (!copy.groups) delete copy.groups;
+    };
     const copyOf = new Map<string, string>();
     const nameTaken = (name: string, also: readonly string[] = []): boolean => {
         const upper = name.toUpperCase();
@@ -1995,6 +2003,7 @@ export const duplicateCards = (
     for (const card of chosen) {
         if (card.line) {
             const copy: Card = { ...card, id: makeId(), x: card.x + dx, y: card.y + dy };
+            regroup(copy);
             copyOf.set(card.id, copy.id);
             copies.push(copy);
             continue;
@@ -2013,12 +2022,7 @@ export const duplicateCards = (
         }
         const copy: Card = { ...card, id: makeId(), name, x: card.x + dx, y: card.y + dy, cell: card.cell && { ...card.cell } };
         copyOf.set(card.id, copy.id);
-        if (card.groups) {
-            copy.groups = card.groups.map((group) => {
-                if (!groupCopies.has(group)) groupCopies.set(group, `${group}c${makeId().replace(/[^A-Za-z0-9]/gu, '')}`.slice(-40));
-                return groupCopies.get(group)!;
-            });
-        }
+        regroup(copy);
         copies.push(copy);
     }
     for (const copy of copies) {
@@ -2028,13 +2032,13 @@ export const duplicateCards = (
             if (into) copy.parent = into;
             else delete copy.parent;
         }
-        if (!copy.line) continue;
+        if (!copy.line || copy.line.free) continue;
         const from = copy.line.from && copyOf.get(copy.line.from);
         const to = copy.line.to && copyOf.get(copy.line.to);
         copy.line = { points: copy.line.points, arrows: copy.line.arrows, ...(from ? { from } : {}), ...(to ? { to } : {}) };
     }
     if (among) pointCopiesAtCopies(chosen, copies, copyOf, among.from, among.dest, among.rules);
-    return copies.filter((copy) => !copy.line || (copy.line.from !== undefined && copy.line.to !== undefined));
+    return copies.filter((copy) => !copy.line || copy.line.free || (copy.line.from !== undefined && copy.line.to !== undefined));
 };
 
 /**

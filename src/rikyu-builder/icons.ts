@@ -26,6 +26,7 @@ export const ICONS = {
     lineStyle: '<path d="M4 6h16"/><path d="M4 12h4M11 12h4M18 12h2"/><path d="M4 18h1M8 18h1M12 18h1M16 18h1M20 18h0"/>',
     textColor: '<path d="M6 18L12 4l6 14M8.5 13h7"/>',
     textSize: '<path d="M3 19l5-12 5 12M4.7 15h6.6"/><path d="M14 19l3.5-8 3.5 8M15.2 16.5h4.6"/>',
+    stroke: '<path d="M9 15l1-4 9-9 3 3-9 9zM3 21c3-4 5 2 8-1s4-2 6 0"/>',
     drawLine: '<path d="M4 20c3-8 6-2 9-9s5-5 7-7"/>',
     // A sheet's back: its page standing wide or high, and what is done to it.
     landscape: '<rect x="3" y="6.5" width="18" height="11" rx="1"/>',

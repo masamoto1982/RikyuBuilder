@@ -26,6 +26,7 @@
 | **RB-REQ-018** | 画面は Rust の中核を一つの窓口から呼び、出荷する WebAssembly は `rust/` のソースから作ったものと同じである | `rust/src/bindings.rs`, `src/rikyu-builder/core.ts` | `scripts/build-core.sh` — RB-VER-018-A | QL-A |
 | **RB-REQ-019** | 縦置きのシートは0.5枚ごとにめくれ、綴じ方向と見開きの組のとおりに並ぶ。横置きのシートは1枚だけで見え、1枚ずつめくれる | `src/rikyu-builder/page-turning.ts` | `src/rikyu-builder/page-turning.test.ts` — RB-VER-019-A<br>`e2e/turning.e2e.ts` — RB-VER-019-B | QL-C |
 | **RB-REQ-020** | 作品だけの表示は、横置きを1枚ずつ、縦置きを見開きでめくり、その画面に見せると決めたシートだけを見せ、ワークブックを変えない | `src/rikyu-builder/presenting.ts` | `src/rikyu-builder/presenting.test.ts` — RB-VER-020-A<br>`e2e/presenting.e2e.ts` — RB-VER-020-B | QL-C |
+| **RB-REQ-021** | 手で描いた線は、始点に戻れば図形に、離れて終われば自由な線になる。自由な線は、近くのシェイプが動いても消えても、保存して開き直しても、そのまま残る | `src/rikyu-builder/stroke.ts`, `src/rikyu-builder/stroke-tool.ts`, `src/rikyu-builder/drawing.ts` | `src/rikyu-builder/stroke.test.ts` — RB-VER-021-A<br>`e2e/drawing.e2e.ts` — RB-VER-021-B | QL-B |
 | **RB-REQ-023** | 塗りの模様（トーン、集中線、流線）は、画面、Drawing、エフェクトのどれから指定しても、指定した濃さと細かさの同じ絵になり、輪郭からはみ出さない | `src/rikyu-builder/tones.ts`, `src/rikyu-builder/fill-layer.ts`, `src/rikyu-builder/pattern-menu.ts` | `src/rikyu-builder/tones.test.ts` — RB-VER-023-A<br>`src/guests/patterns.test.ts` — RB-VER-023-B<br>`e2e/patterns.e2e.ts` — RB-VER-023-C | QL-B |
 
 ## 要件に結び付けないファイル
