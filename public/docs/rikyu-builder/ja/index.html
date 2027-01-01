@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.4</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.5</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -215,6 +215,14 @@
                     </table>
                     </div>
                     <p>ヘッダーのモードボタン、<code>Ctrl+E</code>(入力欄の外で)、空のキャンバスのメニューの「運用モード」で切り替えます。ワークブックは最後のモードを覚えているので、仕上げたものは使える状態で開きます。モードの切り替えは、元に戻す対象の変更ではありません。</p>
+                    <h3>作品だけを表示する</h3>
+                    <p>空のキャンバスのメニューかパネルのToolsの「作品だけを表示」(Present)で、シートだけを画面いっぱいに見せます。人に見せるとき、読んでもらうときに使います。</p>
+                    <ul class="ref-list">
+                        <li><strong>横置きのシート</strong>は、スライドのように1枚ずつめくれます。<strong>縦置きのシート</strong>は、本のように見開きでめくれます。縦長の画面とスマートフォンでは、どちらも1枚ずつです。</li>
+                        <li>次のシートは、めくるまで見えません。</li>
+                        <li>矢印キー、<code>PageUp</code>・<code>PageDown</code>、シートの脇を押す、画面のボタン、スワイプでめくれます。</li>
+                        <li>シェイプは運用モードと同じに使えます。<code>Escape</code>か右上の×で、元のモードに戻ります。</li>
+                    </ul>
                 </section>
 
                 <section id="undo" class="ref-page">
@@ -1213,6 +1221,7 @@
                         <thead><tr><th>キー</th><th>働き</th></tr></thead>
                         <tbody>
                             <tr><td><code>Ctrl+Z</code> / <code>Ctrl+Y</code>・<code>Ctrl+Shift+Z</code></td><td>元に戻す / やり直す。</td></tr>
+                            <tr><td><code>←</code>・<code>→</code>・<code>PageUp</code>・<code>PageDown</code>・<code>Home</code>・<code>End</code></td><td>作品だけを表示しているとき、シートをめくる。</td></tr>
                             <tr><td><code>Ctrl+E</code></td><td>開発モードと運用モードを切り替える。</td></tr>
                             <tr><td><code>Ctrl+X</code> / <code>Ctrl+C</code> / <code>Ctrl+V</code></td><td>シェイプの切り取り / コピー / 貼り付け。</td></tr>
                             <tr><td><code>Delete</code>・<code>Backspace</code></td><td>選んだシェイプや線を削除する(式や文字の入った値のシェイプが1つだけなら中身を空にする)。</td></tr>

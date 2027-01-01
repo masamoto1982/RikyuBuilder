@@ -12,7 +12,8 @@
 // which asks the workbook's guest language, in turn with runs.
 
 import { isGuestError, type GuestCatalog, type GuestExamples, type GuestLanguage, type GuestValue, type Notation } from './guest-language';
-import { anyJoined, heldView, layOut, turnView, viewOn, type SheetSpread, type SheetView } from './page-turning';
+import { anyJoined, heldView, layOut, openingOn, turnOpening, turnView, viewOn, type SheetSpread, type SheetView } from './page-turning';
+import { presentKey, wayToward, wholeScreen } from './presenting';
 import { sheetNeighbours } from './sheet-neighbours';
 import { composing, el, keepInWindow, readDeviceSetting, SVG_NS, writeDeviceSetting } from './dom';
 import { ICONS, strokeIcon } from './icons';
@@ -438,6 +439,9 @@ export const createWorkspace = (
     let selection: Selection | null = null;
     /** Whether the shapes are used rather than edited (U-03): see `Workspace.using`. */
     let using = false;
+    /** Whether the sheets are presented, alone on the screen; while they are, the shapes are used, and `keptUsing` is the mode the workbook keeps. */
+    let presenting = false;
+    let keptUsing = false;
     /** The bytes last written to each serial port shape's port by its Send, as JSON: written again only when they change. */
     const lastSent = new Map<string, string>();
     /** The serial port shapes whose remembered port was looked for already, unasked. */
@@ -675,7 +679,9 @@ export const createWorkspace = (
     errorDetail.setAttribute('role', 'status');
     errorDetail.setAttribute('aria-label', 'Why the selected shape is in error');
     errorDetail.hidden = true;
-    canvasArea.append(scroller, foot, toastBox, errorDetail);
+    const endBtn = iconButton('End presenting', 'Back to making the workbook (Escape)', ICONS.close);
+    endBtn.classList.add('canvas-turn', 'canvas-present-end');
+    canvasArea.append(scroller, foot, endBtn, toastBox, errorDetail);
     // Under the formula bar, the panel and the canvas beside it (on a phone, the panel under it).
     const workspaceAreas = el('div', 'workspace-areas');
     if (callbacks.panel) workspaceAreas.append(callbacks.panel);
@@ -1864,23 +1870,26 @@ export const createWorkspace = (
         const least = beside === 0 ? 0.5 : 0.2;
         // An opened shape is enlarged to fill what shows of the canvas, as a sheet's page does, up to six times its size.
         const at = flipped ? null : openShape();
-        const room = 2 * 32;
-        // Across, 32px either side; down, the band above for the sheet's place and 32px below.
-        const roomDown = CANVAS_HEAD + 32;
+        // Across, 32px either side; down, the band above for the sheet's place and 32px below. Presented, the sheets take nearly all of it (.is-presenting).
+        const room = presenting ? 2 * 8 : 2 * 32;
+        const roomDown = presenting ? 48 + 8 : CANVAS_HEAD + 32;
+        // Presented, a sheet is drawn larger too, until it fills the screen.
+        const mostFit = presenting ? PINCH_MOST : 1;
         // Away from a phone, a page larger than the canvas is drawn smaller
         // until the whole of it shows, never smaller than half; on a phone
         // it keeps its size and the canvas scrolls.
-        const fixed = flipped || isNarrow() || scroller.clientWidth === 0;
-        const wholeFit = fixed ? 1 : Math.max(least, Math.min(1, (scroller.clientWidth - room) / width, (canvasHeight() - roomDown) / height));
+        const fixed = flipped || (isNarrow() && !presenting) || scroller.clientWidth === 0;
+        const wholeFit = fixed ? 1 : Math.max(presenting ? 0.1 : least, Math.min(mostFit, (scroller.clientWidth - room) / width, (canvasHeight() - roomDown) / height));
         // Fitted as chosen beside the sheet's place (U-08): whole, as above; the page's width filling the canvas's; or its own size.
         const fit = fixed ? 1
+            : presenting ? wholeFit
             : fitting === 'width' ? Math.max(least, Math.min(PINCH_MOST, (scroller.clientWidth - room) / width))
                 : fitting === 'actual' ? 1 : wholeFit;
         if (at) zoom = Math.max(1, Math.min(6, (scroller.clientWidth - room) / cardRect(at).width, (canvasHeight() - room) / cardRect(at).height));
         else if (flipped || scroller.clientWidth === 0) zoom = 1;
         else {
             // Pinched larger or smaller: from the whole page in sight up to four times its size.
-            const whole = Math.max(0.1, Math.min(1, (scroller.clientWidth - room) / width, (canvasHeight() - roomDown) / height));
+            const whole = Math.max(0.1, Math.min(mostFit, (scroller.clientWidth - room) / width, (canvasHeight() - roomDown) / height));
             zoom = Math.min(PINCH_MOST, Math.max(Math.min(whole, fit), fit * pinched));
             pinched = zoom / fit;
         }
@@ -1900,11 +1909,17 @@ export const createWorkspace = (
     /** Where the sheets round the shown one lie, as last laid out. */
     let laid: SheetSpread = { sight: { x: 0, width: 0 }, others: [] };
     /** On a phone two sheets do not fit: each is shown alone, and turned whole. */
+    /** Whether two sheets are never shown together: on a phone, and, presented, on a screen standing high. */
+    const showsAlone = (): boolean => isNarrow() || (presenting && scroller.clientHeight > scroller.clientWidth);
     const showsNeighbours = (): boolean => !flipped && !openShape() && !isNarrow();
     const sheetsInSight = (): SheetSpread => {
-        ({ beside } = heldView({ active, beside: isNarrow() ? 0 : beside }, sheets.map(orientationOf)));
+        const standing = sheets.map(orientationOf);
+        ({ beside } = presenting ? openingOn(active, standing, showsAlone()) : heldView({ active, beside: isNarrow() ? 0 : beside }, standing));
         const { width } = page();
-        return showsNeighbours() ? layOut({ active, beside }, sheets.map(orientationOf), width, rightBound) : { sight: { x: 0, width }, others: [] };
+        if (!showsNeighbours()) return { sight: { x: 0, width }, others: [] };
+        const spread = layOut({ active, beside }, standing, width, rightBound);
+        // Presented, what comes next is not seen until it is turned to.
+        return presenting ? { ...spread, others: spread.others.filter((each) => each.whole) } : spread;
     };
     /** Centres the row of the sheet's place on what shows of the page, or on the canvas when none of it shows. */
     const placeFoot = (): void => {
@@ -1944,13 +1959,13 @@ export const createWorkspace = (
     if (typeof ResizeObserver !== 'undefined') {
         let seenWidth = -1;
         let seenHeight = -1;
-        let seenNarrow = isNarrow();
+        let seenNarrow = showsAlone();
         new ResizeObserver(() => {
             if ((scroller.clientWidth === seenWidth && scroller.clientHeight === seenHeight) || sheets.length === 0) return;
             seenWidth = scroller.clientWidth;
             seenHeight = scroller.clientHeight;
             // Grown past a phone's width, or shrunk to it, the canvas shows the sheets beside, or no longer does.
-            if (isNarrow() !== seenNarrow) {
+            if (showsAlone() !== seenNarrow) {
                 seenNarrow = !seenNarrow;
                 draw();
                 return;
@@ -6545,6 +6560,7 @@ export const createWorkspace = (
             { label: `${tr('Show grid')}${showGrid ? ' ✓' : ''}`, title: tr('Grid paper under the shapes: a dot where shapes snap, a dotted line every 4 squares, a pale line every 8; printed while shown'), run: () => setShowGrid(!showGrid) },
             // Which way the sheets run is asked only where two lie side by side.
             ...(rightBound || anyJoined(sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('The sheets run from right to left, as the pages of a book written down the page do; printed the same'), run: () => setRightBound(!rightBound) }] : []),
+            presentEntry(),
             { label: tr('Ops mode'), shortcut: 'Ctrl+E', title: tr('Shapes are used and typed into, never moved, and choosing one blurs nothing'), run: () => setUsing(true) },
             ...(sheets.length > 1 ? [{ label: tr('Go to sheet'), side: sheetEntries() } as MenuEntry] : []),
             menuLanguageEntry(),
@@ -6566,7 +6582,7 @@ export const createWorkspace = (
      * it was left in, so a finished workbook opens ready to use.
      */
     function setUsing(on: boolean): void {
-        if (on === using) return;
+        if (on === using || presenting) return;
         if (drawMode) stopDrawing();
         if (picked.size > 0) picked = new Set();
         noteUsing(on);
@@ -6583,8 +6599,59 @@ export const createWorkspace = (
         { label: tr('Redo'), icon: menuIcon(ICONS.redo), shortcut: 'Ctrl+Y', disabled: !history.canRedo(), run: () => redo() },
         'separator',
         menuLanguageEntry(),
-        { label: tr('Dev mode'), shortcut: 'Ctrl+E', title: tr('Shapes are drawn, moved and arranged again'), run: () => setUsing(false) }
+        ...(presenting ? [{ label: tr('End presenting'), shortcut: 'Esc', run: () => present(false) }] : [presentEntry(),
+        { label: tr('Dev mode'), shortcut: 'Ctrl+E', title: tr('Shapes are drawn, moved and arranged again'), run: () => setUsing(false) }])
     ];
+    function presentEntry(): MenuEntry {
+        return {
+            label: tr('Present'), icon: menuIcon(ICONS.present), run: () => present(true),
+            title: tr('The sheets alone on the whole screen, turned as slides or as a book opens, and used as in the ops mode; Escape ends it')
+        };
+    }
+    const screenTaken = wholeScreen(() => present(false));
+    /** Shows the sheets alone on the screen, from the one worked on, or goes back to the workbook as it was. No change to it, so none to undo or to keep. */
+    function present(on: boolean): void {
+        if (on === presenting || (on && flipped)) return;
+        if (on) {
+            editor?.blur();
+            if (drawMode) stopDrawing();
+            opened = null;
+            picked = new Set();
+            selection = null;
+            keptUsing = using;
+        }
+        presenting = on;
+        pinched = 1;
+        root.classList.toggle('is-presenting', on);
+        document.body.classList.toggle('is-presenting', on);
+        noteUsing(on || keptUsing);
+        draw();
+        scroller.scrollTo({ left: 0, top: 0 });
+        scroller.focus({ preventScroll: true });
+        if (on) screenTaken.take();
+        else screenTaken.give();
+    }
+    endBtn.addEventListener('click', () => present(false));
+    // Heard before the canvas's own keys, but after a keys shape's, and left to a menu, a field and a shape that takes them.
+    window.addEventListener('keydown', (event) => {
+        if (!presenting || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        const does = presentKey(event.key);
+        if (!does || editor || document.querySelector('.menu-bar-list') || (event.target as HTMLElement).closest?.('input, textarea, [contenteditable="true"]')) return;
+        const kind = selectedCard()?.cell?.kind;
+        if (does !== 'end' && (isRangeKind(kind) || kind === 'pad' || kind === 'table')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (does === 'end') present(false);
+        else if (does === 'first' || does === 'last') showSheetAt(does === 'first' ? 0 : sheets.length - 1);
+        else turnSheets(does === 'forward' ? 1 : does === 'back' ? -1 : wayToward(does, rightBound));
+    }, { capture: true });
+    // A press beside the sheets turns toward that side.
+    scroller.addEventListener('click', (event) => {
+        if (!presenting || event.target !== scroller) return;
+        const shown = surface.getBoundingClientRect();
+        const middle = shown.left + (laid.sight.x + laid.sight.width / 2) * zoom;
+        turnSheets(wayToward(event.clientX < middle ? 'left' : 'right', rightBound));
+    });
     /**
      * Which language the menus speak, English unless Japanese is chosen: a
      * setting of the app, kept between visits, not of the workbook. Each
@@ -6932,11 +6999,16 @@ export const createWorkspace = (
             if (next) openAt(next);
             return;
         }
-        if (!turnSheets(1)) addSheet();
+        if (!turnSheets(1) && !presenting) addSheet();
+    };
+    /** What a turn one step forward or back shows. */
+    const turned = (way: -1 | 1): SheetView | 'add' | null => {
+        const standing = sheets.map(orientationOf);
+        return presenting ? turnOpening({ active, beside }, way, standing, showsAlone()) : turnView({ active, beside }, way, standing, isNarrow());
     };
     /** Turns the sheets one step forward or back (page-turning.ts); whether there was anywhere to turn to. */
     const turnSheets = (way: -1 | 1): boolean => {
-        const next = turnView({ active, beside }, way, sheets.map(orientationOf), isNarrow());
+        const next = turned(way);
         if (next === null || next === 'add') return false;
         showView(next);
         return true;
@@ -6982,7 +7054,7 @@ export const createWorkspace = (
             if (arrow) arrow.innerHTML = ICONS.next;
             return;
         }
-        nextBtn.hidden = false;
+        nextBtn.hidden = turned(1) === null;
         // Two sheets whole in sight are both counted, and the name is the one's worked on.
         const first = Math.min(active, active + beside) + 1;
         const place = beside === 0 ? `${active + 1}` : `${first}–${first + 1}`;
@@ -6998,8 +7070,8 @@ export const createWorkspace = (
             : 'Go to another sheet (Ctrl+PageUp / Ctrl+PageDown turn the sheets)';
         sheetPlace.dataset.baseTitle = sheetPlace.title;
         sheetPlace.setAttribute('aria-label', `${sheet().name}, sheet ${active + 1} of ${sheets.length}${beside === 0 ? '' : `, beside ${sheets[active + beside]!.name}`}${elsewhere.length > 0 ? `, a clock runs on ${elsewhere.join(', ')}` : ''}: go to another sheet`);
-        previousBtn.hidden = active === 0 && beside === 0;
-        const last = active === sheets.length - 1 && beside === 0;
+        previousBtn.hidden = turned(-1) === null;
+        const last = turned(1) === 'add';
         nextBtn.classList.toggle('is-add', last);
         nextBtn.setAttribute('aria-label', last ? 'Add sheet' : 'Next sheet');
         nextBtn.title = last ? 'Add a sheet after this one' : 'The sheet after this one';
@@ -7055,8 +7127,7 @@ export const createWorkspace = (
         showPopupMenu({ x: box.left, y: box.top }, tr('Sheets'), [
             ...sheetEntries(),
             ...(stops.length > 0 ? ['separator' as const, ...stops] : []),
-            'separator',
-            { label: tr('Add sheet'), icon: menuIcon(ICONS.add), run: () => addSheet() }
+            ...(presenting ? [] : ['separator' as const, { label: tr('Add sheet'), icon: menuIcon(ICONS.add), run: () => addSheet() }])
         ]);
     });
 
@@ -8023,12 +8094,14 @@ export const createWorkspace = (
 
     // A state a clock or keys move is saved at its start, unless set to be saved as it is.
     function saveWorkbook(): SavedBook {
+        const keepsUsing = presenting ? keptUsing : using;
         const book = saveBook(sheets, active, Object.fromEntries(libraries), (card) => card.keepValue === true || !isLive(card));
-        return showNames || using || showGrid || rightBound ? { ...book, book: { ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(rightBound ? { rightBound: true } : {}), ...(using ? { using: true } : {}) } } : book;
+        return showNames || keepsUsing || showGrid || rightBound ? { ...book, book: { ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(rightBound ? { rightBound: true } : {}), ...(keepsUsing ? { using: true } : {}) } } : book;
     }
 
     /** Puts `saved` in place of the workbook, with nothing to undo; `then` once its languages have started and it shows. */
     function load(saved: unknown, then?: () => void, key?: string): void {
+        present(false);
         stopAll(false);
         if (historyKey !== undefined) keptHistories.set(historyKey, history.keep());
         historyKey = key;
