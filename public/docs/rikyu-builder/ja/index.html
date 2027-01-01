@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.7</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.8</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -362,6 +362,22 @@
                         <li><strong>離れて終えると自由な線</strong>: どのシェイプにもつながらない線になります。シェイプに吸いつかず、近くのシェイプを動かしても消しても、そのまま残ります。</li>
                         <li><strong>自由な線を直す</strong>: 色・太さ・種類・矢印は、つなぐ線と同じメニューで変えます。移動、ハンドルでの伸縮、回転、反転、整列、重ね順、グループ化、コピー、複製、削除は、シェイプと同じです。</li>
                     </ul>
+                </section>
+
+                <section id="symbols" class="ref-page">
+                    <h2><span class="secnum">2.3.1</span> シンボル</h2>
+                    <p>シンボルは、一度描いた絵に名前を付けて、何か所にも置けるようにしたものです。ワークブックに保存され、元の絵を直すと、置いた先がすべて変わります。</p>
+                    <ul class="ref-list">
+                        <li><strong>登録する</strong>: シェイプ・自由な線・グループを選び、メニューの「シンボルとして登録…」(Register as symbol…)で名前と基準点を決めます。基準点は絵の箱の9つの点から選び、標準は下辺の中央です。描いた絵のあった場所には、置いたシンボルが入ります。ほかのシェイプの式やエフェクト、つなぐ線が関わっているシェイプは、そのまま残ります。</li>
+                        <li><strong>登録できるもの</strong>: 絵だけです。式・入力・盤・手描き(Drawing)や、条件付き書式・エフェクト・表示する条件・入力規則を持つシェイプが混ざっていると、項目が薄くなり、指すと理由が出ます。文字だけのテキストは登録できます。</li>
+                        <li><strong>置く</strong>: 空のキャンバスのメニューの「シンボルを置く」(Place a symbol)を選ぶと、小さな絵の付いた一覧が出ます。選んだものが、メニューを開いた場所に基準点を合わせて置かれます。</li>
+                        <li><strong>1つずつ変える</strong>: 位置、大きさ、角度、反転は、置いた1つずつ別に変えられます。縦横の比率は保たれ、線の太さも一緒に伸び縮みします。反転しても文字は裏返しになりません。</li>
+                        <li><strong>元を直す</strong>: 置いたシンボルをダブルクリックするか、メニューの「シンボルを編集」(Edit the symbol)で、元の絵が専用のページに開きます。「完了」(Done)か<code>Escape</code>でシートに戻ります。ここで書いた文字は、式としては計算されません。</li>
+                        <li><strong>つながりを切る</strong>: 「リンクを解除」(Break link)で、置いた1つを普通のシェイプのグループに戻します。</li>
+                        <li><strong>名前の変更と削除</strong>: 一覧のボタンで行います。名前を変えると、置いたシンボルはついていきますが、式の中の名前は書いたまま残り、見つからないことを知らせます。削除の前には使っている数が出て、置いたものは普通のシェイプに戻ります。</li>
+                        <li><strong>別のプロジェクトへ</strong>: 貼り付けると、使っているシンボルも一緒に移ります。同じ名前の違う絵があれば、番号の付いた別の名前になります。</li>
+                    </ul>
+                    <p>登録、元の絵の変更、名前の変更、削除は、どれも1回ずつ元に戻せます。手描き(Drawing)の式からは<code>use</code>で描きます(<a href="#boards">2.5.3</a>)。</p>
                 </section>
 
                 <section id="values" class="ref-page">
@@ -662,11 +678,12 @@
                             <tr><td><code>{ oval: [ x y w h ] }</code></td><td>その箱に収まる楕円。</td></tr>
                             <tr><td><code>{ path: [ x1 y1 x2 y2 … ] }</code></td><td>点を結ぶ線。<code>fill</code>を与えると閉じて塗る。<code>NIL</code>を含む点で線が途切れる。</td></tr>
                             <tr><td><code>{ text: 'A' at: [ x y ] }</code></td><td>点を中心に文字を書く(<code>align: 'left'</code>・<code>'right'</code>も)。</td></tr>
+                            <tr><td><code>{ use: 'nagi' at: [ x y ] size: 78 turn: 0 flip: FALSE }</code></td><td><a href="#symbols">シンボル</a>を、基準点を<code>at</code>に合わせて描く。<code>size</code>は高さ(幅は比率から決まり、ないときは描いたときの大きさ)、<code>turn</code>は時計回りの度数、<code>flip</code>は左右の反転。ない名前は、近い名前を添えて知らせる。</td></tr>
                             <tr><td><code>{ view: [ w h ] }</code></td><td>図に独自の幅と高さを与え、箱いっぱいに伸ばす。ないときは箱のピクセルで、左上から下向きに数える。</td></tr>
                         </tbody>
                     </table>
                     </div>
-                    <p>どのRecordにも<code>fill</code>(塗り、文字なら文字の色)、<code>line</code>(線の色)、<code>width</code>(線の太さ)、<code>size</code>(文字の大きさ1〜4)、<code>clip: [ x y w h ]</code>(その外を描かない)を添えられます。数や色の位置にListを書くと、要素ごとに1つずつ描くので、<code>{ rect: { xs 100 8 hs } fill: 'blue' }</code>は棒グラフになります。Ajisaiでは<code>[ ]</code>の中の名前はSymbolなので、シェイプを読む位置は<code>{ }</code>で書きます。読めないRecordは除いて描き、左下のオレンジの角で理由を示します。手描きの値は最後に押した点(図の単位で小数第2位まで)です。</p>
+                    <p>どのRecordにも<code>fill</code>(塗り、文字なら文字の色)、<code>line</code>(線の色)、<code>width</code>(線の太さ)、<code>size</code>(文字の大きさ1〜4、シンボルは高さ)、<code>clip: [ x y w h ]</code>(その外を描かない)を添えられます。数や色の位置にListを書くと、要素ごとに1つずつ描くので、<code>{ rect: { xs 100 8 hs } fill: 'blue' }</code>は棒グラフになり、<code>{ use: 'nagi' at: [ [ 60 200 ] 92 ] size: [ 78 40 ] }</code>は同じシンボルを2つの大きさで描きます。Ajisaiでは<code>[ ]</code>の中の名前はSymbolなので、シェイプを読む位置は<code>{ }</code>で書きます。読めないRecordは除いて描き、左下のオレンジの角で理由を示します。手描きの値は最後に押した点(図の単位で小数第2位まで)です。</p>
                     <div class="sample" data-name="ref-drawing">
                         <div class="ref-table-wrap">
                         <table class="ref-table">
@@ -1274,7 +1291,11 @@
                         <ul>
                             <li><a href="#shape-edit">2.1 作る・選ぶ・動かす</a></li>
                             <li><a href="#shape-style">2.2 外形とスタイル</a></li>
-                            <li><a href="#lines">2.3 線</a></li>
+                            <li><a href="#lines">2.3 線</a>
+                                <ul>
+                                    <li><a href="#symbols">2.3.1 シンボル</a></li>
+                                </ul>
+                            </li>
                             <li><a href="#values">2.4 値と式</a>
                                 <ul>
                                     <li><a href="#references">2.4.1 参照と計算の順序</a></li>

@@ -27,6 +27,7 @@
 | **RB-REQ-019** | 縦置きのシートは0.5枚ごとにめくれ、綴じ方向と見開きの組のとおりに並ぶ。横置きのシートは1枚だけで見え、1枚ずつめくれる | `src/rikyu-builder/page-turning.ts` | `src/rikyu-builder/page-turning.test.ts` — RB-VER-019-A<br>`e2e/turning.e2e.ts` — RB-VER-019-B | QL-C |
 | **RB-REQ-020** | 作品だけの表示は、横置きを1枚ずつ、縦置きを見開きでめくり、その画面に見せると決めたシートだけを見せ、ワークブックを変えない | `src/rikyu-builder/presenting.ts` | `src/rikyu-builder/presenting.test.ts` — RB-VER-020-A<br>`e2e/presenting.e2e.ts` — RB-VER-020-B | QL-C |
 | **RB-REQ-021** | 手で描いた線は、始点に戻れば図形に、離れて終われば自由な線になる。自由な線は、近くのシェイプが動いても消えても、保存して開き直しても、そのまま残る | `src/rikyu-builder/stroke.ts`, `src/rikyu-builder/stroke-tool.ts`, `src/rikyu-builder/drawing.ts` | `src/rikyu-builder/stroke.test.ts` — RB-VER-021-A<br>`e2e/drawing.e2e.ts` — RB-VER-021-B | QL-B |
+| **RB-REQ-022** | 一度描いた絵をシンボルとして登録し、画面と式で何か所にも置ける。元を直せば置いた先がすべて変わり、式は計算し直さない。式や入力は登録できず、登録・変更・名前の変更・削除は取り消せる | `src/rikyu-builder/symbols.ts`, `src/rikyu-builder/symbol-art.ts`, `src/rikyu-builder/symbol-pictures.ts`, `src/rikyu-builder/symbol-dialogs.ts` | `src/rikyu-builder/symbols.test.ts` — RB-VER-022-A<br>`src/guests/symbols.test.ts` — RB-VER-022-B<br>`e2e/symbols.e2e.ts` — RB-VER-022-C | QL-B |
 
 ## 要件に結び付けないファイル
 

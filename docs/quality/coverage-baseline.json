@@ -163,12 +163,12 @@
     },
     "src/rikyu-builder/card-model.ts": {
       "branches": {
-        "covered": 1353,
-        "count": 1515
+        "covered": 1375,
+        "count": 1533
       },
       "lines": {
-        "covered": 1157,
-        "count": 1175
+        "covered": 1166,
+        "count": 1184
       }
     },
     "src/rikyu-builder/code-editor.ts": {
@@ -203,22 +203,22 @@
     },
     "src/rikyu-builder/draw-items.ts": {
       "branches": {
-        "covered": 172,
-        "count": 224
+        "covered": 214,
+        "count": 265
       },
       "lines": {
-        "covered": 167,
-        "count": 194
+        "covered": 187,
+        "count": 214
       }
     },
     "src/rikyu-builder/drawing.ts": {
       "branches": {
-        "covered": 189,
-        "count": 233
+        "covered": 207,
+        "count": 255
       },
       "lines": {
-        "covered": 289,
-        "count": 313
+        "covered": 314,
+        "count": 333
       }
     },
     "src/rikyu-builder/effects.ts": {
@@ -391,6 +391,46 @@
         "count": 51
       }
     },
+    "src/rikyu-builder/symbol-art.ts": {
+      "branches": {
+        "covered": 130,
+        "count": 132
+      },
+      "lines": {
+        "covered": 189,
+        "count": 189
+      }
+    },
+    "src/rikyu-builder/symbol-dialogs.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 31
+      },
+      "lines": {
+        "covered": 10,
+        "count": 117
+      }
+    },
+    "src/rikyu-builder/symbol-pictures.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 14
+      },
+      "lines": {
+        "covered": 1,
+        "count": 28
+      }
+    },
+    "src/rikyu-builder/symbols.ts": {
+      "branches": {
+        "covered": 153,
+        "count": 156
+      },
+      "lines": {
+        "covered": 140,
+        "count": 140
+      }
+    },
     "src/rikyu-builder/table-values.ts": {
       "branches": {
         "covered": 103,
@@ -424,11 +464,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4357
+        "count": 4539
       },
       "lines": {
         "covered": 11,
-        "count": 5226
+        "count": 5453
       }
     },
     "src/wasm-interpreter-types.ts": {

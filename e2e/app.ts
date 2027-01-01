@@ -148,6 +148,49 @@ export class App {
         for (const point of points) await this.page.mouse.click(...await this.at(...point));
     }
 
+    // ── Symbols ──
+
+    /** A symbol's row in the list it is placed from. */
+    symbolRow(name: string): Locator { return this.page.getByRole('dialog', { name: 'Symbols' }).getByRole('group', { name, exact: true }); }
+    /** Registers what is chosen as the symbol `name`. */
+    async register(name: string): Promise<void> {
+        await this.tool('Register as symbol…');
+        await this.page.getByRole('textbox', { name: 'Symbol name' }).fill(name);
+        await this.page.keyboard.press('Enter');
+    }
+    async placeSymbol(name: string): Promise<void> {
+        await this.tool('Place a symbol');
+        await this.symbolRow(name).getByTitle(`Places ${name}`).click();
+    }
+    /** The shapes and lines chosen. */
+    get chosen(): Locator { return this.page.locator('.card.is-active'); }
+    /** The orange corner of a shape whose drawing cannot be drawn whole, why in its title. */
+    drawProblem(name: string): Locator { return this.shape(name).locator('.card-draw-mark'); }
+    get toast(): Locator { return this.page.locator('.toast'); }
+    /** Opens the original of the symbol the shape `name` shows. */
+    async openSymbol(name: string): Promise<void> {
+        // A double-click just after a drag is part of it, so it is given again until it opens.
+        await expect(async () => {
+            await this.shape(name).locator('.card-paper').dblclick();
+            await expect(this.symbolDone).toBeVisible({ timeout: 300 });
+        }).toPass({ timeout: 5_000 });
+    }
+    get symbolDone(): Locator { return this.page.getByRole('button', { name: 'Done', exact: true }); }
+    /** What the shape draws: its picture, as the screen has it. */
+    async picture(name: string): Promise<string> {
+        return this.shape(name).locator('canvas').evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL());
+    }
+    /** The share of the page's printed copy's pictures with anything drawn in them, in their order. */
+    async printedPictures(): Promise<boolean[]> {
+        return this.page.evaluate(() => {
+            window.dispatchEvent(new Event('beforeprint'));
+            const drawn = [...document.querySelectorAll<HTMLCanvasElement>('.print-page canvas')].map((canvas) =>
+                canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value !== 0));
+            window.dispatchEvent(new Event('afterprint'));
+            return drawn;
+        });
+    }
+
     // ── The formula bar ──
 
     get formula(): Locator { return this.page.getByRole('textbox', { name: 'Formula', exact: true }); }
@@ -182,7 +225,17 @@ export class App {
     async tool(name: string): Promise<void> {
         const turn = this.panel.getByRole('button', { name: 'Turn over: tools' });
         if (await turn.isVisible()) await turn.click();
-        await this.panel.getByRole('group', { name: 'Tools' }).getByRole('button', { name, exact: true }).click();
+        await this.toolButton(name).click();
+    }
+    toolButton(name: string): Locator { return this.panel.getByRole('group', { name: 'Tools' }).getByRole('button', { name, exact: true }); }
+
+    /** Turns the panel back to its list of projects. */
+    async showProjects(): Promise<void> { await this.panel.locator('button[title="Turn over: projects"]').click(); }
+    /** Starts a project of its own, beside the one shown. */
+    async newProject(): Promise<void> {
+        const was = await this.shownProject().textContent();
+        await this.panel.getByRole('button', { name: 'New project' }).click();
+        await expect(this.shownProject()).not.toHaveText(was!);
     }
 
     // ── Sheets ──
