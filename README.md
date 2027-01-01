@@ -31,6 +31,7 @@ npm run dev        # http://localhost:3000
 npm run check      # TypeScript
 npm run lint
 npm test           # Vitest
+npm run test:e2e   # the screen, in a browser (once: npx playwright install chromium)
 npm run check:file-size
 npm run prove      # the exhaustive proofs (docs/quality/FORMAL_VERIFICATION.md)
 npm run build      # dist/, deployed to GitHub Pages from main

@@ -1,0 +1,199 @@
+// The app as the screen's tests work it: what a person sees and can take hold
+// of, by the names the app gives it. Where a thing is in the page is known
+// here alone, so that a change to the page's structure is followed here and
+// the tests stay as they are. A shape is found by its name on any sheet drawn,
+// however many are drawn at once, and its place is read on its sheet, not on
+// the screen; so the tests give no two shapes of a workbook one name.
+
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
+
+/** The grid's square, in the page's own pixels. */
+export const SQUARE = 8;
+
+export interface Shape {
+    readonly name: string;
+    readonly x: number;
+    readonly y: number;
+    readonly cell?: { readonly kind: string; readonly text: string; readonly [more: string]: unknown };
+    readonly [more: string]: unknown;
+}
+
+export interface SheetOf {
+    readonly name: string;
+    readonly language?: string;
+    /** Whether its page stands high rather than wide. */
+    readonly high?: boolean;
+    readonly shapes: readonly Shape[];
+}
+
+const formulas = (text: string): Shape['cell'] => ({ kind: 'formula', text });
+/** A shape of 16 by 6 squares at (`x`, `y`) holding the formula or value `text`. */
+export const shape = (name: string, x: number, y: number, text?: string, more: Partial<Shape> = {}): Shape =>
+    ({ name, x, y, ...(text === undefined ? {} : { cell: formulas(text) }), ...more });
+
+/** A workbook file of `sheets`, the first of them shown. */
+export const workbookFile = (sheets: readonly SheetOf[]): unknown => ({
+    format: 'rikyu-builder-workbook',
+    version: 2,
+    book: {
+        format: 2,
+        grid: SQUARE,
+        book: {
+            children: sheets.map(({ name, language, high, shapes }) => ({
+                name, rows: high ? 138 : 98, columns: high ? 98 : 138, ...(language ? { language } : {}),
+                children: shapes.map((each) => ({ rows: 6, columns: 16, corners: 4, cell: null, ...each }))
+            }))
+        },
+        shown: [sheets[0]!.name]
+    }
+});
+
+export class App {
+    constructor(readonly page: Page) {}
+
+    /** Opens the app on `sheets`, a project named `shop`, as a Reference sample is opened. */
+    async openWith(...sheets: readonly SheetOf[]): Promise<void> {
+        await this.page.goto(`/#book=${encodeURIComponent(JSON.stringify(workbookFile(sheets)))}&name=shop`);
+        await this.ready('shop');
+    }
+
+    /** Waits until the project `name` is the one shown. */
+    async ready(name: string): Promise<void> {
+        await expect(this.shownProject()).toHaveText(name);
+        await expect(this.page.getByRole('article', { name })).toBeVisible();
+    }
+
+    // ── Shapes ──
+
+    shape(name: string): Locator {
+        return this.page.locator('.card').filter({ has: this.page.locator('.card-name-tag', { hasText: new RegExp(`^${name}$`) }) });
+    }
+
+    /** What the shape shows. */
+    shown(name: string): Locator {
+        return this.shape(name).locator('.card-cell-value').first();
+    }
+
+    /** Takes hold of a shape by a press in its middle. */
+    async choose(name: string, ...modifiers: ('Shift' | 'Control')[]): Promise<void> {
+        await this.shape(name).locator('.card-paper').click({ modifiers });
+    }
+
+    /** Where the shape is on its sheet, and how large, in squares. */
+    box(name: string): Promise<{ x: number; y: number; columns: number; rows: number }> {
+        return this.shape(name).evaluate((element, square) => {
+            const { left, top, width, height } = (element as HTMLElement).style;
+            const [x, y, columns, rows] = [left, top, width, height].map((each) => parseFloat(each) / square) as [number, number, number, number];
+            return { x, y, columns, rows };
+        }, SQUARE);
+    }
+
+    /** A handle of the shape chosen, by its compass point. */
+    handle(at: string): Locator {
+        return this.page.locator(`.card-handle[data-at="${at}"]`);
+    }
+
+    /** The names of the shapes, from the back to the front. */
+    async order(): Promise<string[]> {
+        return this.page.locator('.card > .card-name-tag').allTextContents();
+    }
+
+    /** Drags from the middle of `from` by `columns` and `rows` squares of the sheet. */
+    async drag(from: Locator, columns: number, rows: number): Promise<void> {
+        const box = (await from.boundingBox())!;
+        const scale = await from.evaluate((element) => {
+            const sheet = element.closest<HTMLElement>('.canvas-surface')!;
+            return sheet.getBoundingClientRect().width / parseFloat(sheet.style.width);
+        });
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        await this.page.mouse.move(x, y);
+        await this.page.mouse.down();
+        await this.page.mouse.move(x + (columns * SQUARE * scale) / 2, y + (rows * SQUARE * scale) / 2, { steps: 4 });
+        await this.page.mouse.move(x + columns * SQUARE * scale, y + rows * SQUARE * scale, { steps: 4 });
+        await this.page.mouse.up();
+    }
+
+    // ── The formula bar ──
+
+    get formula(): Locator { return this.page.getByRole('textbox', { name: 'Formula', exact: true }); }
+    get nameBox(): Locator { return this.page.getByRole('textbox', { name: 'Shape name' }); }
+
+    /** Puts `text` in the shape by the formula bar. */
+    async write(name: string, text: string): Promise<void> {
+        await this.choose(name);
+        await this.formula.fill(text);
+        await this.formula.press('Enter');
+    }
+
+    async rename(from: string, to: string): Promise<void> {
+        await this.choose(from);
+        await this.nameBox.fill(to);
+        await this.nameBox.press('Enter');
+    }
+
+    // ── The panel ──
+
+    get panel(): Locator { return this.page.getByRole('complementary', { name: 'Panel' }); }
+    get notice(): Locator { return this.panel.getByRole('status'); }
+    shownProject(): Locator { return this.panel.locator('.project-open[aria-current="true"] .project-name'); }
+    projects(): Locator { return this.panel.locator('.project-name'); }
+
+    async openProject(name: string): Promise<void> {
+        await this.panel.locator('.project-open', { hasText: name }).click();
+    }
+
+    /** Uses a button of the Tools, on the panel's back, which is turned up for it. */
+    async tool(name: string): Promise<void> {
+        const turn = this.panel.getByRole('button', { name: 'Turn over: tools' });
+        if (await turn.isVisible()) await turn.click();
+        await this.panel.getByRole('group', { name: 'Tools' }).getByRole('button', { name, exact: true }).click();
+    }
+
+    // ── Sheets ──
+
+    /** The name of the sheet shown, and its place among them. */
+    get sheetShown(): Locator { return this.page.locator('.canvas-sheet-place-name'); }
+
+    /** Which sheets are whole in sight, of how many: `1/3`, or `1–2/3` for two. */
+    get sheetsInSight(): Locator { return this.page.locator('.canvas-sheet-place-count'); }
+    /** The pages drawn beside the one worked on. */
+    get sheetsBeside(): Locator { return this.page.locator('.canvas-neighbour'); }
+
+    async turn(way: 'Next sheet' | 'Previous sheet'): Promise<void> {
+        await this.page.getByRole('button', { name: way, exact: true }).click();
+    }
+
+    async goToSheet(name: string): Promise<void> {
+        await this.page.locator('.canvas-sheet-place').click();
+        await this.page.getByRole('menu').getByText(name).click();
+        await expect(this.sheetShown).toHaveText(name);
+    }
+
+    /** Waits until the store has kept what `holds` is true of, for the project shown, and no sooner. */
+    async kept(holds: (workbook: string) => boolean): Promise<void> {
+        await expect.poll(async () => holds(await this.page.evaluate((name) => new Promise<string>((resolve, reject) => {
+            const opening = indexedDB.open('RikyuBuilderDB');
+            opening.onerror = () => reject(opening.error);
+            opening.onsuccess = () => {
+                const all = opening.result.transaction(['books']).objectStore('books').getAll();
+                all.onsuccess = () => {
+                    opening.result.close();
+                    resolve(JSON.stringify((all.result as { name: string; book: unknown }[]).find((each) => each.name === name)?.book ?? null));
+                };
+            };
+        }), await this.shownProject().textContent()))).toBe(true);
+    }
+}
+
+/** A test with the app, which fails too where the page throws or reports an error the test did not say it expects. */
+export const test = base.extend<{ app: App; expectedErrors: RegExp | null }>({
+    expectedErrors: async ({}, use) => use(null),
+    app: async ({ page, expectedErrors }, use) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(String(error)));
+        page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+        await use(new App(page));
+        expect(errors.filter((text) => !expectedErrors?.test(text))).toEqual([]);
+    }
+});
+export { expect };
