@@ -69,7 +69,17 @@ export const createBookSaver = (
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden') void flush();
         });
-        window.addEventListener('pagehide', () => void flush());
+        window.addEventListener('pagehide', () => {
+            if (saver.settled()) return;
+            // The page may be gone before a save that reads first has ended, one already under way among them.
+            try {
+                const project = read();
+                if (project) store.saveLeaving?.(project.key, project.book);
+            } catch (error) {
+                console.error('Failed to save the workbook as the page was left:', error);
+            }
+            void flush();
+        });
     }
     return {
         request: () => {

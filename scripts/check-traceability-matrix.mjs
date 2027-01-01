@@ -24,8 +24,8 @@ const [untraced, gaps, retired] = [UNTRACED_HEADING, GAPS_HEADING, RETIRED_HEADI
   return text ?? '';
 });
 
-const isTest = (path) => /\.(?:test|proof)\.(?:ts|mjs)$|_(?:tests|proofs)\.rs$/.test(path);
-const sources = [...walk('src', ['.ts']), ...walk('rust/src', ['.rs'])];
+const isTest = (path) => /\.(?:test|proof|e2e)\.(?:ts|mjs)$|_(?:tests|proofs)\.rs$/.test(path);
+const sources = [...walk('src', ['.ts']), ...walk('e2e', ['.ts']), ...walk('rust/src', ['.rs'])];
 /** Where an ID may be claimed. The matrix and the documents cannot stand for their own claims. */
 const claimants = [...sources, ...walk('scripts', ['.mjs', '.sh']), 'eslint.config.js'];
 const claimed = new Map();

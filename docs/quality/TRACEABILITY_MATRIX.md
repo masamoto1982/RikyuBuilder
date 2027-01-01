@@ -21,25 +21,25 @@
 | **RB-REQ-013** | `src/rikyu-builder/` は、どの言語も知らない | `src/rikyu-builder/guest-language.ts` | `eslint.config.js` — RB-VER-013-A | QL-B |
 | **RB-REQ-014** | 仕様、実装、リファレンスは、同じことを言う | `SPECIFICATION.md`, `public/docs/rikyu-builder/ja/index.html`, `public/docs/rikyu-builder/reference-rb.js` | `src/guests/reference-samples.test.ts` — RB-VER-014-A<br>`src/documents.test.ts` — RB-VER-014-B<br>`scripts/check-spec-version.mjs`, `scripts/check-spec-version.test.mjs` — RB-VER-014-C | QL-B |
 | **RB-REQ-015** | 入力の候補、メニュー、パネルの並びが、操作を助ける | `src/rikyu-builder/suggestions.ts`, `src/rikyu-builder/kashin.ts`, `src/rikyu-builder/menu-text.ts`, `src/rikyu-builder/panel-tools.ts` | `src/rikyu-builder/suggestions.test.ts` — RB-VER-015-A<br>`src/rikyu-builder/kashin.test.ts` — RB-VER-015-B<br>`src/rikyu-builder/menu-text.test.ts` — RB-VER-015-C<br>`src/rikyu-builder/panel-tools.test.ts` — RB-VER-015-D | QL-C |
-| **RB-REQ-016** | 画面は、操作を模型に正しく伝え、結果を正しく映す | `src/entry/main.ts`, `src/rikyu-builder/app.ts`, `src/rikyu-builder/workspace.ts`, `src/rikyu-builder/panel.ts`, `src/rikyu-builder/popup-menu.ts`, `src/rikyu-builder/code-editor.ts`, `src/rikyu-builder/dom.ts`, `src/rikyu-builder/icons.ts`, `src/rikyu-builder/rule-sounds.ts` | 自動の検証はない | QL-B |
+| **RB-REQ-016** | 画面は、操作を模型に正しく伝え、結果を正しく映す | `src/entry/main.ts`, `src/rikyu-builder/app.ts`, `src/rikyu-builder/workspace.ts`, `src/rikyu-builder/panel.ts`, `src/rikyu-builder/popup-menu.ts`, `src/rikyu-builder/code-editor.ts`, `src/rikyu-builder/dom.ts`, `src/rikyu-builder/icons.ts`, `src/rikyu-builder/rule-sounds.ts` | `e2e/building.e2e.ts` — RB-VER-016-A<br>`e2e/projects.e2e.ts` — RB-VER-016-B<br>`e2e/using.e2e.ts` — RB-VER-016-C<br>`e2e/starting.e2e.ts` — RB-VER-016-D | QL-B |
 | **RB-REQ-017** | どの成果物も同じ版を名乗り、起動画面でビルドを見分けられる | `package.json`, `vite.config.ts`, `src-tauri/tauri.conf.json` | `scripts/check-version-sync.mjs` — RB-VER-017-A | QL-B |
 | **RB-REQ-018** | 画面は Rust の中核を一つの窓口から呼び、出荷する WebAssembly は `rust/` のソースから作ったものと同じである | `rust/src/bindings.rs`, `src/rikyu-builder/core.ts` | `scripts/build-core.sh` — RB-VER-018-A | QL-A |
 
 ## 要件に結び付けないファイル
 
 - `src/proof-support.ts`、`src/guests/workbook-driver.ts`：検証のための補助で、出荷しない。
+- `e2e/app.ts`：画面のテストの補助で、出荷しない。
 - `rust/src/lib.rs`：中核のモジュールを並べるだけのファイル。
 - `src/guests/ajisai/raw-imports.d.ts`、`src/guests/lua/url-imports.d.ts`：型の宣言だけで、動くコードはない。
 
 ## 既知の不足
 
-- **RB-REQ-016**：画面のコードに自動テストがない。`src/rikyu-builder/workspace.ts` は約 8,000 行あり、リポジトリで最も大きい。リリースのたびに [確認表](RELEASE_VERIFICATION_CHECKLIST.md) で手で確かめる。閉じるには、ブラウザで動かすテストを足し、判断を画面から切り離して QL-A と QL-B のモジュールへ移す。
+- **RB-REQ-016**：ブラウザのテストは、主な操作（作る、書く、動かす、伸ばす、重ねる、複製する、消す、元に戻す、保存する、切り替える、使う）だけを確かめる。見た目、印刷、指での操作、音、規則や図表などの細かい設定、Chromium 以外のブラウザは確かめていない。画面のカバレッジも測っていない。`src/rikyu-builder/workspace.ts` は約 8,000 行あり、リポジトリで最も大きい。
 - **RB-REQ-011**：QL-A だが、`src/platform/web.ts` はほとんど実行されていない。MC/DC と証明もない。
 - **RB-REQ-003**：次の三つはまだ防いでいない。
   - 同じプロジェクトを二つのタブで同時に編集すると、あとから保存したほうが残る。
   - デスクトップ版は、変更から 0.4 秒以内に窓を閉じると、その変更の保存を待たないことがある。また、電源が落ちたときに書き込みがディスクに届いているかまでは確かめていない。
   - 保存したシェイプのうち、読めない項目や名前が重なるシェイプは、知らせずに除いて開く。シェイプの項目を読む部分は TypeScript（`src/rikyu-builder/card-model.ts`）にあり、通常のテストで確かめている。
-- **RB-REQ-003**：プロジェクトを切り替える順序（`src/rikyu-builder/app.ts`）は画面の側にあり、自動テストがない。
 - **RB-REQ-004、RB-REQ-005**：MC/DC のテストがない。Kani の証明、全数検査、性質テストで補っている。
 - **RB-REQ-001、002、005〜008**：Rust の中核は、分岐と行のカバレッジを測っていない。TypeScript 側のテストと全数検査が WebAssembly を通して動かすので、Rust の道具だけでは測れない。
 - **RB-REQ-017**：ビルド番号の付き方は、起動画面を目で見て確かめる。

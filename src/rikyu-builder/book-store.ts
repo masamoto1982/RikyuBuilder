@@ -32,6 +32,12 @@ export interface BookStore {
     readonly load: (key: string) => Promise<unknown>;
     /** Saves a project's workbook, making the project, named `name`, when none is kept under `key`. */
     readonly save: (key: string, book: unknown, name?: string) => Promise<void>;
+    /**
+     * Saves a project's workbook as the page is left, when nothing of the page
+     * runs again: asked for whole at once, with no answer. Where there is
+     * none, or the project was not read before, the saves under way must do.
+     */
+    readonly saveLeaving?: (key: string, book: unknown) => void;
     readonly rename: (key: string, name: string) => Promise<void>;
     readonly remove: (key: string) => Promise<void>;
     /** The project shown last, or null when none was. */
@@ -122,7 +128,9 @@ export const createIndexedDbBookStore = (
                 request.result.onversionchange = () => {
                     request.result.close();
                     opening = null;
+                    opened = null;
                 };
+                opened = request.result;
                 resolve(request.result);
             };
             request.onerror = () => {
@@ -132,6 +140,10 @@ export const createIndexedDbBookStore = (
         });
         return opening;
     };
+    /** The database once it is open, and each project as it was last read or written here: what a save needs that cannot wait. */
+    let opened: IDBDatabase | null = null;
+    const seen = new Map<string, StoredBook>();
+    const see = (stored: StoredBook): void => { seen.set(stored.key, { ...stored, book: null }); };
     const store = async (name: string, mode: IDBTransactionMode): Promise<IDBObjectStore> =>
         (await open()).transaction([name], mode).objectStore(name);
     /** Changes the record under `key` in one transaction, so no other change comes between reading and writing it. */
@@ -143,7 +155,10 @@ export const createIndexedDbBookStore = (
         request.onsuccess = () => {
             try {
                 const after = edit(request.result);
-                if (after) books.put(after);
+                if (after) {
+                    books.put(after);
+                    see(after);
+                }
             } catch (error) {
                 // A record the browser refuses at once: nothing of it is written, and the reason is told.
                 refused = error;
@@ -156,14 +171,25 @@ export const createIndexedDbBookStore = (
         list: async () => {
             // Each workbook is read whole with its name; a person keeps few enough projects for that.
             const all = (await settle((await store(BOOKS, 'readonly')).getAll())) as StoredBook[];
+            all.forEach(see);
             return inOrderMade(all.map(summaryOf));
         },
         load: async (key) => ((await settle((await store(BOOKS, 'readonly')).get(key))) as StoredBook | undefined)?.book ?? null,
         save: (key, book, name) => change(key, (before) => nextRecord(before, key, book, name)),
+        saveLeaving: (key, book) => {
+            const before = seen.get(key);
+            if (!opened || !before) return;
+            // A browser undoes a transaction whose page goes before it has ended, unless it was told
+            // that nothing more is coming: so nothing is read first, and the commit is asked for at once.
+            const books = opened.transaction([BOOKS], 'readwrite').objectStore(BOOKS);
+            books.put(nextRecord(before, key, book, undefined));
+            books.transaction.commit();
+        },
         rename: (key, name) => change(key, (before) => before && { ...before, name }),
         remove: async (key) => {
             const books = await store(BOOKS, 'readwrite');
             books.delete(key);
+            seen.delete(key);
             await written(books.transaction);
         },
         shown: async () => {

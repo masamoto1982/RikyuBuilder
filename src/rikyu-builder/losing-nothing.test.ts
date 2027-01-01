@@ -128,6 +128,39 @@ describe('the projects in the browser', () => {
         await expect(store.load('a')).resolves.toEqual(BOOK);
     });
 
+    it('keeps what is saved as the page is left, its name too, and makes no project it has not seen', async () => {
+        const factory = new IDBFactory();
+        const store = createIndexedDbBookStore(() => factory);
+        store.saveLeaving!('a', other('too early'));
+        await store.save('a', BOOK, 'first');
+        store.saveLeaving!('a', other('last'));
+        store.saveLeaving!('b', BOOK);
+        const again = createIndexedDbBookStore(() => factory);
+        await expect(again.load('a')).resolves.toEqual(other('last'));
+        expect((await again.list()).map((project) => project.name)).toEqual(['first']);
+        // A project kept by another visit is known once the list is read.
+        again.saveLeaving!('a', other('later'));
+        await expect(again.load('a')).resolves.toEqual(other('later'));
+    });
+
+    it('lets a newer app in another tab have the database, and writes nothing in it after', async () => {
+        const factory = new IDBFactory();
+        const store = createIndexedDbBookStore(() => factory);
+        await store.save('a', BOOK, 'first');
+        const newer = await new Promise<IDBDatabase>((resolve, reject) => {
+            const request = factory.open('RikyuBuilderDB', 3);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        store.saveLeaving!('a', other('old app'));
+        await expect(store.save('a', other('old app'))).rejects.toMatchObject({ name: 'VersionError' });
+        const kept = await new Promise((resolve) => {
+            const request = newer.transaction(['books']).objectStore('books').get('a');
+            request.onsuccess = () => resolve((request.result as { book: unknown }).book);
+        });
+        expect(kept).toEqual(BOOK);
+    });
+
     it('remembers the project shown, and removes one', async () => {
         const factory = new IDBFactory();
         const store = createIndexedDbBookStore(() => factory);
@@ -227,5 +260,40 @@ describe('the saver', () => {
         await expect(saver.flush()).resolves.toBe(true);
         await vi.advanceTimersByTimeAsync(600_000);
         expect(saves).toHaveLength(3);
+    });
+
+    it('saves without waiting as the page is left, once anything is not kept', async () => {
+        const page = new EventTarget();
+        vi.stubGlobal('window', page);
+        vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' }));
+        try {
+            const leaving: unknown[] = [];
+            let book: string | null = 'x';
+            const save = vi.fn(async () => undefined);
+            const store = { save, saveLeaving: (_key: string, kept: unknown) => { leaving.push(kept); } } as unknown as BookStore;
+            const saver = createBookSaver(store, () => {
+                if (book === 'broken') throw new Error('cannot be read');
+                return book === null ? null : { key: 'a', book };
+            }, vi.fn());
+            const leave = (): void => { saver.request(); page.dispatchEvent(new Event('pagehide')); };
+            page.dispatchEvent(new Event('pagehide'));
+            expect(leaving).toEqual([]);
+            leave();
+            expect(leaving).toEqual(['x']);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(save).toHaveBeenCalledTimes(1);
+            for (book of [null, 'broken']) leave();
+            expect(leaving).toEqual(['x']);
+            await vi.advanceTimersByTimeAsync(0);
+            // Hidden, as where another tab is shown, it is saved as at any time.
+            book = 'y';
+            saver.request();
+            document.dispatchEvent(new Event('visibilitychange'));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(save).toHaveBeenLastCalledWith('a', 'y');
+            expect(leaving).toEqual(['x']);
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });
