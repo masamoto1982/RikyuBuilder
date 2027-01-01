@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.6
+
+- **compatible** The app, sheets — Present on, on a sheet's back, chooses the screens Present shows it on: any, one lying wide, one standing high, or none. (2027-01-01)
+
 ## 1.0.0-beta.5
 
 - **compatible** The app, modes — Present shows the sheets alone on the screen: those lying wide as slides, those standing high as a book opens, the shapes used as in the ops mode. (2027-01-01)

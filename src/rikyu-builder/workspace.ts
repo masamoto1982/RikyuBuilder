@@ -12,8 +12,8 @@
 // which asks the workbook's guest language, in turn with runs.
 
 import { isGuestError, type GuestCatalog, type GuestExamples, type GuestLanguage, type GuestValue, type Notation } from './guest-language';
-import { anyJoined, heldView, layOut, openingOn, turnOpening, turnView, viewOn, type SheetSpread, type SheetView } from './page-turning';
-import { presentKey, wayToward, wholeScreen } from './presenting';
+import { anyJoined, heldView, layOut, turnView, viewOn, type SheetSpread, type SheetView } from './page-turning';
+import { openingOn, presentedSheets, presentKey, standInFor, turnOpening, wayToward, wholeScreen } from './presenting';
 import { sheetNeighbours } from './sheet-neighbours';
 import { composing, el, keepInWindow, readDeviceSetting, SVG_NS, writeDeviceSetting } from './dom';
 import { ICONS, strokeIcon } from './icons';
@@ -59,6 +59,7 @@ import {
     innerTrim,
     INNER_TRIM,
     type Orientation,
+    type PresentOn,
     cssColor,
     DEFAULT_ALIGN,
     DEFAULT_STYLE,
@@ -1908,18 +1909,23 @@ export const createWorkspace = (
     let rightBound = false;
     /** Where the sheets round the shown one lie, as last laid out. */
     let laid: SheetSpread = { sight: { x: 0, width: 0 }, others: [] };
-    /** On a phone two sheets do not fit: each is shown alone, and turned whole. */
+    /** Whether the canvas, all of the screen while the sheets are presented, stands high. */
+    const screenHigh = (): boolean => scroller.clientHeight > scroller.clientWidth;
+    /** The places of the sheets presented on the screen as it stands. */
+    const presentedNow = (high = screenHigh()): number[] => presentedSheets(sheets.map((each) => each.presentOn), high);
     /** Whether two sheets are never shown together: on a phone, and, presented, on a screen standing high. */
-    const showsAlone = (): boolean => isNarrow() || (presenting && scroller.clientHeight > scroller.clientWidth);
+    const showsAlone = (): boolean => isNarrow() || (presenting && screenHigh());
     const showsNeighbours = (): boolean => !flipped && !openShape() && !isNarrow();
     const sheetsInSight = (): SheetSpread => {
         const standing = sheets.map(orientationOf);
-        ({ beside } = presenting ? openingOn(active, standing, showsAlone()) : heldView({ active, beside: isNarrow() ? 0 : beside }, standing));
+        ({ beside } = presenting ? openingOn(active, presentedNow(), standing, showsAlone()) : heldView({ active, beside: isNarrow() ? 0 : beside }, standing));
         const { width } = page();
         if (!showsNeighbours()) return { sight: { x: 0, width }, others: [] };
-        const spread = layOut({ active, beside }, standing, width, rightBound);
-        // Presented, what comes next is not seen until it is turned to.
-        return presenting ? { ...spread, others: spread.others.filter((each) => each.whole) } : spread;
+        if (!presenting) return layOut({ active, beside }, standing, width, rightBound);
+        // Presented, two sheets in sight touch, and what comes next is not seen until it is turned to.
+        if (beside === 0) return { sight: { x: 0, width }, others: [] };
+        const x = (beside === 1) !== rightBound ? width : -width;
+        return { sight: { x: Math.min(0, x), width: 2 * width }, others: [{ index: active + beside, x, whole: true }] };
     };
     /** Centres the row of the sheet's place on what shows of the page, or on the canvas when none of it shows. */
     const placeFoot = (): void => {
@@ -1960,10 +1966,16 @@ export const createWorkspace = (
         let seenWidth = -1;
         let seenHeight = -1;
         let seenNarrow = showsAlone();
+        let seenHigh = screenHigh();
         new ResizeObserver(() => {
             if ((scroller.clientWidth === seenWidth && scroller.clientHeight === seenHeight) || sheets.length === 0) return;
             seenWidth = scroller.clientWidth;
             seenHeight = scroller.clientHeight;
+            // Turned while the sheets are presented, the screen shows those for it, as far through as it was.
+            if (screenHigh() !== seenHigh) {
+                seenHigh = !seenHigh;
+                if (presenting) showSheetAt(standInFor(active, presentedNow(!seenHigh), presentedNow()));
+            }
             // Grown past a phone's width, or shrunk to it, the canvas shows the sheets beside, or no longer does.
             if (showsAlone() !== seenNarrow) {
                 seenNarrow = !seenNarrow;
@@ -6625,6 +6637,7 @@ export const createWorkspace = (
         root.classList.toggle('is-presenting', on);
         document.body.classList.toggle('is-presenting', on);
         noteUsing(on || keptUsing);
+        if (on) showSheetAt(standInFor(active, [], presentedNow()));
         draw();
         scroller.scrollTo({ left: 0, top: 0 });
         scroller.focus({ preventScroll: true });
@@ -6642,7 +6655,7 @@ export const createWorkspace = (
         event.preventDefault();
         event.stopPropagation();
         if (does === 'end') present(false);
-        else if (does === 'first' || does === 'last') showSheetAt(does === 'first' ? 0 : sheets.length - 1);
+        else if (does === 'first' || does === 'last') showSheetAt(presentedNow().at(does === 'first' ? 0 : -1)!);
         else turnSheets(does === 'forward' ? 1 : does === 'back' ? -1 : wayToward(does, rightBound));
     }, { capture: true });
     // A press beside the sheets turns toward that side.
@@ -7004,7 +7017,7 @@ export const createWorkspace = (
     /** What a turn one step forward or back shows. */
     const turned = (way: -1 | 1): SheetView | 'add' | null => {
         const standing = sheets.map(orientationOf);
-        return presenting ? turnOpening({ active, beside }, way, standing, showsAlone()) : turnView({ active, beside }, way, standing, isNarrow());
+        return presenting ? turnOpening({ active, beside }, way, presentedNow(), standing, showsAlone()) : turnView({ active, beside }, way, standing, isNarrow());
     };
     /** Turns the sheets one step forward or back (page-turning.ts); whether there was anywhere to turn to. */
     const turnSheets = (way: -1 | 1): boolean => {
@@ -7056,12 +7069,14 @@ export const createWorkspace = (
         }
         nextBtn.hidden = turned(1) === null;
         // Two sheets whole in sight are both counted, and the name is the one's worked on.
-        const first = Math.min(active, active + beside) + 1;
-        const place = beside === 0 ? `${active + 1}` : `${first}–${first + 1}`;
+        // Presented, the sheets are counted among those presented.
+        const order = presenting ? presentedNow() : sheets.map((_, index) => index);
+        const first = order.indexOf(Math.min(active, active + beside)) + 1;
+        const place = beside === 0 ? `${first}` : `${first}–${first + 1}`;
         // The sheet's name and its place, so where one is is always seen (U-05);
         // on a phone, where the panel lies under the page, the project's name before it (U-10).
         const project = isNarrow() ? callbacks.projectName?.() ?? '' : '';
-        sheetPlace.replaceChildren(el('span', 'canvas-sheet-place-name', project ? `${project} › ${sheet().name}` : sheet().name), el('span', 'canvas-sheet-place-count', `${place}/${sheets.length}`));
+        sheetPlace.replaceChildren(el('span', 'canvas-sheet-place-name', project ? `${project} › ${sheet().name}` : sheet().name), el('span', 'canvas-sheet-place-count', `${place}/${order.length}`));
         // A clock running on another sheet is marked here, as it keeps running unseen (B-5).
         const elsewhere = sheets.filter((each, index) => index !== active && runningClocks(each).length > 0).map((each) => each.name);
         sheetPlace.classList.toggle('has-clock-elsewhere', elsewhere.length > 0);
@@ -7069,7 +7084,7 @@ export const createWorkspace = (
             ? `A clock runs on ${elsewhere.join(', ')}: press to stop it or go there (Ctrl+PageUp / Ctrl+PageDown turn the sheets)`
             : 'Go to another sheet (Ctrl+PageUp / Ctrl+PageDown turn the sheets)';
         sheetPlace.dataset.baseTitle = sheetPlace.title;
-        sheetPlace.setAttribute('aria-label', `${sheet().name}, sheet ${active + 1} of ${sheets.length}${beside === 0 ? '' : `, beside ${sheets[active + beside]!.name}`}${elsewhere.length > 0 ? `, a clock runs on ${elsewhere.join(', ')}` : ''}: go to another sheet`);
+        sheetPlace.setAttribute('aria-label', `${sheet().name}, sheet ${order.indexOf(active) + 1} of ${order.length}${beside === 0 ? '' : `, beside ${sheets[active + beside]!.name}`}${elsewhere.length > 0 ? `, a clock runs on ${elsewhere.join(', ')}` : ''}: go to another sheet`);
         previousBtn.hidden = turned(-1) === null;
         const last = turned(1) === 'add';
         nextBtn.classList.toggle('is-add', last);
@@ -7081,11 +7096,12 @@ export const createWorkspace = (
     }
     previousBtn.addEventListener('click', turnBack);
     nextBtn.addEventListener('click', turnForward);
-    /** Every sheet, numbered, the shown one marked: choosing one shows it. */
-    const sheetEntries = (): MenuEntry[] => sheets.map((each, index): MenuEntry => {
+    /** Every sheet, or while presenting every one presented, numbered, the shown one marked: choosing one shows it. */
+    const sheetEntries = (): MenuEntry[] => (presenting ? presentedNow() : sheets.map((_, index) => index)).map((index, place): MenuEntry => {
+        const each = sheets[index]!;
         const ticking = runningClocks(each).length > 0;
         return {
-            label: `${index + 1}  ${each.name}${ticking ? '  ⏱' : ''}`,
+            label: `${place + 1}  ${each.name}${ticking ? '  ⏱' : ''}`,
             detail: el('span', 'canvas-sheet-entry-shapes', index === active ? '✓' : `${each.children.length}`),
             title: `${each.children.length === 1 ? tr('1 shape') : tr('{n} shapes', { n: each.children.length })}${ticking ? tr('; a clock runs on it') : ''}`,
             run: () => showSheetAt(index)
@@ -7548,6 +7564,17 @@ export const createWorkspace = (
             choice('Landscape', orientationOf(shown) === 'landscape', () => turnTo('landscape'), ICONS.landscape),
             choice('Portrait', orientationOf(shown) === 'portrait', () => turnTo('portrait'), ICONS.portrait)
         );
+        // Asked only where there is more than one sheet to present.
+        const presentOn = (label: string, on: PresentOn | undefined): HTMLButtonElement => choice(label, shown.presentOn === on, () => {
+            if (shown.presentOn === on) return;
+            if (on) shown.presentOn = on;
+            else delete shown.presentOn;
+            draw();
+            onChanged();
+        });
+        const presented = isSheet && sheets.length > 1
+            ? setting('Present on', presentOn('Any', undefined), presentOn('Wide', 'wide'), presentOn('High', 'high'), presentOn('Never', 'never')) : null;
+        if (presented) presented.title = 'Which screens Present shows this sheet on: one lying wide, as a computer\'s, one standing high, as a phone\'s, any or none';
         // Each sheet's own language, chosen on its back: sheets of one workbook may be written in different ones.
         const tongues: HTMLButtonElement[] = [];
         for (const name of languages.names) {
@@ -7638,7 +7665,7 @@ export const createWorkspace = (
             ? sheets.length > 1 ? holdToDelete() : el('span', 'sheet-back-spacer')
             : holdToDelete(shown));
         const settings = el('div', 'sheet-back-settings');
-        settings.append(name, standing, written, ...(shared ? [shared] : []), ...(credit ? [credit] : []), actions);
+        settings.append(name, standing, ...(presented ? [presented] : []), written, ...(shared ? [shared] : []), ...(credit ? [credit] : []), actions);
         back.append(bar, settings);
         return back;
     }

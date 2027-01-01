@@ -1621,6 +1621,20 @@ describe('Delete with one shape selected (S-02)', () => {
     });
 });
 
+describe('which screens a sheet is presented on', () => {
+    it('is kept with the workbook, and anything else read as any screen', () => {
+        const sheets = [makeSheet('a', 'A', 'portrait', []), makeSheet('b', 'B', 'portrait', [])];
+        sheets[0]!.presentOn = 'high';
+        const saved = JSON.parse(JSON.stringify(saveBook(sheets, 0)));
+        expect(saved.book.children.map((each: { presentOn?: string }) => each.presentOn)).toEqual(['high', undefined]);
+        let made = 0;
+        const read = (): (string | undefined)[] => readSavedBook(saved, () => `id${made++}`).sheets.map((each) => each.presentOn);
+        expect(read()).toEqual(['high', undefined]);
+        saved.book.children[0].presentOn = 'sideways';
+        expect(read()).toEqual([undefined, undefined]);
+    });
+});
+
 describe('offering names while a formula is typed', () => {
     it('takes names in formulas, not in text or labels', () => {
         const card = (cell: Card['cell']): Card => {

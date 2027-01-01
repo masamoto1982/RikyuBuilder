@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.5</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.6</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -190,6 +190,7 @@
                             <tr><td>Delete sheet</td><td>長押ししてから確認してシートを削除する。ほかにシートがあるときだけ出る。</td></tr>
                             <tr><td>名前</td><td>シートの名前。ここで書き換えられる。</td></tr>
                             <tr><td>Page</td><td>横置き(Landscape)か縦置き(Portrait)か。</td></tr>
+                            <tr><td>Present on</td><td>「作品だけを表示」で、どの画面に見せるか。Any(どの画面でも)、Wide(横長の画面だけ)、High(縦長の画面だけ)、Never(見せない)。シートが2枚以上あるときだけ出る。</td></tr>
                             <tr><td>Language</td><td>このシートの式を書く言語(Ajisai・Lua・Scheme)。</td></tr>
                             <tr><td>Shared code</td><td>その言語の共有コード(<a href="#shared-code">3.4</a>)。「Charts」で図表のコードを足せる。</td></tr>
                             <tr><td>Print / Save workbook… / Open workbook…</td><td>印刷、ファイルへの書き出し、ファイルからの読み込み。</td></tr>
@@ -219,6 +220,7 @@
                     <p>空のキャンバスのメニューかパネルのToolsの「作品だけを表示」(Present)で、シートだけを画面いっぱいに見せます。人に見せるとき、読んでもらうときに使います。</p>
                     <ul class="ref-list">
                         <li><strong>横置きのシート</strong>は、スライドのように1枚ずつめくれます。<strong>縦置きのシート</strong>は、本のように見開きでめくれます。縦長の画面とスマートフォンでは、どちらも1枚ずつです。</li>
+                        <li>シートの裏面のPresent onで、画面ごとに見せるシートを選べます。パソコン用とスマートフォン用の配置を1つのワークブックに入れておけば、画面の向きに合うほうだけが見え、計算用のシートは隠せます。</li>
                         <li>次のシートは、めくるまで見えません。</li>
                         <li>矢印キー、<code>PageUp</code>・<code>PageDown</code>、シートの脇を押す、画面のボタン、スワイプでめくれます。</li>
                         <li>シェイプは運用モードと同じに使えます。<code>Escape</code>か右上の×で、元のモードに戻ります。</li>
