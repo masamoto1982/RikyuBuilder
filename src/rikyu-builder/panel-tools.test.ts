@@ -33,6 +33,12 @@ describe('the panel\'s back', () => {
         expect(laid.find((section) => section.name === 'Sheet')!.items.map((each) => each.label)).toEqual(['Turn sheet over', 'Show names', 'Show grid', 'Bind on the right', 'Ops mode']);
     });
 
+    it('leaves out, never greyed, what only some workbooks are offered', () => {
+        const without = canvas.filter((each) => each === 'separator' || each.label !== 'Bind on the right');
+        const sheet = laySections({ state: 'dev', canvas: without, chosen: null }).find((section) => section.name === 'Sheet')!;
+        expect(sheet.items.map((each) => each.label)).toEqual(['Turn sheet over', 'Show names', 'Show grid', 'Ops mode']);
+    });
+
     it('puts the chosen shapes\' items in their sections, the rest under Shape', () => {
         const chosen: MenuEntry[] = [
             { label: 'Fill', side: () => document.createElement('div') },
