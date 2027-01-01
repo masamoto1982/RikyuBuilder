@@ -8,11 +8,12 @@
 // On the web it is the IndexedDB database `RikyuBuilderDB`, named apart from
 // every other app's: an app served from another path of the same site shares
 // the site's databases, and two apps writing one record would write over
-// each other. In the desktop app it is one JSON file in the app's data
-// folder. A store kept before projects held one workbook under the key
+// each other. In the desktop app it is a JSON file in the app's data folder
+// (`file-book-store.ts`). `book-saver.ts` says when a workbook is saved. A store kept before projects held one workbook under the key
 // `current`; it is read as a project of that key with no name yet.
 
 import { savedSheetCount } from './card-model';
+import { workbookVerdict } from './core';
 
 /** A project as the project list shows it, without its workbook. */
 export interface ProjectSummary {
@@ -47,26 +48,26 @@ const SHOWN = 'shown';
 /** The key of the one workbook kept before projects. */
 export const LEGACY_KEY = 'current';
 
-interface StoredBook {
+export interface StoredBook {
     readonly key: string;
     readonly name?: string;
     readonly book: unknown;
     readonly createdAt?: string;
-    readonly updatedAt: string;
+    readonly updatedAt?: string;
 }
 
-const summaryOf = (stored: StoredBook): ProjectSummary => ({
+export const summaryOf = (stored: StoredBook): ProjectSummary => ({
     key: stored.key,
     name: typeof stored.name === 'string' ? stored.name : '',
-    createdAt: stored.createdAt ?? stored.updatedAt,
-    updatedAt: stored.updatedAt
+    createdAt: stored.createdAt ?? stored.updatedAt ?? '',
+    updatedAt: stored.updatedAt ?? ''
 });
 
-const inOrderMade = (summaries: ProjectSummary[]): ProjectSummary[] =>
+export const inOrderMade = (summaries: ProjectSummary[]): ProjectSummary[] =>
     summaries.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.key.localeCompare(b.key));
 
 /** The record a save writes: the project's name and when it was made kept from `before`, if it was kept. */
-const nextRecord = (before: StoredBook | undefined, key: string, book: unknown, name: string | undefined): StoredBook => {
+export const nextRecord = (before: StoredBook | undefined, key: string, book: unknown, name: string | undefined): StoredBook => {
     const now = new Date().toISOString();
     return {
         key,
@@ -77,10 +78,18 @@ const nextRecord = (before: StoredBook | undefined, key: string, book: unknown, 
     };
 };
 
+/** A request's answer: for reading. A write is kept only once its transaction has ended (`written`). */
 const settle = <T>(request: IDBRequest<T>): Promise<T> =>
     new Promise((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
+    });
+
+/** Ends once `transaction` has put its writes in the database, and fails where it did not, as for want of room. */
+const written = (transaction: IDBTransaction): Promise<void> =>
+    new Promise((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(transaction.error ?? new Error('The browser did not keep the change.'));
     });
 
 /**
@@ -125,136 +134,59 @@ export const createIndexedDbBookStore = (
     };
     const store = async (name: string, mode: IDBTransactionMode): Promise<IDBObjectStore> =>
         (await open()).transaction([name], mode).objectStore(name);
-    const get = async (key: string): Promise<StoredBook | undefined> =>
-        (await settle((await store(BOOKS, 'readonly')).get(key))) as StoredBook | undefined;
+    /** Changes the record under `key` in one transaction, so no other change comes between reading and writing it. */
+    const change = async (key: string, edit: (before: StoredBook | undefined) => StoredBook | undefined): Promise<void> => {
+        const books = await store(BOOKS, 'readwrite');
+        const request = books.get(key) as IDBRequest<StoredBook | undefined>;
+        const done = written(books.transaction);
+        let refused: unknown;
+        request.onsuccess = () => {
+            try {
+                const after = edit(request.result);
+                if (after) books.put(after);
+            } catch (error) {
+                // A record the browser refuses at once: nothing of it is written, and the reason is told.
+                refused = error;
+                books.transaction.abort();
+            }
+        };
+        await done.catch((error: unknown) => { throw refused ?? error; });
+    };
     return {
         list: async () => {
             // Each workbook is read whole with its name; a person keeps few enough projects for that.
             const all = (await settle((await store(BOOKS, 'readonly')).getAll())) as StoredBook[];
             return inOrderMade(all.map(summaryOf));
         },
-        load: async (key) => (await get(key))?.book ?? null,
-        save: async (key, book, name) => {
-            const before = await get(key);
-            await settle((await store(BOOKS, 'readwrite')).put(nextRecord(before, key, book, name)));
-        },
-        rename: async (key, name) => {
-            const before = await get(key);
-            if (before) await settle((await store(BOOKS, 'readwrite')).put({ ...before, name }));
-        },
+        load: async (key) => ((await settle((await store(BOOKS, 'readonly')).get(key))) as StoredBook | undefined)?.book ?? null,
+        save: (key, book, name) => change(key, (before) => nextRecord(before, key, book, name)),
+        rename: (key, name) => change(key, (before) => before && { ...before, name }),
         remove: async (key) => {
-            await settle((await store(BOOKS, 'readwrite')).delete(key));
+            const books = await store(BOOKS, 'readwrite');
+            books.delete(key);
+            await written(books.transaction);
         },
         shown: async () => {
             const record = (await settle((await store(META, 'readonly')).get(SHOWN))) as { value?: unknown } | undefined;
             return typeof record?.value === 'string' ? record.value : null;
         },
         setShown: async (key) => {
-            await settle((await store(META, 'readwrite')).put({ key: SHOWN, value: key }));
+            const meta = await store(META, 'readwrite');
+            meta.put({ key: SHOWN, value: key });
+            await written(meta.transaction);
         }
     };
 };
-
-/** The few calls of the desktop app's file system the store makes (`@tauri-apps/plugin-fs`). */
-export interface AppDataFiles {
-    readonly exists: (name: string) => Promise<boolean>;
-    readonly read: (name: string) => Promise<string>;
-    readonly write: (name: string, text: string) => Promise<void>;
-}
-
-export const BOOK_FILE = 'rikyu-builder-workbook.json';
-
-/** What the desktop app's file holds: every project, and which was shown last. */
-interface StoredProjects {
-    readonly version: 2;
-    readonly shown: string | null;
-    readonly books: readonly StoredBook[];
-}
-
-/** The projects kept in one JSON file in the desktop app's data folder. */
-export const createFileBookStore = (files: AppDataFiles): BookStore => {
-    const read = async (): Promise<StoredProjects> => {
-        const none: StoredProjects = { version: 2, shown: null, books: [] };
-        if (!(await files.exists(BOOK_FILE))) return none;
-        try {
-            const parsed: unknown = JSON.parse(await files.read(BOOK_FILE));
-            if (parsed === null || typeof parsed !== 'object') return none;
-            const kept = parsed as Partial<StoredProjects> & Partial<StoredBook>;
-            if (Array.isArray(kept.books)) return { version: 2, shown: typeof kept.shown === 'string' ? kept.shown : null, books: kept.books };
-            // The file kept before projects: one workbook, `current`.
-            if (kept.book === undefined || kept.book === null) return none;
-            return { version: 2, shown: null, books: [{ key: LEGACY_KEY, book: kept.book, updatedAt: kept.updatedAt ?? new Date().toISOString() }] };
-        } catch (error) {
-            // A file cut short is no workbook, as an unreadable record is on the web.
-            console.warn(`${BOOK_FILE} is not JSON; starting without a saved workbook:`, error);
-            return none;
-        }
-    };
-    // Every change reads the file and writes it whole, one after another, so two saves never write over each other.
-    let queue: Promise<unknown> = Promise.resolve();
-    const change = (edit: (kept: StoredProjects) => StoredProjects): Promise<void> => {
-        const next = queue.then(async () => {
-            await files.write(BOOK_FILE, JSON.stringify(edit(await read()), null, 2));
-        });
-        queue = next.catch(() => undefined);
-        return next;
-    };
-    return {
-        list: async () => inOrderMade((await read()).books.map(summaryOf)),
-        load: async (key) => (await read()).books.find((each) => each.key === key)?.book ?? null,
-        save: (key, book, name) => change((kept) => {
-            const before = kept.books.find((each) => each.key === key);
-            const record = nextRecord(before, key, book, name);
-            return { ...kept, books: before ? kept.books.map((each) => (each === before ? record : each)) : [...kept.books, record] };
-        }),
-        rename: (key, name) => change((kept) => ({ ...kept, books: kept.books.map((each) => (each.key === key ? { ...each, name } : each)) })),
-        remove: (key) => change((kept) => ({ ...kept, books: kept.books.filter((each) => each.key !== key) })),
-        shown: async () => (await read()).shown,
-        setShown: (key) => change((kept) => ({ ...kept, shown: key }))
-    };
-};
-
-/** How long after a change the workbook is saved, so a drag is saved once, not at every square. */
-const SAVE_DELAY_MS = 400;
 
 /**
- * Saves the project's workbook `read` gives a little after each change asked for, and
- * at once when the page is hidden or left, so no change made in the delay is
- * lost. A failing save is told once (`failed`), not at every change after it.
+ * Why a kept workbook cannot be opened, or null where it can: shown, it would
+ * be blank, or lack what a newer app put in it, and the next change would
+ * save that over it.
  */
-export const createBookSaver = (
-    store: BookStore,
-    read: () => { readonly key: string; readonly book: unknown } | null,
-    failed: (error: unknown) => void
-): { readonly request: () => void; readonly flush: () => Promise<void> } => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let told = false;
-    const flush = async (): Promise<void> => {
-        if (timer === null) return;
-        clearTimeout(timer);
-        timer = null;
-        try {
-            const project = read();
-            if (project) await store.save(project.key, project.book);
-        } catch (error) {
-            console.error('Failed to save the workbook:', error);
-            if (!told) failed(error);
-            told = true;
-        }
-    };
-    if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') void flush();
-        });
-        window.addEventListener('pagehide', () => void flush());
-    }
-    return {
-        request: () => {
-            if (timer !== null) clearTimeout(timer);
-            timer = setTimeout(() => void flush(), SAVE_DELAY_MS);
-        },
-        flush
-    };
+export const workbookProblem = (book: unknown, empty = 'No sheet of the workbook can be read.'): string | null => {
+    const format = book !== null && typeof book === 'object' ? (book as { format?: unknown }).format : undefined;
+    const verdict = workbookVerdict(typeof format === 'number' ? format : undefined, savedSheetCount(book));
+    return verdict === 'open' ? null : verdict === 'newer' ? 'The workbook was saved by a newer Rikyu Builder.' : empty;
 };
 
 /** What a workbook file says it is, so a file of anything else is refused. */
@@ -292,6 +224,6 @@ export const readWorkbookFile = (text: string): { book: unknown } | { error: str
     const book = file.book as { sheets?: unknown; book?: { children?: unknown } } | null | undefined;
     if (book === null || typeof book !== 'object' || !(Array.isArray(book.sheets) || Array.isArray(book.book?.children))) return { error: 'The file holds no workbook.' };
     // A workbook of which no sheet can be read (today's form without its `format`, say) is refused, not opened blank (R-7).
-    if (savedSheetCount(book) === 0) return { error: 'The file holds no workbook.' };
-    return { book };
+    const problem = workbookProblem(book, 'The file holds no workbook.');
+    return problem === null ? { book } : { error: problem };
 };

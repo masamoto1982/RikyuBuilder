@@ -5,7 +5,8 @@
 import { describe, it } from 'vitest';
 import type { GuestValue } from './guest-language';
 import { prover, sequences, span } from '../proof-support';
-import { createFileBookStore, type BookStore } from './book-store';
+import type { BookStore } from './book-store';
+import { createFileBookStore } from './file-book-store';
 import { sameValue } from './same-value';
 import { LineSplitter } from './serial-ports';
 
@@ -30,11 +31,11 @@ describe('RB-VER-003-P: the projects kept in one file', () => {
         const proof = prover();
         for (const changes of sequences(operations, 4)) {
             proof.next();
-            let text: string | null = null;
+            const disk = new Map<string, string>();
             const store = createFileBookStore({
-                exists: async () => text !== null,
-                read: async () => text ?? '',
-                write: async (_name, next) => { text = next; }
+                exists: async (name) => disk.has(name),
+                read: async (name) => disk.get(name)!,
+                write: async (name, text) => { disk.set(name, text); }
             });
             const model: Model = { books: new Map(), shown: null };
             // Asked for one after another without waiting, as the app may.

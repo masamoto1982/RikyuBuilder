@@ -12,9 +12,11 @@ pub mod calendar;
 pub mod decimal;
 pub mod history;
 pub mod json;
+pub mod keeping;
 pub mod order;
 pub mod range;
 pub mod rational;
+pub mod saving;
 pub mod stack;
 pub mod time_text;
 

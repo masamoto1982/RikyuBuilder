@@ -5,29 +5,27 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-    BOOK_FILE,
-    createFileBookStore,
     LEGACY_KEY,
     readWorkbookFile,
     toWorkbookFile,
+    workbookProblem,
     WORKBOOK_FILE_FORMAT,
-    type AppDataFiles,
     type ProjectSummary
 } from './book-store';
+import { BOOK_FILE, createFileBookStore, SPARE_FILE, type AppDataFiles } from './file-book-store';
 import { copyName, projectNameProblem } from './app';
 
 const BOOK = { grid: 8, sheets: [{ name: 'Sheet1', orientation: 'landscape', cards: [] }], active: 0 };
 
 describe('createFileBookStore', () => {
-    const files = (initial: string | null): AppDataFiles & { text: string | null; names: string[] } => {
-        const state = {
-            text: initial,
-            names: [] as string[],
-            exists: async (name: string) => { state.names.push(name); return state.text !== null; },
-            read: async () => state.text ?? '',
-            write: async (name: string, text: string) => { state.names.push(name); state.text = text; }
+    const files = (initial: string | null): AppDataFiles & { kept: Map<string, string> } => {
+        const kept = new Map(initial === null ? [] : [[BOOK_FILE, initial]]);
+        return {
+            kept,
+            exists: async (name: string) => kept.has(name),
+            read: async (name: string) => kept.get(name)!,
+            write: async (name: string, text: string) => { kept.set(name, text); }
         };
-        return state;
     };
 
     it('keeps every project in its own file and reads each back', async () => {
@@ -40,7 +38,8 @@ describe('createFileBookStore', () => {
         await expect(store.load('a')).resolves.toEqual(BOOK);
         await expect(store.load('b')).resolves.toEqual({ ...BOOK, active: 1 });
         expect((await store.list()).map((project) => [project.key, project.name])).toEqual([['a', 'first'], ['b', 'second']]);
-        expect(new Set(disk.names)).toEqual(new Set([BOOK_FILE]));
+        expect([...disk.kept.keys()].sort()).toEqual([SPARE_FILE, BOOK_FILE].sort());
+        expect(disk.kept.get(SPARE_FILE)).toBe(disk.kept.get(BOOK_FILE));
     });
 
     it('keeps a name across saves, renames, deletes and remembers the shown project', async () => {
@@ -62,12 +61,6 @@ describe('createFileBookStore', () => {
         expect(await store.list()).toEqual([{ key: LEGACY_KEY, name: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' }]);
         await expect(store.load(LEGACY_KEY)).resolves.toEqual(BOOK);
         await expect(store.shown()).resolves.toBeNull();
-    });
-
-    it('reads a file cut short, or holding null, as no projects', async () => {
-        for (const text of ['null', '{"book": {"sheets"']) {
-            await expect(createFileBookStore(files(text)).list()).resolves.toEqual([]);
-        }
     });
 });
 
@@ -102,6 +95,14 @@ describe('workbook files', () => {
         expect(readWorkbookFile(JSON.stringify({ formatVersion: 3, words: [] }))).toEqual({ error: 'The file is not a Rikyu Builder workbook.' });
         expect(readWorkbookFile(JSON.stringify({ format: WORKBOOK_FILE_FORMAT, version: 3, book: BOOK }))).toEqual({ error: 'The workbook was saved by a newer Rikyu Builder.' });
         expect(readWorkbookFile(JSON.stringify({ format: WORKBOOK_FILE_FORMAT, version: 1, book: { sheets: 'x' } }))).toEqual({ error: 'The file holds no workbook.' });
+    });
+
+    it('opens a kept workbook only where it would not show blank or short of what a newer app put in it', () => {
+        expect(workbookProblem(BOOK)).toBeNull();
+        expect(workbookProblem([])).toBeNull();
+        for (const book of [null, 'x', {}, { format: 2, book: { children: [{}] } }]) expect(workbookProblem(book)).toBe('No sheet of the workbook can be read.');
+        expect(workbookProblem({ ...BOOK, format: 3 })).toBe('The workbook was saved by a newer Rikyu Builder.');
+        expect(readWorkbookFile(JSON.stringify(toWorkbookFile({ ...BOOK, format: 3 })))).toEqual({ error: 'The workbook was saved by a newer Rikyu Builder.' });
     });
 
     it('refuses a workbook of which no sheet can be read, and opens one saved with sheets as before (R-7)', () => {

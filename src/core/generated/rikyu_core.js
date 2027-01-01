@@ -1,6 +1,54 @@
 /* @ts-self-types="./rikyu_core.d.ts" */
 
 /**
+ * The saver of one workbook.
+ */
+export class Saver {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        SaverFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_saver_free(ptr, 0);
+    }
+    /**
+     * The number of the save begun, to be given to `end`; nothing when none is to be.
+     * @returns {number | undefined}
+     */
+    begin() {
+        const ret = wasm.saver_begin(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+    }
+    change() {
+        wasm.saver_change(this.__wbg_ptr);
+    }
+    /**
+     * @param {number} save
+     * @param {boolean} ok
+     */
+    end(save, ok) {
+        wasm.saver_end(this.__wbg_ptr, save, ok);
+    }
+    constructor() {
+        const ret = wasm.saver_new();
+        this.__wbg_ptr = ret;
+        SaverFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {boolean}
+     */
+    settled() {
+        const ret = wasm.saver_settled(this.__wbg_ptr);
+        return ret !== 0;
+    }
+}
+if (Symbol.dispose) Saver.prototype[Symbol.dispose] = Saver.prototype.free;
+
+/**
  * @param {number} days
  * @returns {Float64Array}
  */
@@ -83,6 +131,44 @@ export function history_redo(len, at) {
 export function history_undo(len, at) {
     const ret = wasm.history_undo(len, at);
     return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+}
+
+/**
+ * What a file holds: 0 nothing, 1 whole, 2 damaged, 3 newer.
+ * @param {boolean} empty
+ * @param {boolean} readable
+ * @param {number | null} [version]
+ * @returns {number}
+ */
+export function keeping_found(empty, readable, version) {
+    const ret = wasm.keeping_found(empty, readable, !isLikeNone(version), isLikeNone(version) ? 0 : version);
+    return ret;
+}
+
+/**
+ * The copies to read and write, 0 the main one and 1 the spare: nothing when
+ * neither may be written; else the one to read (2 for none kept yet), then
+ * the two in the order they are written.
+ * @param {number} main
+ * @param {number} spare
+ * @returns {Uint8Array}
+ */
+export function keeping_plan(main, spare) {
+    const ret = wasm.keeping_plan(main, spare);
+    var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v1;
+}
+
+/**
+ * Whether a workbook may be opened: 0 yes, 1 it is of a newer app, 2 no sheet of it can be read.
+ * @param {number | null | undefined} format
+ * @param {number} sheets
+ * @returns {number}
+ */
+export function keeping_verdict(format, sheets) {
+    const ret = wasm.keeping_verdict(!isLikeNone(format), isLikeNone(format) ? 0 : format, sheets);
+    return ret;
 }
 
 /**
@@ -352,6 +438,15 @@ export function restack(boxes, chosen, how) {
 }
 
 /**
+ * @param {number} failures
+ * @returns {number}
+ */
+export function retry_delay(failures) {
+    const ret = wasm.retry_delay(failures);
+    return ret >>> 0;
+}
+
+/**
  * @param {string} text
  * @returns {string | undefined}
  */
@@ -612,6 +707,10 @@ function __wbg_get_imports() {
         "./rikyu_core_bg.js": import0,
     };
 }
+
+const SaverFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_saver_free(ptr, 1));
 
 function getArrayF64FromWasm0(ptr, len) {
     ptr = ptr >>> 0;

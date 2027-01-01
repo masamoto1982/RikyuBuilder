@@ -15,6 +15,12 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.3
+
+- **breaking** Where projects are kept — What cannot be read is never saved over. A kept workbook of a newer form, or of which no sheet can be read, was shown blank, and the next change was saved over it; a desktop file cut short, or of a newer app, was taken for no projects, and the next save replaced it with one. Each is now left as it is and told of. (2027-01-01)
+- **breaking** Where projects are kept — Another project is not shown while the shown one's last changes cannot be saved. They were dropped. (2027-01-01)
+- **compatible** Where projects are kept — The desktop app keeps a second copy of its file, and a save that fails is tried again by itself. (2027-01-01)
+
 ## 1.0.0-beta.2
 
 - **breaking** Dates and times — A day more than 2^53 - 1 days from 1970-01-01 has no name, and is shown as the Record it is (`{ date: … }`). It was given a name worked out from a rounded count of days. (2027-01-01)

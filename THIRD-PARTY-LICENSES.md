@@ -139,6 +139,7 @@ any shipped artifact. Listed here for completeness only.
 | --- | --- |
 | Vite | MIT |
 | Vitest, `@vitest/coverage-istanbul` | MIT |
+| fake-indexeddb | Apache-2.0 |
 | fast-check | MIT |
 | linkedom | ISC |
 | Kani | MIT OR Apache-2.0 |

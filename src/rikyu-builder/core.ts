@@ -1,6 +1,6 @@
 // The Rust core (rust/, built into src/core/generated/ by
-// scripts/build-core.sh): the rules of numbers, dates, ranges, order and
-// history, proved with Kani. Every call to it is here, so that what crosses
+// scripts/build-core.sh): the rules of numbers, dates, ranges, order,
+// history and keeping, proved with Kani. Every call to it is here, so that what crosses
 // is in one place: a number of any size as decimal text, a fraction as `n/d`.
 
 import init, * as core from '../core/generated/rikyu_core.js';
@@ -93,3 +93,19 @@ export const historyRecord = (length: number, at: number, limit: number): { keep
 };
 export const historyUndo = (length: number, at: number): number | null => core.history_undo(length, at) ?? null;
 export const historyRedo = (length: number, at: number): number | null => core.history_redo(length, at) ?? null;
+
+/** What a file of projects holds, to be given to `keepingPlan`. */
+export const keepingFound = (empty: boolean, readable: boolean, version: number | undefined): number => core.keeping_found(empty, readable, version);
+/** Which copy to read (0 the main one, 1 the spare, null where nothing is kept yet) and the order to write them in; null where neither may be written. */
+export const keepingPlan = (main: number, spare: number): { read: number | null; write: readonly number[] } | null => {
+    const [read, ...write] = core.keeping_plan(main, spare);
+    return read === undefined ? null : { read: read === 2 ? null : read, write };
+};
+/** Whether a workbook of `format`, `sheets` of whose sheets can be read, may be opened and so saved over. */
+export const workbookVerdict = (format: number | undefined, sheets: number): 'open' | 'newer' | 'empty' =>
+    (['open', 'newer', 'empty'] as const)[core.keeping_verdict(format, sheets)]!;
+
+/** Counts the changes made to a workbook and the saves of them. */
+export const createSaver = (): core.Saver => new core.Saver();
+/** The milliseconds to wait after `failures` failed saves in a row. */
+export const retryDelay = (failures: number): number => core.retry_delay(failures);
