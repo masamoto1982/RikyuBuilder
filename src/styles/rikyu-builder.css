@@ -1766,18 +1766,6 @@ body[data-page="sheet"] .container {
         justify-self: start;
     }
 
-    /* The sheets run to the left: the one after is turned to at the left. */
-    &.is-right-bound > .is-previous {
-        grid-column: 3;
-        grid-row: 1;
-        justify-self: start;
-    }
-
-    &.is-right-bound > .is-next {
-        grid-column: 1;
-        grid-row: 1;
-        justify-self: end;
-    }
     gap: calc(var(--space-xs) - var(--mark-slack));
     max-width: calc(100% - 1rem);
 }
@@ -2665,7 +2653,12 @@ body[data-page="sheet"] .container {
     --canvas-head: calc(var(--canvas-edge) + 1.75rem);
     display: grid;
     grid-template-columns: minmax(var(--canvas-edge), 1fr) auto minmax(var(--canvas-edge), 1fr);
-    grid-template-rows: minmax(var(--canvas-head), 1fr) auto var(--canvas-edge);
+    grid-template-rows: minmax(var(--canvas-head), 1fr) auto var(--canvas-foot, var(--canvas-edge));
+
+    /* With sheets above and below the page, the next one's top edge shows under it. */
+    &.shows-round {
+        --canvas-foot: calc(7 * var(--square));
+    }
 
     /* The selected card's glow shows where the keys go; the canvas itself
        draws no focus frame. */
@@ -2707,6 +2700,9 @@ body.is-presenting :is(header, footer),
         --canvas-edge: var(--inner-trim);
         --canvas-head: calc(6 * var(--square));
         grid-template-rows: minmax(var(--canvas-head), 1fr) auto minmax(var(--canvas-edge), 1fr);
+        /* On a phone too it is the sheets alone that scroll, up and down as across. */
+        overflow: auto;
+        touch-action: pan-x pan-y;
     }
 
     & .canvas-present-end {
@@ -2726,7 +2722,20 @@ body.is-presenting :is(header, footer),
     }
 }
 
-/* The sheets before and after the shown one, beside its page (see
+/* Read by swiping up and down, the sheets are not a page the browser reloads
+   when pulled down. */
+html:has(.workspace.is-using) {
+    overscroll-behavior-y: none;
+}
+
+/* No drag moves a shape there, so a finger on one moves the page drawn larger
+   than the canvas; what a drag sets (.card-range, .card-pad-area) keeps its own. */
+.workspace.is-using .card-cell,
+.workspace.is-using .card-drawing {
+    touch-action: pan-x pan-y;
+}
+
+/* The sheets round the shown one, above, below and beside its page (see
    sheet-neighbours.ts), cut at the canvas's edges. The layer fills the
    canvas's grid and asks nothing of it, so it never makes it scroll. */
 .canvas-neighbours {
