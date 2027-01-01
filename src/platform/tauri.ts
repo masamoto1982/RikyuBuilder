@@ -1,9 +1,10 @@
 // The Tauri host (the desktop app, src-tauri/): the native dialogs and
-// filesystem for file I/O, and the projects kept in one file in its data folder.
+// filesystem for file I/O, and the projects kept in a file in its data folder.
 
 import type { FileIO, OpenResult, SaveResult } from './index';
 import { formatJsonDocument } from './web';
-import { createFileBookStore, type BookStore } from '../rikyu-builder/book-store';
+import type { BookStore } from '../rikyu-builder/book-store';
+import { createFileBookStore } from '../rikyu-builder/file-book-store';
 
 // Resolved only at runtime inside the Tauri WebView; `@vite-ignore` keeps the
 // web build from trying to bundle the Tauri SDK.
@@ -63,7 +64,9 @@ export const createTauriBookStore = (): BookStore => createFileBookStore({
         return readTextFile(name, { baseDir: BaseDirectory.AppData });
     },
     write: async (name, text) => {
-        const { writeTextFile, BaseDirectory } = await dynamicImport('@tauri-apps/plugin-fs');
+        const { mkdir, writeTextFile, BaseDirectory } = await dynamicImport('@tauri-apps/plugin-fs');
+        // The data folder is not there before the first save. Where it cannot be made, the write says so.
+        await mkdir('', { baseDir: BaseDirectory.AppData, recursive: true }).catch(() => undefined);
         await writeTextFile(name, text, { baseDir: BaseDirectory.AppData });
     }
 });

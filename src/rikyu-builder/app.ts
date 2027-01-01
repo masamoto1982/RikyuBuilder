@@ -4,11 +4,13 @@
 // the editor of each, if it has one, and knows none of them: Ajisai is one
 // guest, put together with it in `src/entry/main.ts`.
 
-import { BOOK_STORE_BLOCKED, createBookSaver, type BookStore, type ProjectSummary } from './book-store';
+import { createBookSaver } from './book-saver';
+import { BOOK_STORE_BLOCKED, type BookStore, type ProjectSummary } from './book-store';
 import { createWorkspace, type Workspace, type WorkbookFiles } from './workspace';
 import { randomName } from './card-model';
 import type { GuestCatalog, GuestLanguage } from './guest-language';
 import { createPanel } from './panel';
+import { firstReadable, readProject, reasonOf } from './project-opening';
 
 export const APP_NAME = 'Rikyu Builder';
 
@@ -80,8 +82,9 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
         bookStore,
         () => (canvas && shownKey !== null && switching === null ? { key: shownKey, book: canvas.save() } : null),
         () => {
-            panel.notice('The project could not be saved; changes since the last save will not survive a reload.');
-        }
+            panel.notice('The project could not be saved; changes since the last save will not survive a reload. Saving is tried again by itself; Save workbook…, on a sheet\'s back, keeps it in a file meanwhile.');
+        },
+        () => panel.notice(null)
     );
     // Nothing is saved until the kept workbook has been read: a blank
     // workbook shown because the store could not be read must not be saved
@@ -97,7 +100,7 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
     });
     const failed = (what: string) => (error: unknown): void => {
         console.error(`[Rikyu Builder] ${what}:`, error);
-        panel.notice(`${what}: ${error instanceof Error ? error.message : String(error)}`);
+        panel.notice(`${what}: ${reasonOf(error)}`);
     };
     const refresh = async (): Promise<void> => {
         projects = await bookStore.list();
@@ -120,8 +123,16 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
         }, key);
         void bookStore.setShown(key).catch(failed('The shown project could not be kept'));
     };
-    /** Saves the shown project's last changes before another is shown or changed. */
-    const settle = (): Promise<void> => bookSaver.flush();
+    /** Saves the shown project's last changes; answers whether they are all kept. */
+    const settle = (): Promise<boolean> => bookSaver.flush();
+    /**
+     * Before another project takes the shown one's place on the canvas, the
+     * shown one's last changes are kept, or it stays. Asked just before the
+     * other is shown, as a change may be made while the other is being read.
+     */
+    const leave = async (): Promise<void> => {
+        if (!(await settle())) throw new Error('the last changes to the project shown could not be saved, so it stays open');
+    };
     const freshName = (): string => randomName(Math.random, (name) => nameFree(projects, name));
     /**
      * Opens `book` as a project of its own beside the one shown, named `stem`
@@ -130,13 +141,13 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
      */
     const openBeside = (book: unknown, stem: string, told: (name: string) => string): Promise<void> =>
         (async () => {
-            await settle();
             const key = newKey();
             const wanted = stem.trim() || freshName();
             const name = nameFree(projects, wanted) ? wanted : copyName(projects, wanted);
             const now = new Date().toISOString();
-            projects = [...projects, { key, name, createdAt: now, updatedAt: now }];
             await bookStore.save(key, book, name);
+            projects = [...projects, { key, name, createdAt: now, updatedAt: now }];
+            await leave();
             await new Promise<void>((resolve) => showProject(key, book, resolve));
             await refresh();
             shown.toast(told(name));
@@ -145,15 +156,15 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
     const panel = createPanel({
         open: (key) => {
             void (async () => {
-                await settle();
-                const book = await bookStore.load(key);
+                const book = await readProject(bookStore, key);
+                await leave();
                 showProject(key, book);
                 await refresh();
             })().catch(failed('The project could not be opened'));
         },
         create: () => {
             void (async () => {
-                await settle();
+                await leave();
                 const key = newKey();
                 const name = freshName();
                 const now = new Date().toISOString();
@@ -176,7 +187,7 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
             void (async () => {
                 await settle();
                 const original = projects.find((project) => project.key === key);
-                const book = key === shownKey ? shown.save() : await bookStore.load(key);
+                const book = key === shownKey ? shown.save() : await readProject(bookStore, key);
                 const copy = newKey();
                 const name = copyName(projects, original?.name ?? freshName());
                 const now = new Date().toISOString();
@@ -193,12 +204,14 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
             if (!project || projects.length <= 1) return;
             if (!window.confirm(`Delete the project ${project.name}? Every sheet in it is deleted, and this cannot be undone. Save workbook…, on a sheet's back, keeps it in a file first.`)) return;
             void (async () => {
-                await settle();
                 if (key === shownKey) {
                     // The list shows the newest first: the one under it is the one made before it.
-                    const at = projects.indexOf(project);
+                    const at = projects.findIndex((each) => each.key === key);
                     const next = projects[at - 1] ?? projects[at + 1]!;
-                    showProject(next.key, await bookStore.load(next.key));
+                    const book = await readProject(bookStore, next.key);
+                    // Its changes go with it, but a save of it under way is waited for, or it would be made again.
+                    await settle();
+                    showProject(next.key, book);
                 }
                 await bookStore.remove(key);
                 await refresh();
@@ -245,16 +258,16 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
                 await bookStore.rename(project.key, name);
                 projects = projects.map((each) => (each === project ? { ...each, name } : each));
             }
-            const last = await bookStore.shown();
-            key = projects.find((project) => project.key === last)?.key ?? projects[0]?.key ?? null;
-            if (key !== null) saved = await bookStore.load(key);
+            const { opened, unread } = await firstReadable(bookStore, projects, await bookStore.shown());
+            if (opened) ({ key, book: saved } = opened);
+            if (unread.length > 0) panel.notice(`Could not be opened, and left as it is: ${unread.join(', ')}`);
             bookOpened = true;
         } catch (error) {
             console.error('[Rikyu Builder] Failed to open the saved workbook:', error);
-            panel.notice('The saved projects could not be read, so changes to the Sheet are not saved until the page is loaded again.');
+            panel.notice(`The saved projects could not be read, so changes to the Sheet are not saved until the page is loaded again. ${reasonOf(error)}`);
         }
         if (key === null) {
-            // A first visit: one project, of one blank sheet.
+            // A first visit, or no project that can be read: a new one, of one blank sheet.
             key = newKey();
             const name = freshName();
             await new Promise<void>((resolve) => showProject(key!, null, resolve));

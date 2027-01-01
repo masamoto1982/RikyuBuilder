@@ -107,8 +107,8 @@
         "count": 10
       },
       "lines": {
-        "covered": 8,
-        "count": 22
+        "covered": 15,
+        "count": 23
       }
     },
     "src/platform/web.ts": {
@@ -124,21 +124,31 @@
     "src/rikyu-builder/app.ts": {
       "branches": {
         "covered": 9,
-        "count": 73
+        "count": 72
       },
       "lines": {
         "covered": 12,
-        "count": 152
+        "count": 156
+      }
+    },
+    "src/rikyu-builder/book-saver.ts": {
+      "branches": {
+        "covered": 14,
+        "count": 19
+      },
+      "lines": {
+        "covered": 35,
+        "count": 39
       }
     },
     "src/rikyu-builder/book-store.ts": {
       "branches": {
-        "covered": 51,
-        "count": 79
+        "covered": 60,
+        "count": 63
       },
       "lines": {
-        "covered": 64,
-        "count": 122
+        "covered": 83,
+        "count": 89
       }
     },
     "src/rikyu-builder/card-history.ts": {
@@ -153,7 +163,7 @@
     },
     "src/rikyu-builder/card-model.ts": {
       "branches": {
-        "covered": 1336,
+        "covered": 1338,
         "count": 1502
       },
       "lines": {
@@ -173,12 +183,12 @@
     },
     "src/rikyu-builder/core.ts": {
       "branches": {
-        "covered": 15,
-        "count": 20
+        "covered": 19,
+        "count": 24
       },
       "lines": {
-        "covered": 53,
-        "count": 54
+        "covered": 61,
+        "count": 62
       }
     },
     "src/rikyu-builder/dom.ts": {
@@ -219,6 +229,16 @@
       "lines": {
         "covered": 194,
         "count": 233
+      }
+    },
+    "src/rikyu-builder/file-book-store.ts": {
+      "branches": {
+        "covered": 39,
+        "count": 40
+      },
+      "lines": {
+        "covered": 52,
+        "count": 52
       }
     },
     "src/rikyu-builder/guest-language.ts": {
@@ -269,6 +289,16 @@
       "lines": {
         "covered": 5,
         "count": 191
+      }
+    },
+    "src/rikyu-builder/project-opening.ts": {
+      "branches": {
+        "covered": 5,
+        "count": 6
+      },
+      "lines": {
+        "covered": 13,
+        "count": 13
       }
     },
     "src/rikyu-builder/range-input.ts": {

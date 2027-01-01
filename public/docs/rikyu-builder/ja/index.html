@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.2</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.3</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -159,7 +159,8 @@
                     </div>
                     <p>パネルの見出しの横には、パネルを閉じる「Close」と、裏返して「Tools」(ツール)を見せる「Turn over」があります。ツールは右クリックメニューの項目をボタンとして並べたもので、シート、編集、作成、配置、スタイル、シェイプの節に分かれています。パネルを開いているか、どちらの面かは、その端末に記憶されます。</p>
                     <h3>保存の場所</h3>
-                    <p>プロジェクトはブラウザのIndexedDB(<code>RikyuBuilderDB</code>)に、デスクトップ版ではアプリのデータフォルダの<code>rikyu-builder-workbook.json</code>に保存されます。変更は自動で保存されるので、保存の操作はいりません。保存先を読めないときは、その理由が一覧の上に表示されます。更新前に開いたままのタブが古い版の保存先を掴んでいることがあり、そのタブを閉じるか再読み込みすると一覧が現れます。</p>
+                    <p>プロジェクトはブラウザのIndexedDB(<code>RikyuBuilderDB</code>)に、デスクトップ版ではアプリのデータフォルダの<code>rikyu-builder-workbook.json</code>に保存されます。変更は自動で保存されるので、保存の操作はいりません。デスクトップ版は隣に控え(<code>rikyu-builder-workbook-spare.json</code>)も置き、保存の途中でアプリが止まっても、保存の前か後のどちらかの状態で開きます。保存先を読めないときは、その理由が一覧の上に表示されます。更新前に開いたままのタブが古い版の保存先を掴んでいることがあり、そのタブを閉じるか再読み込みすると一覧が現れます。</p>
+                    <p>保存に失敗したときは一覧の上で知らせ、保存できるまで自動でやり直します。そのあいだは、最後の変更が失われないように、別のプロジェクトへは切り替わりません。新しい版のRikyu Builderで保存したものや、壊れていて読めないものは開かず、上書きもしません。</p>
                     <h3>ファイルへの書き出しと読み込み</h3>
                     <p>シートの裏面(<a href="#sheets">1.2 シート</a>)にある「Save workbook…」は、ワークブック全体をプロジェクト名のJSONファイル(<code>stock.json</code>など)に書き出します。「Open workbook…」はそのようなファイルを、ファイル名を付けた新しいプロジェクトとして開きます。表示していたプロジェクトは一覧に残ります。ワークブックでないファイルは、理由を添えて拒否されます。</p>
                 </section>

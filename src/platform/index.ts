@@ -1,8 +1,8 @@
 // The platform seam: what the app asks of the host it runs in, and which of
 // the two hosts (web page, Tauri desktop app) is answering. `web.ts` and
 // `tauri.ts` implement the parts that differ: file I/O, and where the
-// projects are kept (IndexedDB on the web, one JSON file in the desktop app's
-// data folder, src/rikyu-builder/book-store.ts).
+// projects are kept (IndexedDB on the web, a JSON file in the desktop app's
+// data folder, src/rikyu-builder/file-book-store.ts).
 
 import { createIndexedDbBookStore, type BookStore } from '../rikyu-builder/book-store';
 import { TauriFileIO, createTauriBookStore } from './tauri';

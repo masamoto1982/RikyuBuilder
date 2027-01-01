@@ -1,7 +1,7 @@
 //! What JavaScript calls (src/rikyu-builder/core.ts). A number of any size
 //! crosses as decimal text, a fraction as `n/d`, positions as arrays.
 
-use crate::{calendar, decimal, history, json, order, range, rational, stack, time_text};
+use crate::{calendar, decimal, history, json, keeping, order, range, rational, saving, stack, time_text};
 use num_bigint::BigInt;
 use wasm_bindgen::prelude::*;
 
@@ -194,4 +194,76 @@ pub fn history_undo(len: u32, at: u32) -> Option<u32> {
 #[wasm_bindgen]
 pub fn history_redo(len: u32, at: u32) -> Option<u32> {
     history::Place { len, at }.redo().map(|place| place.at)
+}
+
+// ------------------------------------------------- keeping and saving
+
+fn found(code: u8) -> keeping::Found {
+    match code {
+        0 => keeping::Found::Nothing,
+        1 => keeping::Found::Whole,
+        2 => keeping::Found::Damaged,
+        _ => keeping::Found::Newer,
+    }
+}
+
+/// What a file holds: 0 nothing, 1 whole, 2 damaged, 3 newer.
+#[wasm_bindgen]
+pub fn keeping_found(empty: bool, readable: bool, version: Option<f64>) -> u8 {
+    keeping::found(empty, readable, version) as u8
+}
+
+/// The copies to read and write, 0 the main one and 1 the spare: nothing when
+/// neither may be written; else the one to read (2 for none kept yet), then
+/// the two in the order they are written.
+#[wasm_bindgen]
+pub fn keeping_plan(main: u8, spare: u8) -> Vec<u8> {
+    let source = keeping::source(found(main), found(spare));
+    let read = match source {
+        keeping::Source::Kept(side) => side as u8,
+        _ => 2,
+    };
+    keeping::write_order(source).map_or(Vec::new(), |order| vec![read, order[0] as u8, order[1] as u8])
+}
+
+/// Whether a workbook may be opened: 0 yes, 1 it is of a newer app, 2 no sheet of it can be read.
+#[wasm_bindgen]
+pub fn keeping_verdict(format: Option<f64>, sheets: u32) -> u8 {
+    keeping::verdict(format, sheets) as u8
+}
+
+/// The saver of one workbook.
+#[wasm_bindgen]
+pub struct Saver(saving::Saving);
+
+#[wasm_bindgen]
+impl Saver {
+    #[wasm_bindgen(constructor)]
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Saver {
+        Saver(saving::Saving { changed: 0, begun: 0, kept: 0 })
+    }
+
+    pub fn change(&mut self) {
+        self.0 = self.0.change();
+    }
+
+    /// The number of the save begun, to be given to `end`; nothing when none is to be.
+    pub fn begin(&mut self) -> Option<u32> {
+        self.0 = self.0.begin()?;
+        Some(self.0.begun)
+    }
+
+    pub fn end(&mut self, save: u32, ok: bool) {
+        self.0 = self.0.end(save, ok);
+    }
+
+    pub fn settled(&self) -> bool {
+        self.0.settled()
+    }
+}
+
+#[wasm_bindgen]
+pub fn retry_delay(failures: u32) -> u32 {
+    saving::retry_delay(failures)
 }

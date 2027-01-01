@@ -1,6 +1,22 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * The saver of one workbook.
+ */
+export class Saver {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The number of the save begun, to be given to `end`; nothing when none is to be.
+     */
+    begin(): number | undefined;
+    change(): void;
+    end(save: number, ok: boolean): void;
+    constructor();
+    settled(): boolean;
+}
+
 export function civil_from_days(days: number): Float64Array;
 
 export function clamp_notch(steps: number, notch: number): number;
@@ -17,6 +33,23 @@ export function history_record(len: number, at: number, limit: number): Uint32Ar
 export function history_redo(len: number, at: number): number | undefined;
 
 export function history_undo(len: number, at: number): number | undefined;
+
+/**
+ * What a file holds: 0 nothing, 1 whole, 2 damaged, 3 newer.
+ */
+export function keeping_found(empty: boolean, readable: boolean, version?: number | null): number;
+
+/**
+ * The copies to read and write, 0 the main one and 1 the spare: nothing when
+ * neither may be written; else the one to read (2 for none kept yet), then
+ * the two in the order they are written.
+ */
+export function keeping_plan(main: number, spare: number): Uint8Array;
+
+/**
+ * Whether a workbook may be opened: 0 yes, 1 it is of a newer app, 2 no sheet of it can be read.
+ */
+export function keeping_verdict(format: number | null | undefined, sheets: number): number;
 
 /**
  * `-` or nothing, the exponent or nothing, and the first digits, each after a comma.
@@ -53,6 +86,8 @@ export function reduced(n: string, d: string): string;
  */
 export function restack(boxes: Float64Array | number[], chosen: Uint8Array | number[], how: string): Uint32Array;
 
+export function retry_delay(failures: number): number;
+
 export function short_decimal(text: string): string | undefined;
 
 export function show_approximation(negative: boolean, exponent: number | null | undefined, digits: string, significant: number): string;
@@ -83,6 +118,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_saver_free: (a: number, b: number) => void;
     readonly civil_from_days: (a: number) => [number, number];
     readonly clamp_notch: (a: number, b: number) => number;
     readonly days_from_civil: (a: number, b: number, c: number) => number;
@@ -90,6 +126,9 @@ export interface InitOutput {
     readonly history_record: (a: number, b: number, c: number) => [number, number];
     readonly history_redo: (a: number, b: number) => number;
     readonly history_undo: (a: number, b: number) => number;
+    readonly keeping_found: (a: number, b: number, c: number, d: number) => number;
+    readonly keeping_plan: (a: number, b: number) => [number, number];
+    readonly keeping_verdict: (a: number, b: number, c: number) => number;
     readonly leading_parts: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly offset_seconds: (a: number, b: number) => number;
     readonly range_steps: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number];
@@ -100,6 +139,12 @@ export interface InitOutput {
     readonly read_time: (a: number, b: number) => [number, number];
     readonly reduced: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly restack: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly retry_delay: (a: number) => number;
+    readonly saver_begin: (a: number) => number;
+    readonly saver_change: (a: number) => void;
+    readonly saver_end: (a: number, b: number, c: number) => void;
+    readonly saver_new: () => number;
+    readonly saver_settled: (a: number) => number;
     readonly short_decimal: (a: number, b: number) => [number, number];
     readonly show_approximation: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly show_fixed: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];

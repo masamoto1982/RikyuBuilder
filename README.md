@@ -18,7 +18,7 @@ same for every language.
 | 項目 | 値 |
 | --- | --- |
 | 実装の版 | 1.0.0-beta.1 |
-| 仕様の版 | 1.0.0-beta.2 (各版の変更は [`spec/CHANGELOG.md`](spec/CHANGELOG.md)) |
+| 仕様の版 | 1.0.0-beta.3 (各版の変更は [`spec/CHANGELOG.md`](spec/CHANGELOG.md)) |
 | ビルド番号 | ビルドした日時 `YYYYMMDDHHMM`。起動画面に `版 · build 番号 · Ajisai の版` と出る |
 
 版の上げ方と品質保証の仕組みは [`docs/quality/`](docs/quality/QUALITY_POLICY.md) にあります。
@@ -58,7 +58,7 @@ npm run prove:kani   # cargo kani, after: cargo install --locked kani-verifier -
 
 The same app as a Tauri 2 desktop app (`src-tauri/`), for use offline: the
 projects are kept in `rikyu-builder-workbook.json` in the app's data folder,
-and workbook files are saved and opened with the system's dialogs. Lua and
+with a spare copy beside it, and workbook files are saved and opened with the system's dialogs. Lua and
 Scheme ship inside the app, so nothing is fetched.
 
 ```sh
