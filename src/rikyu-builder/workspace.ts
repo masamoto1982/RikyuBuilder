@@ -48,8 +48,6 @@ import {
     bookCards,
     CORNER_CHOICES,
     NEW_SHAPE_CORNERS,
-    ROUNDINGS,
-    ROUNDING_NAMES,
     ELLIPSE,
     cardRect,
     freshCardName,
@@ -79,7 +77,7 @@ import {
     lineDashes,
     newCardAt,
     outlineCorners,
-    canRound,
+    canSmooth,
     shapeCorners,
     shapeOutline,
     shapeRings,
@@ -205,11 +203,13 @@ import { isPattern, isSeenThrough, type CardFill } from './tones';
 import { parseDelimited, pasteInto, rowsInSight, setSquare, TABLE_ROW_PX, tableBox, tableColumnWidths, tableFileText, tableView, viewSquareText, widestRow, type TableGrid, type TableView } from './table-values';
 import { notTimeReason } from './time-values';
 import {
-    ARROWS, ARROW_NAMES, JOINS, JOIN_NAMES, arrowHead, lineWithHeads, linkCurve, groupCards, isConnector, joinOutlines, outerGroup, placeOfText,
-    onRings, pixelRings, ringsClipPath, ringsPath, routeLine, routeLines, dropLooseLines, toPixels, turnCards, ungroupCards, withGroups,
-    type Arrows, type Join, type Point, type Turn
+    ARROWS, ARROW_NAMES, arrowHead, lineWithHeads, linkCurve, groupCards, isConnector, cutOutline, outerGroup, placeOfText,
+    onRings, pixelRings, ringsClipPath, ringsPath, routeLine, routeLines, dropLooseLines, sameRings, outlineRings, toPixels, turnCards, ungroupCards, withGroups,
+    type Arrows, type Point, type Turn
 } from './drawing';
 import { strokeTool } from './stroke-tool';
+import { drawsByStylus, penTools } from './pen-tools';
+import { smoothingEntry } from './smoothing-menu';
 import { registerDialog, symbolListDialog } from './symbol-dialogs';
 import { symbolPictures } from './symbol-pictures';
 import { artHasPatterns, cornerFor, draggedSymbol, paintSymbol, refitSymbol, spotInBox, symbolBox, symbolScale, turnedSymbol, type SymbolArt } from './symbol-art';
@@ -2141,7 +2141,7 @@ export const createWorkspace = (
         JSON.stringify([
             // Its name, which its tag shows while names are shown, so a rename shows at once (S-14).
             card.name, card.rows, card.columns, card.corners, card.align, card.style, selection?.cardId === card.id ? 2 : picked.has(card.id) ? 1 : 0,
-            card.path ?? null, card.line ?? null, using, card.rounded ?? 0,
+            card.path ?? null, card.line ?? null, using, card.smooth ?? 0,
             card.image ? [card.image.fit, card.image.src.length, card.image.src.slice(-24)] : null,
             boundaryLanguage(card), clipOf(card), card.symbol ? [card.symbol, pictures.of(card.symbol.name)?.version] : null
         ]);
@@ -2914,18 +2914,14 @@ export const createWorkspace = (
             scroller.focus({ preventScroll: true });
         }
     });
-    /** Rounds the chosen shapes' corners by `radius` squares, or makes them sharp again (0). */
-    const roundCorners = (radius: number): void => {
-        let changedAny = false;
-        for (const card of chosenCards()) {
-            if (card.line || !canRound(card) || (card.rounded ?? 0) === radius) continue;
-            if (radius > 0) card.rounded = radius;
-            else delete card.rounded;
-            changedAny = true;
+    /** Smooths the chosen shapes by `squares`, or leaves them as they were made (0); `settled` once it is a change to keep. */
+    const smooth = (squares: number, settled: boolean): void => {
+        for (const card of chosenShapes().filter(canSmooth)) {
+            if (squares > 0) card.smooth = squares;
+            else delete card.smooth;
         }
-        if (!changedAny) return;
         draw();
-        onChanged();
+        if (settled) onChanged();
     };
     /** Gives the chosen shapes the outline of `corners` corners (0, an ellipse). */
     const reshape = (corners: number): void => {
@@ -4602,14 +4598,19 @@ export const createWorkspace = (
         }
         if (drawMode) {
             // Escape stops New line and Draw a line; Enter ends the line being drawn, and Backspace takes back its last point.
+            // With the pen on, Escape lets go of a line under way first, and with none the other keys work on what is chosen.
+            const idle = penOn && !stroke.active();
             if (event.key === 'Escape') {
-                stopDrawing();
+                if (penOn && !idle) stroke.clear();
+                else stopDrawing();
                 toast('');
-            } else if (drawMode === 'stroke' && event.key === 'Enter') stroke.finish(event.timeStamp);
-            else if (drawMode === 'stroke' && event.key === 'Backspace') stroke.back();
-            else return;
-            event.preventDefault();
-            return;
+            } else if (drawMode === 'stroke' && !idle && event.key === 'Enter') stroke.finish(event.timeStamp);
+            else if (drawMode === 'stroke' && !idle && event.key === 'Backspace') stroke.back();
+            else if (!idle) return;
+            if (!idle || event.key === 'Escape') {
+                event.preventDefault();
+                return;
+            }
         }
         if (editor || event.target !== scroller) return;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -4943,7 +4944,7 @@ export const createWorkspace = (
     }, { passive: false });
     // A touch held long enough draws its box instead of scrolling the page.
     scroller.addEventListener('touchmove', (event) => {
-        if (longPressHeld && event.cancelable) event.preventDefault();
+        if ((longPressHeld || stroke.active()) && event.cancelable) event.preventDefault();
     }, { passive: false });
 
     // Presses are taken over the whole canvas, not the page alone, so a box
@@ -4956,8 +4957,13 @@ export const createWorkspace = (
         }
         // A sheet's back holds its own controls, and no shapes to take.
         if (flipped) return;
-        if (drawMode) {
+        // With the pen on and no line under way, the right button opens its menus as ever.
+        if (drawMode && !(penOn && event.button === 2 && !stroke.active())) {
             drawPress(event);
+            return;
+        }
+        if (!using && drawsByStylus(event)) {
+            drawByStylus(event);
             return;
         }
         // The canvas's scroll bars scroll it.
@@ -5422,14 +5428,18 @@ export const createWorkspace = (
     let drawing: { readonly preview: SVGSVGElement } | null = null;
     /** The shape a new line starts from, once pressed. */
     let lineFrom: Card | null = null;
-    const startDrawing = (mode: 'join' | 'stroke'): void => {
+    /** Whether the pen is on: a press draws, line after line, until it is turned off. */
+    let penOn = false;
+    const startDrawing = (mode: 'join' | 'stroke', on = false): void => {
         editor?.blur();
         if (drawMode) stopDrawing();
         if (picked.size > 0 || selection) select(null);
         drawMode = mode;
+        penOn = on;
+        pen.show(on);
         root.classList.add('is-drawing');
         toast(mode === 'stroke'
-            ? 'Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape. Escape stops.'
+            ? 'Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape. Shift holds it straight. Escape stops.'
             : 'Press the shape the line starts from, then the shape it goes to (or drag from one to the other). Escape stops.');
         scroller.focus({ preventScroll: true });
         // On a phone, begun from Tools under the canvas, the page to draw on comes back in sight.
@@ -5437,11 +5447,32 @@ export const createWorkspace = (
     };
     const stopDrawing = (): void => {
         drawMode = false;
+        penOn = false;
+        pen.show(false);
         root.classList.remove('is-drawing');
         drawing?.preview.remove();
         drawing = null;
         lineFrom = null;
         stroke.clear();
+    };
+    const pen = penTools(() => {
+        if (penOn) stopDrawing();
+        else startDrawing('stroke', true);
+        scroller.focus({ preventScroll: true });
+    });
+    canvasArea.append(pen.element);
+    /** A stylus's press draws one line, the pen on or not; one that does not move chooses what is under it, as a mouse's does. */
+    const drawByStylus = (event: PointerEvent): void => {
+        event.preventDefault();
+        editor?.blur();
+        drawMode = 'stroke';
+        stroke.press(event, (last) => {
+            stopDrawing();
+            const as = (type: string, at: PointerEvent): PointerEvent =>
+                new PointerEvent(type, { pointerId: at.pointerId, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true, button: 0, clientX: at.clientX, clientY: at.clientY, ctrlKey: at.ctrlKey, shiftKey: at.shiftKey });
+            event.target?.dispatchEvent(as('pointerdown', event));
+            window.dispatchEvent(as('pointerup', last));
+        });
     };
     /** Draw a line's stroke (stroke-tool.ts): ended, it is a shape of its outline, or a line drawn free. */
     const stroke = strokeTool({
@@ -5453,8 +5484,9 @@ export const createWorkspace = (
         },
         grid: gridAt,
         zoom: () => zoom,
+        straight: () => pen.straight(),
         ended: (figure, at) => {
-            stopDrawing();
+            if (!penOn) stopDrawing();
             // The rest of a double-click that ended it is not for what came under the pointer.
             movedAt = at;
             if (!figure) {
@@ -5466,7 +5498,8 @@ export const createWorkspace = (
             const card: Card = {
                 ...box, id: makeId(), name: closed ? freshShapeName(bookCards(sheets), sheetNames(sheets), Math.random, (name) => rules.reserved(name, sheet())) : '',
                 corners: 4, align: DEFAULT_ALIGN, cell: null,
-                ...(closed ? { style: DEFAULT_STYLE, path: [points] } : { style: { ...DEFAULT_STYLE, fill: 'none', line: 'black' }, line: { points, arrows: 'none', free: true } }),
+                // One drawn level and upright round its box is a rectangle like any other.
+                ...(closed ? { style: DEFAULT_STYLE, ...(sameRings([points], outlineRings({ corners: 4 })) ? {} : { path: [points] }) } : { style: { ...DEFAULT_STYLE, fill: 'none', line: 'black' }, line: { points, arrows: 'none', free: true } }),
                 ...(into ? { parent: into.id } : {})
             };
             placeNew(card);
@@ -5995,29 +6028,27 @@ export const createWorkspace = (
         onChanged();
     };
     /**
-     * Joins the chosen shapes into one, as an image editor joins paths: the
-     * one furthest back takes the joined outline, keeping its name, its
-     * contents, its style and its place in the order, and the others are
-     * deleted (a formula that read one says so, and a line on one lets go).
+     * Cuts the chosen shapes out of the one furthest back, which takes the
+     * outline left, keeping its name, its contents, its style and its place
+     * in the order; the others are deleted (a formula that read one says so,
+     * and a line on one lets go).
      */
-    const join = (how: Join): void => {
-        const cards = chosenCards().filter((card) => !card.line);
-        if (cards.length < 2) {
-            toast('Choose two or more shapes laid over one another to join them.');
-            return;
-        }
-        const joined = joinOutlines(cards, how);
-        if (!joined) {
-            toast(how === 'intersect' ? 'The chosen shapes have no part where they all overlap.' : 'Joined that way, nothing is left.');
+    const cut = (): void => {
+        const cards = chosenShapes();
+        const left = cutOutline(cards);
+        if (!left) {
+            toast('Cut that way, nothing is left.');
             return;
         }
         const [kept, ...gone] = cards as [Card, ...Card[]];
-        Object.assign(kept, { x: joined.x, y: joined.y, rows: joined.rows, columns: joined.columns, path: joined.rings });
+        // The outline left is as the shapes looked, smoothed already.
+        delete kept.smooth;
+        Object.assign(kept, { x: left.x, y: left.y, rows: left.rows, columns: left.columns, path: left.rings });
         sheet().children = sheet().children.filter((card) => !gone.includes(card));
         for (const card of gone) deleted.set(card.name.toUpperCase(), 'shape');
         selection = { cardId: kept.id };
         picked = new Set();
-        toast(`Joined into ${kept.name}; ${gone.map((card) => card.name).join(', ')} ${gone.length === 1 ? 'is' : 'are'} gone.`);
+        toast(`Cut out of ${kept.name}; ${gone.map((card) => card.name).join(', ')} ${gone.length === 1 ? 'is' : 'are'} gone.`);
         draw();
         changed();
     };
@@ -6033,7 +6064,7 @@ export const createWorkspace = (
         draw();
         onChanged();
     };
-    /** The shape menu's entries for turning, grouping, fixing, joining and arrowheads. */
+    /** The shape menu's entries for turning, cutting and arrowheads. */
     const drawingEntries = (): MenuEntry[] => {
         const cards = chosenCards();
         const entries: MenuEntry[] = [{
@@ -6050,11 +6081,7 @@ export const createWorkspace = (
         }];
         const shapes = cards.filter((card) => !card.line);
         if (shapes.length >= 2) {
-            entries.push({
-                label: tr('Join shapes'),
-                title: tr('The shape furthest back takes the joined outline; the others are deleted'),
-                side: JOINS.map((how): MenuEntry => ({ label: tr(JOIN_NAMES[how]), run: () => join(how) }))
-            });
+            entries.push({ label: tr('Cut from the back one'), title: tr('The shape furthest back has the others cut out of it; they are deleted'), run: cut });
         }
         const lines = cards.filter((card) => card.line);
         if (lines.length > 0) {
@@ -6862,7 +6889,7 @@ export const createWorkspace = (
                     ...CORNER_CHOICES.map((corners): MenuEntry => ({ label: mark(corners, cornersName(corners)), icon: outlineIcon(corners), run: () => reshape(corners) }))
                 ]
             },
-            roundingEntry(),
+            smoothingEntry({ shapes: () => chosenShapes().filter(canSmooth), smooth }),
             'separator',
             { label: tr('Cut'), shortcut: 'Ctrl+X', run: () => { cutCards(); } },
             { label: tr('Copy'), shortcut: 'Ctrl+C', run: () => { copyCards(); } },
@@ -6880,7 +6907,7 @@ export const createWorkspace = (
     };
     /** What of the shape menu is not for a symbol's own shapes, which nothing is worked out in, nor a symbol placed, whose picture is its own. */
     const WORKED_OUT = /^(Conditional style|Show when|Effects|Validation|Kind|Background image|Turn over|Copy exact value|Clear contents)$/u;
-    const OWN_PICTURE = /^(Fill|Line colour|Line width|Line style|Text colour|Text size|Font|Text position|Decimal places|Digit grouping|Kind|Background image|Outline|Corners|Join shapes|Clear contents|Copy exact value|Open|New line)$/u;
+    const OWN_PICTURE = /^(Fill|Line colour|Line width|Line style|Text colour|Text size|Font|Text position|Decimal places|Digit grouping|Kind|Background image|Outline|Smoothing|Cut from the back one|Clear contents|Copy exact value|Open|New line)$/u;
     const offered = (entries: MenuEntry[]): MenuEntry[] => {
         const placed = chosenCards().some((card) => card.symbol);
         const out = [...(editing ? [WORKED_OUT] : []), ...(placed ? [OWN_PICTURE] : [])];
@@ -7106,27 +7133,11 @@ export const createWorkspace = (
     /**
      * The one way a shape is made: New shape, then a circle, a triangle or
      * a rectangle, from which every other form is made: its count of corners
-     * and how round they are changed in the shape menu, other forms joined.
+     * and how smooth they are changed in the shape menu, or drawn by hand.
      */
     const newShapeEntries = (make: (corners: number) => void): MenuEntry[] => [
         { label: tr('New shape'), side: NEW_SHAPE_CORNERS.map((corners): MenuEntry => ({ label: cornersName(corners), icon: outlineIcon(corners), run: () => make(corners) })) }
     ];
-    /** The shape menu's Corners: how round the chosen shapes' corners are, sharp or one of three radii, the same on any outline. */
-    const roundingEntry = (): MenuEntry => {
-        const roundable = chosenShapes().filter(canRound);
-        const radii = new Set(roundable.map((card) => card.rounded ?? 0));
-        const one = radii.size === 1 ? [...radii][0]! : null;
-        if (roundable.length === 0) return { label: tr('Corners'), disabled: true, title: tr('An ellipse has no corners to round') };
-        return {
-            label: tr('Corners'),
-            detail: el('span', undefined, one === null ? '' : tr(ROUNDING_NAMES[ROUNDINGS.indexOf(one)]!)),
-            side: ROUNDINGS.map((radius, i): MenuEntry => ({
-                label: one === radius ? `${tr(ROUNDING_NAMES[i]!)} ✓` : tr(ROUNDING_NAMES[i]!),
-                title: radius === 0 ? tr('Every corner sharp') : tr('Every corner rounded by {n} pixels, the same on any outline', { n: radius * SQUARE }),
-                run: () => roundCorners(radius)
-            }))
-        };
-    };
 
     // ── Undo and redo ────────────────────────────────────────────────────────
     /**
@@ -7447,6 +7458,7 @@ export const createWorkspace = (
     function paintTurns(): void {
         // Asked before the project's language has started (its name comes sooner), there is no sheet yet: it is written once there is.
         if (sheets.length === 0) return;
+        pen.show(penOn);
         scroller.setAttribute('aria-label', callbacks.projectName?.() || 'Project');
         surface.setAttribute('aria-label', (openShape() ?? sheet()).name);
         const at = openShape();

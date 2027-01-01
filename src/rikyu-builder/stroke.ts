@@ -6,6 +6,7 @@
 
 import { snapToGrid, SQUARE, type Rect } from './card-model';
 import { boxRings, ringArea, type Point } from './drawing';
+import { simplifyRun } from './smoothing';
 
 /** How near its start, in pixels of the screen, a stroke's end closes it into a shape. */
 export const CLOSE_REACH = 10;
@@ -16,40 +17,8 @@ const LEAST_SPAN = 2;
 
 const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/**
- * `points` with the points that hardly bend it left out (Ramer–Douglas–
- * Peucker, within `tolerance` pixels), as a hand-drawn stroke is kept: its
- * form, not every tremor.
- */
-export const simplifyStroke = (points: readonly Point[], tolerance = TREMOR): Point[] => {
-    if (points.length <= 2) return [...points];
-    const keep = new Array<boolean>(points.length).fill(false);
-    keep[0] = true;
-    keep[points.length - 1] = true;
-    const stack: [number, number][] = [[0, points.length - 1]];
-    while (stack.length > 0) {
-        const [first, last] = stack.pop()!;
-        const [a, b] = [points[first]!, points[last]!];
-        const run = apart(a, b);
-        let far = -1;
-        let farthest = tolerance;
-        for (let i = first + 1; i < last; i += 1) {
-            const p = points[i]!;
-            // Off the run itself, not the endless line through it, so a stroke that doubles back keeps its turn.
-            const along = run === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (run * run)));
-            const off = apart(p, [a[0] + along * (b[0] - a[0]), a[1] + along * (b[1] - a[1])]);
-            if (off > farthest) {
-                far = i;
-                farthest = off;
-            }
-        }
-        if (far >= 0) {
-            keep[far] = true;
-            stack.push([first, far], [far, last]);
-        }
-    }
-    return points.filter((_, i) => keep[i]);
-};
+/** `points` without the ones that hardly bend it, as a hand-drawn stroke is kept: its form, not every tremor. */
+export const simplifyStroke = (points: readonly Point[], tolerance = TREMOR): Point[] => simplifyRun(points, tolerance);
 
 /** Whether a stroke through `points` ends within `reach` of its start, having gone round an area. */
 export const closesRound = (points: readonly Point[], reach = CLOSE_REACH): boolean =>
@@ -101,7 +70,8 @@ export const strokeFigure = (
     // The end that came back to the start gives way to it; a sliver, which that would leave no area, stays a line.
     const round = kept.slice(0, -1);
     const closed = closesRound(points, reach) && Math.abs(ringArea(round)) > 1;
-    const ring = closed ? round : kept;
+    // Begun along a side, it has no corner at its start.
+    const ring = !closed ? kept : round.length > 3 && simplifyRun([round[round.length - 1]!, round[0]!, round[1]!], tolerance).length === 2 ? round.slice(1) : round;
     const placed = boxRings([ring.map(([x, y]) => [x - grid.x, y - grid.y] as const)]);
     // A level or upright line along the room's far edge is given the square inside it.
     const inward = (at: number, squares: number, from: number, length: number): number => Math.min(0, from + length - (at + squares * SQUARE));

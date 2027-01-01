@@ -15,6 +15,7 @@ import type { EngineShape } from './sheet-engine';
 import { effectExtra, readEffects, saveEffects, type Effect, type SavedEffect } from './effects';
 import { isConnector, type CardLine, type Ring } from './drawing';
 import * as core from './core';
+import { smoothedOutline } from './smoothing';
 import { defaultNotch } from './range-input';
 import { tableView, type TableGrid } from './table-values';
 import { savedFill, type CardFill } from './tones';
@@ -260,8 +261,8 @@ export interface Card {
     symbol?: PlacedSymbol;
     /** The groups it is in, outermost first: a click takes the outermost whole. */
     groups?: readonly string[];
-    /** How round its corners are, the radius in squares (ROUNDINGS: 1, 2 or 4), one radius for every outline; absent, sharp. */
-    rounded?: number;
+    /** How far its outline is smoothed, as the radius it rounds a square corner by, in squares; absent, as it was made (smoothing.ts). */
+    smooth?: number;
     /**
      * The shapes inside it, back to front, placed from its top-left. A sheet
      * is a shape with children (the workbook's outermost shape's child), and
@@ -613,85 +614,48 @@ export const cardOutline = (corners: number): string | null => {
     return `polygon(${outlineCorners(corners).map(([x, y]) => `${percent(x)} ${percent(y)}`).join(', ')})`;
 };
 
-/**
- * `points` (an outline's corners as fractions of a `width` by `height`
- * box) with every corner rounded by one radius in pixels, the same on
- * every outline however it is stretched: each corner is cut where a circle
- * of that radius touches both its sides, and the arc between drawn in
- * short steps; on a short side the radius shrinks so two arcs never
- * overlap. Fractions again, of the same box.
- */
-export const roundedCorners = (points: readonly (readonly [number, number])[], width: number, height: number, radius = SQUARE): [number, number][] => {
-    const px = points.map(([x, y]) => [x * width, y * height] as const);
-    const out: [number, number][] = [];
-    const n = px.length;
-    for (let i = 0; i < n; i += 1) {
-        const p = px[i]!;
-        const a = px[(i + n - 1) % n]!;
-        const b = px[(i + 1) % n]!;
-        const [ux, uy, ul] = [a[0] - p[0], a[1] - p[1], Math.hypot(a[0] - p[0], a[1] - p[1])];
-        const [vx, vy, vl] = [b[0] - p[0], b[1] - p[1], Math.hypot(b[0] - p[0], b[1] - p[1])];
-        const angle = ul > 0 && vl > 0 ? Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / (ul * vl)))) : Math.PI;
-        // A corner all but straight (one of a drawn curve's many) is left as it is.
-        if (angle > Math.PI - 0.2) {
-            out.push([p[0], p[1]]);
-            continue;
-        }
-        const half = Math.tan(angle / 2);
-        // How far along each side the arc begins: the radius's, or half the shorter side.
-        const along = Math.min(radius / half, ul / 2, vl / 2);
-        const r = along * half;
-        const t1 = [p[0] + (ux / ul) * along, p[1] + (uy / ul) * along] as const;
-        const t2 = [p[0] + (vx / vl) * along, p[1] + (vy / vl) * along] as const;
-        const [bx, by] = [ux / ul + vx / vl, uy / ul + vy / vl];
-        const bl = Math.hypot(bx, by);
-        const reach = r / Math.sin(angle / 2);
-        const c = [p[0] + (bx / bl) * reach, p[1] + (by / bl) * reach] as const;
-        const from = Math.atan2(t1[1] - c[1], t1[0] - c[0]);
-        let sweep = Math.atan2(t2[1] - c[1], t2[0] - c[0]) - from;
-        while (sweep > Math.PI) sweep -= 2 * Math.PI;
-        while (sweep < -Math.PI) sweep += 2 * Math.PI;
-        const steps = 8;
-        for (let k = 0; k <= steps; k += 1) {
-            const at = from + (sweep * k) / steps;
-            out.push([c[0] + r * Math.cos(at), c[1] + r * Math.sin(at)]);
-        }
-    }
-    const round = (at: number): number => Math.round(at * 10000) / 10000;
-    return out.map(([x, y]) => [round(width > 0 ? x / width : 0), round(height > 0 ? y / height : 0)]);
+/** The smoothing at which every outline a page can hold is a circle, in squares. */
+export const FULL_SMOOTHING = 128;
+/** The steps the shape menu offers, in squares: none, 8, 16, 32 and 64 pixels, and a circle. */
+export const SMOOTHINGS: readonly number[] = [0, 1, 2, 4, 8, FULL_SMOOTHING];
+/** Whether `value` is a radius, in squares, an outline can be smoothed by. */
+export const isSmoothing = (value: unknown): value is number => typeof value === 'number' && value > 0 && value <= FULL_SMOOTHING;
+
+const stockOutlines = new Map<number, readonly Ring[]>();
+/** The outline of `corners` corners as rings; the same ones each time, which what is worked out of them is kept by. */
+export const stockRings = (corners: number): readonly Ring[] => {
+    let rings = stockOutlines.get(corners);
+    if (!rings) stockOutlines.set(corners, rings = [outlineCorners(corners)]);
+    return rings;
+};
+
+type Outlined = Pick<Card, 'corners' | 'path' | 'smooth' | 'rows' | 'columns'>;
+/** Whether `card` can be smoothed: any outline, its own form (cut, turned, drawn) too, but an ellipse. */
+export const canSmooth = (card: Pick<Card, 'corners' | 'path'>): boolean => (card.path ? card.path.length > 0 : card.corners !== ELLIPSE);
+const smoothed = (card: Outlined, rings: readonly Ring[]): readonly Ring[] =>
+    (card.smooth && canSmooth(card) ? smoothedOutline(rings, card.columns * SQUARE, card.rows * SQUARE, card.smooth * SQUARE) : rings);
+
+/** `card`'s own form's rings (fractions of its box), smoothed as it says, holes too. */
+export const shapeRings = (card: Outlined): readonly Ring[] => smoothed(card, card.path ?? []);
+
+/** `card`'s stock outline as fractions of its box, smoothed as it says. */
+export const shapeCorners = (card: Outlined): Ring => smoothed({ ...card, path: undefined }, stockRings(card.corners))[0]!;
+
+/** `card`'s stock outline as a CSS clip-path (null for a plain rectangle), smoothed as it says. */
+export const shapeOutline = (card: Outlined): string | null => {
+    if (!card.smooth || card.corners === ELLIPSE) return cardOutline(card.corners);
+    const percent = (at: number): string => `${Math.round(at * 10000) / 100}%`;
+    return `polygon(${shapeCorners(card).map(([x, y]) => `${percent(x)} ${percent(y)}`).join(', ')})`;
 };
 
 /**
- * How round a shape's corners may be, the radius in squares: sharp, small
- * (one square, 8 pixels), medium (two) and large (four), the four steps the
- * design language counts in.
+ * The smoothing a workbook saved with rounded corners is read with: their
+ * radius (`true`, from before there were steps, one square), no more than
+ * half the shorter side, past which it then rounded no further.
  */
-export const ROUNDINGS: readonly number[] = [0, 1, 2, 4];
-/** Each step of `ROUNDINGS` by name, as the shape menu lists them. */
-export const ROUNDING_NAMES: readonly string[] = ['Sharp', 'Small', 'Medium', 'Large'];
-/** Whether `value` is a radius a shape's corners may be rounded by, sharp aside. */
-export const isRounding = (value: unknown): value is number => typeof value === 'number' && value > 0 && ROUNDINGS.includes(value);
-/** `card`'s corners' radius in pixels, 0 when they are sharp. */
-const roundingOf = (card: Pick<Card, 'rounded'>): number => (card.rounded ?? 0) * SQUARE;
-
-/** Whether `card`'s corners can be rounded: any outline with corners, its own form (joined, turned, drawn) too, but not an ellipse. */
-export const canRound = (card: Pick<Card, 'corners' | 'path'>): boolean => (card.path ? card.path.length > 0 : card.corners !== ELLIPSE);
-
-/** `card`'s own form's rings (fractions of its box), each rounded when it says so: holes too, a hollow corner filleted. */
-export const shapeRings = (card: Pick<Card, 'corners' | 'path' | 'rounded' | 'rows' | 'columns'>): readonly Ring[] =>
-    card.path && card.rounded ? card.path.map((ring) => roundedCorners(ring, card.columns * SQUARE, card.rows * SQUARE, roundingOf(card))) : card.path ?? [];
-
-/** `card`'s outline's corners as fractions of its box, rounded when it says so. */
-export const shapeCorners = (card: Pick<Card, 'corners' | 'path' | 'rounded' | 'rows' | 'columns'>): [number, number][] =>
-    card.rounded && canRound(card)
-        ? roundedCorners(outlineCorners(card.corners), card.columns * SQUARE, card.rows * SQUARE, roundingOf(card))
-        : outlineCorners(card.corners);
-
-/** `card`'s outline as a CSS clip-path (null for a plain rectangle), rounded when it says so. */
-export const shapeOutline = (card: Pick<Card, 'corners' | 'path' | 'rounded' | 'rows' | 'columns'>): string | null => {
-    if (!(card.rounded && canRound(card))) return cardOutline(card.corners);
-    const percent = (at: number): string => `${Math.round(at * 10000) / 100}%`;
-    return `polygon(${shapeCorners(card).map(([x, y]) => `${percent(x)} ${percent(y)}`).join(', ')})`;
+const readRounded = (value: unknown, { rows, columns }: Pick<Card, 'rows' | 'columns'>): number | undefined => {
+    const radius = value === true ? 1 : value === 1 || value === 2 || value === 4 ? value : 0;
+    return radius === 0 ? undefined : Math.min(radius, rows / 2, columns / 2);
 };
 
 /** How a card's value is set within its outline, across and down. */
@@ -1554,8 +1518,9 @@ export interface SavedCard {
     readonly line?: { readonly points: Ring; readonly arrows: CardLine['arrows']; readonly from?: string; readonly to?: string; readonly free?: true };
     readonly symbol?: PlacedSymbol;
     readonly groups?: readonly string[];
-    /** Its corners' radius in squares; `true`, as a workbook saved before there were steps has it, is one square. */
+    /** Its corners' radius in squares, in a workbook saved before smoothing took its place. */
     readonly rounded?: number | boolean;
+    readonly smooth?: number;
     readonly language?: string;
     readonly presentOn?: PresentOn;
     /** The shapes inside it, saved as it is. */
@@ -1622,7 +1587,7 @@ export const saveCards = (
         ...(card.line ? { line: savedLine(card.line, all) } : {}),
         ...(card.symbol ? { symbol: card.symbol } : {}),
         ...(card.groups && card.groups.length > 0 ? { groups: card.groups } : {}),
-        ...(card.rounded ? { rounded: card.rounded } : {}),
+        ...(card.smooth ? { smooth: card.smooth } : {}),
         ...(card.language === undefined ? {} : { language: card.language }),
         ...(card.presentOn === undefined ? {} : { presentOn: card.presentOn }),
         // A sheet's shapes are a flat list of their own; any other shape's are those that name it as `parent`.
@@ -1858,14 +1823,14 @@ export const readSavedCards = (
             if (groups.length > 0) card.groups = groups;
         }
         // `locked` (Fix to canvas) is read past: the ops mode keeps every shape in place instead (U-03).
-        if (saved.rounded === true) card.rounded = 1;
-        else if (isRounding(saved.rounded)) card.rounded = saved.rounded;
         // The language its formulas are written in, where it names one apart from its sheet's.
         if (!isLine && typeof saved.language === 'string' && saved.language !== '') card.language = saved.language;
         // An effect names the shape it drives, found once every sheet is read.
         if (saved.effects !== undefined) pendingEffects.push([card, saved.effects]);
         if (card.cell && kind === undefined) undecided.push(card);
         resizeCard(card, finite(saved.rows, DEFAULT_CARD.rows), finite(saved.columns, DEFAULT_CARD.columns));
+        const smooth = isSmoothing(saved.smooth) ? saved.smooth : readRounded(saved.rounded, card);
+        if (smooth !== undefined && !isLine && !symbol) card.smooth = smooth;
         regrid(card, pitch);
         cards.push(card);
         // The shapes inside it, placed from its top-left, are read into the same flat list, each naming it.

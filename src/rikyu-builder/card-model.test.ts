@@ -12,12 +12,10 @@ import {
     deleteTarget,
     outlineCorners,
     outlineName,
-    roundedCorners,
     NEW_SHAPE_CORNERS,
     isCorners,
-    ROUNDINGS,
-    ROUNDING_NAMES,
     ELLIPSE,
+    FULL_SMOOTHING,
     shapeCorners,
     shapeOutline,
     shapeRings,
@@ -353,85 +351,51 @@ describe('arranging cards', () => {
     });
 });
 
-describe('rounded corners', () => {
-    it('cuts every corner where a circle of one radius in pixels touches its sides, however the box is stretched', () => {
-        // A 96 by 32 rectangle: each corner's arc starts 8 pixels along both sides.
-        const points = roundedCorners([[0, 0], [1, 0], [1, 1], [0, 1]], 96, 32);
-        const px = points.map(([x, y]) => [x * 96, y * 32]);
-        expect(px[0]![0]).toBeCloseTo(0);
-        expect(px[0]![1]).toBeCloseTo(8);
-        expect(px[8]![0]).toBeCloseTo(8);
-        expect(px[8]![1]).toBeCloseTo(0);
-        // Every point stays within the box, and each arc point is 8 pixels from its centre.
-        for (const [x, y] of points) {
-            expect(x).toBeGreaterThanOrEqual(0);
-            expect(x).toBeLessThanOrEqual(1);
-            expect(y).toBeGreaterThanOrEqual(0);
-            expect(y).toBeLessThanOrEqual(1);
-        }
-        for (const [x, y] of px.slice(0, 9)) expect(Math.hypot(x! - 8, y! - 8)).toBeCloseTo(8);
-    });
-
-    it('shrinks the radius on a short side so two arcs never overlap', () => {
-        const px = roundedCorners([[0, 0], [1, 0], [1, 1], [0, 1]], 96, 8).map(([x, y]) => [x * 96, y * 8]);
-        expect(px[0]![1]).toBeCloseTo(4);
-    });
-
-    it('rounds only a shape that says so, and leaves an ellipse alone', () => {
+describe('a smoothed outline', () => {
+    it('is drawn only of a shape that says so, and never of an ellipse', () => {
         const card = blank();
         expect(shapeOutline(card)).toBeNull();
         expect(shapeCorners(card)).toEqual(outlineCorners(4));
-        card.rounded = 1;
+        card.smooth = 1;
         expect(shapeOutline(card)).toMatch(/^polygon\(/u);
-        expect(shapeCorners(card).length).toBe(4 * 9);
+        expect(shapeCorners(card).length).toBeGreaterThan(8);
         card.corners = ELLIPSE;
         expect(shapeOutline(card)).toBe('ellipse(50% 50% at 50% 50%)');
     });
 
-    it('rounds a shape of its own form ring by ring, a hollow corner too', () => {
+    it('is, of a shape of its own form, its rings smoothed, a hollow corner too', () => {
         const card = blank();
-        card.columns = 12;
-        card.rows = 12;
-        // An L: five outward corners and one hollow one.
-        card.path = [[[0, 0], [0.5, 0], [0.5, 0.5], [1, 0.5], [1, 1], [0, 1]]];
+        Object.assign(card, { rows: 12, columns: 12, path: [[[0, 0], [0.5, 0], [0.5, 0.5], [1, 0.5], [1, 1], [0, 1]]] });
         expect(shapeRings(card)).toEqual(card.path);
-        card.rounded = 1;
+        card.smooth = 1;
         const [ring] = shapeRings(card);
-        expect(ring!.length).toBe(6 * 9);
-        // The hollow corner at (0.5, 0.5) is filleted: no point of the ring reaches it.
-        expect(ring!.some(([x, y]) => x === 0.5 && y === 0.5)).toBe(false);
+        // No point of the ring reaches the hollow corner.
+        expect(Math.min(...ring!.map(([x, y]) => Math.hypot(x - 0.5, y - 0.5) * 96))).toBeGreaterThan(2);
+        // Worked out once for one size and radius.
+        expect(shapeRings(card)).toBe(shapeRings(card));
     });
 
-    it('rounds by the radius the shape names, in squares', () => {
-        const card = blank();
-        card.rows = 12;
-        card.columns = 12;
-        for (const radius of [1, 2, 4]) {
-            card.rounded = radius;
-            // The top-left corner's arc starts `radius` squares down its left side.
-            const left = shapeCorners(card).filter(([x]) => x === 0).map(([, y]) => y * 96);
-            expect(Math.min(...left)).toBeCloseTo(radius * 8);
+    it('is saved and read back, a radius no outline can have read past', () => {
+        for (const smooth of [0.5, 1, 4, 8, FULL_SMOOTHING]) {
+            const card = { ...blank(), smooth };
+            expect(readSavedCards(JSON.parse(JSON.stringify(saveCards([card]))), makeId)[0]!.smooth).toBe(smooth);
         }
+        const saved = JSON.parse(JSON.stringify(saveCards([blank()])))[0];
+        expect(saved).not.toHaveProperty('smooth');
+        for (const smooth of [0, -1, FULL_SMOOTHING + 1, '2', null]) expect(readSavedCards([{ ...saved, smooth }], makeId)[0]!).not.toHaveProperty('smooth');
     });
 
-    it('is saved and read back, a workbook saved with rounded: true reading as one square', () => {
-        for (const radius of [1, 2, 4]) {
-            const card = blank();
-            card.rounded = radius;
-            const read = readSavedCards(JSON.parse(JSON.stringify(saveCards([card]))), makeId);
-            expect(read[0]!.rounded).toBe(radius);
-        }
-        expect(saveCards([blank()])[0]).not.toHaveProperty('rounded');
-        const old = { ...JSON.parse(JSON.stringify(saveCards([blank()])))[0], rounded: true };
-        expect(readSavedCards([old], makeId)[0]!.rounded).toBe(1);
-        // A radius that is no step is read past: the corners stay sharp.
-        expect(readSavedCards([{ ...old, rounded: 3 }], makeId)[0]!).not.toHaveProperty('rounded');
+    it('reads a workbook saved with rounded corners as smoothed by their radius, no more than half the shorter side', () => {
+        const saved = { ...JSON.parse(JSON.stringify(saveCards([blank()])))[0], rows: 12, columns: 20 };
+        const read = (more: object): number | undefined => readSavedCards([{ ...saved, ...more }], makeId)[0]!.smooth;
+        expect([read({ rounded: true }), read({ rounded: 1 }), read({ rounded: 2 }), read({ rounded: 4 })]).toEqual([1, 1, 2, 4]);
+        expect(read({ rounded: 4, rows: 4 })).toBe(2);
+        expect(read({ rounded: 3 })).toBeUndefined();
     });
 
-    it('offers the circle, the triangle and the rectangle as new shapes, every rounding a step', () => {
+    it('may be any of the shapes New shape makes but the circle', () => {
         expect(NEW_SHAPE_CORNERS).toEqual([ELLIPSE, 3, 4]);
         expect(NEW_SHAPE_CORNERS.every(isCorners)).toBe(true);
-        expect(ROUNDINGS.length).toBe(ROUNDING_NAMES.length);
     });
 });
 

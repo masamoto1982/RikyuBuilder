@@ -27,6 +27,7 @@ export const ICONS = {
     textColor: '<path d="M6 18L12 4l6 14M8.5 13h7"/>',
     textSize: '<path d="M3 19l5-12 5 12M4.7 15h6.6"/><path d="M14 19l3.5-8 3.5 8M15.2 16.5h4.6"/>',
     stroke: '<path d="M9 15l1-4 9-9 3 3-9 9zM3 21c3-4 5 2 8-1s4-2 6 0"/>',
+    straight: '<path d="M4 20V4M4 20h16M4 20L18 6"/>',
     symbol: '<circle cx="8" cy="6.5" r="3"/><path d="M3 20v-3a5 5 0 0 1 10 0v3"/><path d="M14.5 4.5a3 3 0 0 1 0 5M16 12.5a5 5 0 0 1 5 4.5v3" stroke-dasharray="2 2"/>',
     drawLine: '<path d="M4 20c3-8 6-2 9-9s5-5 7-7"/>',
     // A sheet's back: its page standing wide or high, and what is done to it.

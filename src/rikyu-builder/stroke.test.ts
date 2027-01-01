@@ -21,6 +21,12 @@ const onPage = (figure: NonNullable<ReturnType<typeof strokeFigure>>): Point[] =
     figure.points.map(([x, y]) => [figure.x + x * figure.columns * 8, figure.y + y * figure.rows * 8] as const);
 
 describe('a stroke', () => {
+    it('begun along a side of what it goes round has no corner there', () => {
+        const figure = strokeFigure([[100, 40], [200, 40], [200, 120], [40, 120], [40, 40], [100, 40]], { grid, room })!;
+        expect(figure.closed).toBe(true);
+        expect(figure.points).toHaveLength(4);
+    });
+
     it('is kept without a hand\'s tremor, its ends and its turns as they were', () => {
         const shaky: Point[] = Array.from({ length: 50 }, (_, i) => [i * 4, 100 + (i % 2)] as const);
         expect(simplifyStroke(shaky)).toEqual([shaky[0], shaky[49]]);

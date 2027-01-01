@@ -147,6 +147,11 @@ export class App {
 
     get freeLines(): Locator { return this.page.locator('.canvas-surface:not(.canvas-neighbour) .card.is-line.is-free'); }
     get connectors(): Locator { return this.page.locator('.canvas-surface:not(.canvas-neighbour) .card.is-line:not(.is-free)'); }
+    /** The Pen over the canvas, and the button beside it that holds lines straight. */
+    get pen(): Locator { return this.page.getByRole('button', { name: 'Pen', exact: true }); }
+    get straightLines(): Locator { return this.page.getByRole('button', { name: 'Straight lines' }); }
+    /** The outline the shape `name` is cut to, as the page has it. */
+    outlineOf(name: string): Promise<string> { return this.shape(name).locator('.card-shade-edge').evaluate((edge) => (edge as HTMLElement).style.clipPath); }
     get closingMark(): Locator { return this.page.locator('.canvas-stroke.is-closing'); }
 
     /** Where the point (`x`, `y`) of the sheet, in the page's own pixels, is on the screen. */

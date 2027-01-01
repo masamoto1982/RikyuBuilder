@@ -1,9 +1,9 @@
 // RB-VER-010-A (docs/quality/TRACEABILITY_MATRIX.md)
 
 import { describe, expect, it } from 'vitest';
-import { makeSheet, DEFAULT_ALIGN, DEFAULT_STYLE, SQUARE, duplicateCards, engineShapes, readSavedCards, saveCards, setCorners, type Card } from './card-model';
+import { FULL_SMOOTHING, makeSheet, DEFAULT_ALIGN, DEFAULT_STYLE, SQUARE, duplicateCards, engineShapes, readSavedCards, saveCards, setCorners, type Card } from './card-model';
 import {
-    boxRings, CURVE_POINTS, drawnTextRoom, groupCards, linePorts, insideRings, joinOutlines, outlineRings,
+    boxRings, CURVE_POINTS, drawnTextRoom, groupCards, linePorts, insideRings, cutOutline, outlineRings, placeOfText,
     dropLooseLines, joinsTwo, linkCurve, pixelRings, ringArea, ringsClipPath, routeLine, turnCards, ungroupCards, withGroups
 } from './drawing';
 
@@ -62,37 +62,50 @@ describe('turning and flipping', () => {
     });
 });
 
-describe('joining shapes', () => {
+describe('cutting shapes out of the one behind', () => {
     const left = card('a', 0, 0, 12, 12);
-    const right = card('b', 48, 0, 12, 12);
-    it('keeps only the overlap', () => {
-        const made = joinOutlines([left, right], 'intersect')!;
-        expect([made.x, made.y, made.columns, made.rows]).toEqual([48, 0, 6, 12]);
+    it('leaves what the others do not cover', () => {
+        const made = cutOutline([left, card('b', 48, 0, 12, 12)])!;
+        expect([made.x, made.y, made.columns, made.rows]).toEqual([0, 0, 6, 12]);
         expect(area(made)).toBeCloseTo(48 * 96, 3);
     });
 
-    it('unites, subtracts and leaves out the overlap', () => {
-        expect(area(joinOutlines([left, right], 'union')!)).toBeCloseTo(144 * 96, -1);
-        expect(area(joinOutlines([left, right], 'subtract')!)).toBeCloseTo(48 * 96, -1);
-        const excluded = joinOutlines([left, right], 'exclude')!;
-        expect(Math.abs(area(excluded))).toBeCloseTo(96 * 96, -1);
-        // The middle is out, the sides in.
-        const at = (x: number, y: number) => insideRings([x / 144, y / 96], excluded.rings);
-        expect([at(20, 48), at(72, 48), at(120, 48)]).toEqual([true, false, true]);
-    });
-
-    it('gives nothing for shapes apart, intersected', () => {
-        expect(joinOutlines([left, card('c', 200, 0, 4, 4)], 'intersect')).toBeNull();
+    it('leaves nothing of a shape wholly covered, nor of one alone', () => {
+        expect(cutOutline([left, card('c', 0, 0, 20, 20)])).toBeNull();
+        expect(cutOutline([left])).toBeNull();
     });
 
     it('cuts a hole that stays a hole', () => {
-        const big = card('big', 0, 0, 20, 20);
-        const small = card('small', 40, 40, 5, 5, 1);
-        const ring = joinOutlines([big, small], 'subtract')!;
+        const ring = cutOutline([card('big', 0, 0, 20, 20), card('small', 40, 40, 5, 5, 1)])!;
         expect(ring.rings).toHaveLength(2);
         expect(insideRings([60 / 160, 60 / 160], ring.rings)).toBe(false);
         expect(insideRings([0.1, 0.1], ring.rings)).toBe(true);
         expect(ringsClipPath(ring.rings)).toMatch(/^polygon\(evenodd, /u);
+    });
+
+    it('cuts by the outlines as they look, smoothed', () => {
+        const round = cutOutline([card('big', 0, 0, 20, 20), card('small', 40, 40, 5, 5, 4, { smooth: FULL_SMOOTHING })])!;
+        expect(Math.abs(ringArea(round.rings[1]!)) * 160 * 160).toBeCloseTo(Math.PI * 20 * 20, -1);
+    });
+});
+
+describe('a smoothed shape', () => {
+    it('keeps its smoothing turned by a quarter, and is turned as it looks by any other angle', () => {
+        const quarter = card('a', 0, 0, 4, 12, 4, { smooth: FULL_SMOOTHING });
+        turnCards([quarter], { degrees: 90 });
+        expect(quarter).toMatchObject({ smooth: FULL_SMOOTHING, rows: 4, columns: 12 });
+        const turned = card('b', 0, 0, 4, 12, 4, { smooth: FULL_SMOOTHING });
+        turnCards([turned], { degrees: 45 });
+        expect(turned.smooth).toBeUndefined();
+        // A slanting ellipse, as large as it was.
+        expect(Math.abs(ringArea(pixelRings(turned)[0]!))).toBeCloseTo(Math.PI * 16 * 48, -2);
+    });
+
+    it('sets its value in the room its outline leaves, once that is less than the trim beside it', () => {
+        const box = card('a', 0, 0, 20, 20);
+        const plain = placeOfText(box);
+        expect(placeOfText({ ...box, smooth: 2 })).toEqual(plain);
+        expect(placeOfText({ ...box, smooth: FULL_SMOOTHING }).width).toBeLessThan(0.85);
     });
 });
 

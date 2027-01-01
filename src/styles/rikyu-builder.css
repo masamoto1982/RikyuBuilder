@@ -1774,6 +1774,76 @@ body[data-page="sheet"] .container {
     display: none;
 }
 
+/* The pen, and while it is on the button that holds lines straight, at the
+   canvas's start, on the line the sheet's place stands on. */
+.canvas-pen {
+    position: absolute;
+    top: calc(2 * var(--space-md) - 1.25rem);
+    left: var(--space-md);
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    height: var(--field-high);
+    gap: var(--space-xs);
+
+    & > button {
+        display: grid;
+        place-items: center;
+        width: calc(4 * var(--square));
+        height: calc(4 * var(--square));
+        padding: 0;
+        border: 0;
+        border-radius: var(--radius-button);
+        background: transparent;
+        color: var(--color-text);
+        cursor: pointer;
+
+        &[hidden] {
+            display: none;
+        }
+
+        &[aria-pressed='true'], &[aria-pressed='true']:hover {
+            background: var(--color-primary);
+            color: var(--color-white);
+        }
+    }
+}
+
+.workspace:is(.is-using, .is-presenting, .shows-back) .canvas-pen {
+    display: none;
+}
+
+/* On a phone the sheet's place leaves the pen its room at both sides, so it stays centred. */
+@media (max-width: 768px) {
+    .workspace:not(.is-using, .is-presenting) .canvas-foot {
+        max-width: calc(100% - 2 * (8 * var(--square) + var(--space-md) + var(--space-xs)));
+    }
+}
+
+/* Smoothing's slider over its steps. */
+.canvas-choices.is-smoothing {
+    display: grid;
+    gap: 8px;
+
+    & > input {
+        width: 100%;
+        min-width: 15rem;
+        margin: 0;
+        accent-color: var(--color-primary);
+    }
+}
+
+.canvas-smoothing-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    & > .canvas-choice {
+        width: auto;
+        padding: 0 8px;
+    }
+}
+
 /* How large the page is drawn, past the turn button so the sheet's place
    stays centred; a bare figure as the turn marks are bare (U-08). */
 .canvas-zoom {

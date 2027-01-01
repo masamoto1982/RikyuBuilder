@@ -296,17 +296,17 @@ describe('breaking the link', () => {
         }
     });
     it('leaves a rectangle and an ellipse so, unturned; what is inside a shape in it; and the lines between', () => {
-        const symbol = symbolOf('two', DEFAULT_BASE, [card('a', 0, 0, { rounded: 1, groups: ['in'] }), card('b', 64, 0, { corners: 1 }), card('c', 0, 0, { columns: 1, rows: 1, parent: 'of-a' }),
+        const symbol = symbolOf('two', DEFAULT_BASE, [card('a', 0, 0, { smooth: 1, groups: ['in'] }), card('b', 64, 0, { corners: 1 }), card('c', 0, 0, { columns: 1, rows: 1, parent: 'of-a' }),
             card('', 0, 0, { id: 'joins', line: { points: [[0, 0], [1, 1]], arrows: 'end', from: 'of-a', to: 'of-b' } })], makeId);
         const it = art(symbol);
         const broken = (scale: number): Card[] => brokenLink(card('p', 80, 80, { ...symbolBox(it, placed(), scale), symbol: placed(), parent: 'box' }), symbol, it, 'g', makeId, (name) => name);
         const [a, b, c, line] = broken(1) as [Card, Card, Card, Card];
         expect([a.path, b.path]).toEqual([undefined, undefined]);
-        expect(a).toMatchObject({ x: 80, y: 80, rounded: 1, parent: 'box', groups: ['g', 'in-g'] });
+        expect(a).toMatchObject({ x: 80, y: 80, smooth: 1, parent: 'box', groups: ['g', 'in-g'] });
         expect(c.parent).toBe(a.id);
         expect(line.line).toMatchObject({ from: a.id, to: b.id });
         const [larger] = broken(3) as [Card];
-        expect(larger.rounded).toBeUndefined();
+        expect(larger.smooth).toBeUndefined();
         expect(larger.path![0]!.length).toBeGreaterThan(4);
         expect(inkOf([larger])).toEqual([80, 80, 96, 96]);
     });
