@@ -12,9 +12,10 @@
 // which asks the workbook's guest language, in turn with runs.
 
 import { isGuestError, type GuestCatalog, type GuestExamples, type GuestLanguage, type GuestValue, type Notation } from './guest-language';
-import { anyJoined, heldView, layOut, turnView, viewOn, type SheetSpread, type SheetView } from './page-turning';
-import { openingOn, presentedSheets, presentKey, standInFor, turnOpening, wayToward, wholeScreen } from './presenting';
+import { anyFacing, layOut, openingOn, turnView, type Reading, type SheetSpread, type SheetView } from './page-turning';
+import { presentedSheets, presentKey, standInFor, wayToward, wholeScreen } from './presenting';
 import { sheetNeighbours } from './sheet-neighbours';
+import { edgesOf, swiped, wheelTurning, type PageEdges } from './turn-gestures';
 import { composing, el, keepInWindow, readDeviceSetting, SVG_NS, writeDeviceSetting } from './dom';
 import { ICONS, strokeIcon } from './icons';
 import { openCodeEditor } from './code-editor';
@@ -644,15 +645,15 @@ export const createWorkspace = (
     const scroller = el('article', 'canvas-scroll');
     scroller.tabIndex = 0;
     const surface = el('section', 'canvas-surface');
-    // The sheets before and after the shown one, drawn beside it (page-turning.ts).
+    // The sheets before and after the shown one, drawn round it (page-turning.ts).
     const neighbours = sheetNeighbours();
     scroller.append(neighbours.layer, surface);
     // The sheets are turned through as pages are: a button either side of
-    // the sheet's place goes to the one before or after it (a swipe does
+    // the sheet's place goes to the one above or below it (a swipe does
     // too), and after the last the button adds a sheet. A sheet is named, stood and
     // deleted on its back, which a double-click on the empty page turns over.
-    const previousBtn = iconButton('Previous sheet', 'The sheet before this one', ICONS.previous);
-    const nextBtn = iconButton('Next sheet', 'The sheet after this one', ICONS.next);
+    const previousBtn = iconButton('Previous sheet', 'The sheet before this one', ICONS.turnBack);
+    const nextBtn = iconButton('Next sheet', 'The sheet after this one', ICONS.turnOn);
     previousBtn.classList.add('canvas-turn', 'is-previous');
     nextBtn.classList.add('canvas-turn', 'is-next');
     // Under the header only the formula bar; the page is centred on the
@@ -1881,7 +1882,10 @@ export const createWorkspace = (
         const at = flipped ? null : openShape();
         // Across, 32px either side; down, the band above for the sheet's place and 32px below. Presented, the sheets take nearly all of it (.is-presenting).
         const room = presenting ? 2 * 8 : 2 * 32;
-        const roomDown = presenting ? 48 + 8 : CANVAS_HEAD + 32;
+        // With sheets above and below it, a little more is left under the page, where the next one is seen to come (.shows-round).
+        const round = !presenting && sheets.length > 1 && showsNeighbours();
+        scroller.classList.toggle('shows-round', round);
+        const roomDown = presenting ? 48 + 8 : CANVAS_HEAD + (round ? 56 : 32);
         // Presented, a sheet is drawn larger too, until it fills the screen.
         const mostFit = presenting ? PINCH_MOST : 1;
         // Away from a phone, a page larger than the canvas is drawn smaller
@@ -1908,15 +1912,22 @@ export const createWorkspace = (
         zoomBtn.setAttribute('aria-label', `Zoom ${Math.round(zoom * 100)}%: choose how the page fits`);
         // Name tags keep their size on the screen (.card-name-tag).
         surface.style.setProperty('--zoom', String(zoom));
-        neighbours.place(laid.others, page(), surface, zoom);
+        neighbours.place(laid.others, surface, zoom);
         placeFoot();
     };
-    /** Which sheet beside the shown one is whole in sight with it, if any (page-turning.ts). */
+    /** Which sheet beside the shown one is in sight with it, if any (page-turning.ts). */
     let beside: SheetView['beside'] = 0;
-    /** Whether the sheets run to the left, as the pages of a book bound on the right do, a setting the workbook keeps. */
+    /** Whether, of two sheets facing each other, the first is at the right, as in a book bound on the right, a setting the workbook keeps. */
     let rightBound = false;
     /** Where the sheets round the shown one lie, as last laid out. */
     let laid: SheetSpread = { sight: { x: 0, width: 0 }, others: [] };
+    /** How the sheets are gone through now: every one, or, presented, those presented, two facing each other alike in both. */
+    const reading = (): Reading => ({
+        order: presenting ? presentedNow() : sheets.map((_, index) => index),
+        book: presentedNow(false),
+        standing: sheets.map(orientationOf),
+        alone: showsAlone()
+    });
     /** Whether the canvas, all of the screen while the sheets are presented, stands high. */
     const screenHigh = (): boolean => scroller.clientHeight > scroller.clientWidth;
     /** The places of the sheets presented on the screen as it stands. */
@@ -1925,15 +1936,12 @@ export const createWorkspace = (
     const showsAlone = (): boolean => isNarrow() || (presenting && screenHigh());
     const showsNeighbours = (): boolean => !flipped && !openShape() && !isNarrow();
     const sheetsInSight = (): SheetSpread => {
-        const standing = sheets.map(orientationOf);
-        ({ beside } = presenting ? openingOn(active, presentedNow(), standing, showsAlone()) : heldView({ active, beside: isNarrow() ? 0 : beside }, standing));
-        const { width } = page();
-        if (!showsNeighbours()) return { sight: { x: 0, width }, others: [] };
-        if (!presenting) return layOut({ active, beside }, standing, width, rightBound);
-        // Presented, two sheets in sight touch, and what comes next is not seen until it is turned to.
-        if (beside === 0) return { sight: { x: 0, width }, others: [] };
-        const x = (beside === 1) !== rightBound ? width : -width;
-        return { sight: { x: Math.min(0, x), width: 2 * width }, others: [{ index: active + beside, x, whole: true }] };
+        const now = reading();
+        const view = openingOn(active, now);
+        ({ beside } = view);
+        if (!showsNeighbours()) return { sight: { x: 0, width: page().width }, others: [] };
+        // Presented, what comes next is not seen until it is turned to.
+        return layOut(view, now, (index) => pageRect(now.standing[index]!), rightBound, !presenting);
     };
     /** Centres the row of the sheet's place on what shows of the page, or on the canvas when none of it shows. */
     const placeFoot = (): void => {
@@ -4707,7 +4715,7 @@ export const createWorkspace = (
         // A press on a sheet beside the shown one works on it: where both are whole in sight already neither moves, and the press goes on there.
         const next = neighbours.pressed(event.target);
         if (next !== null) {
-            const moves = viewOn({ active, beside }, next).beside === 0;
+            const moves = next !== active + beside;
             showSheetAt(next);
             if (moves) {
                 movedAt = event.timeStamp;
@@ -4743,7 +4751,7 @@ export const createWorkspace = (
         if (!hit) {
             // On a phone, with a finger or a mouse alike, a drag over the
             // empty canvas moves the page; held still first, it draws a box.
-            if (isNarrow() && !right) {
+            if (isNarrow() && !presenting && !right) {
                 if (!touch) {
                     event.preventDefault();
                     watchLongPress(event);
@@ -4789,6 +4797,8 @@ export const createWorkspace = (
             pick(sheet().children.filter((each) => next.has(each.id)));
             return;
         }
+        // On a phone in the ops mode a finger moves the page from a shape too, as no drag moves the shape.
+        if (touch && reads() && isNarrow() && !presenting && !takesDown(event.target)) startPan(event);
         const startX = event.clientX;
         const startY = event.clientY;
         // A grouped shape not yet chosen is taken with its group, as a
@@ -4900,9 +4910,10 @@ export const createWorkspace = (
             if (using || isConnector(card)) return;
             moving ??= startMove([card], card, startX, startY);
             moving(move);
-        }, (travelled) => {
+        }, (travelled, last) => {
             moving?.(null);
-            if (control && !travelled && !pressMenuShown && !longPressHeld) {
+            // A finger that went on to scroll the page is called off, and uses nothing.
+            if (control && !travelled && last.type !== 'pointercancel' && !pressMenuShown && !longPressHeld) {
                 if (square) pickSquare(card, Number(square.dataset.row), Number(square.dataset.column));
                 else if (drawnAt) pickPoint(card, drawnAt);
                 else useInput(card);
@@ -6663,8 +6674,8 @@ export const createWorkspace = (
             { label: tr('Turn {name} over', { name: (openShape() ?? sheet()).name }), icon: menuIcon(ICONS.flip), run: () => flip(true, openShape()) },
             { label: `${tr('Show names')}${showNames ? ' ✓' : ''}`, title: tr('Shows each shape\'s name outside its top-left corner, printed while shown'), run: () => setShowNames(!showNames) },
             { label: `${tr('Show grid')}${showGrid ? ' ✓' : ''}`, title: tr('Grid paper under the shapes: a dot where shapes snap, a dotted line every 4 squares, a pale line every 8; printed while shown'), run: () => setShowGrid(!showGrid) },
-            // Which way the sheets run is asked only where two lie side by side.
-            ...(rightBound || anyJoined(sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('The sheets run from right to left, as the pages of a book written down the page do; printed the same'), run: () => setRightBound(!rightBound) }] : []),
+            // Which side a book is bound on is asked only where two sheets face each other.
+            ...(rightBound || anyFacing(presentedNow(false), sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('Of two sheets facing each other the first is at the right, as in a book written down the page; printed the same'), run: () => setRightBound(!rightBound) }] : []),
             presentEntry(),
             { label: tr('Ops mode'), shortcut: 'Ctrl+E', title: tr('Shapes are used and typed into, never moved, and choosing one blurs nothing'), run: () => setUsing(true) },
             ...(sheets.length > 1 ? [{ label: tr('Go to sheet'), side: sheetEntries() } as MenuEntry] : []),
@@ -6740,15 +6751,18 @@ export const createWorkspace = (
     endBtn.addEventListener('click', () => present(false));
     // Heard before the canvas's own keys, but after a keys shape's, and left to a menu, a field and a shape that takes them.
     window.addEventListener('keydown', (event) => {
-        if (!presenting || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-        const does = presentKey(event.key);
+        if (!presenting || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        const does = presentKey(event.key, event.shiftKey);
         if (!does || editor || document.querySelector('.menu-bar-list') || (event.target as HTMLElement).closest?.('input, textarea, [contenteditable="true"]')) return;
         const kind = selectedCard()?.cell?.kind;
         if (does !== 'end' && (isRangeKind(kind) || kind === 'pad' || kind === 'table')) return;
+        // Space presses a button, and uses a shape that is used by it.
+        if (event.key === ' ' && ((event.target as HTMLElement).closest?.('button') || kind === 'checkbox' || kind === 'dropdown' || kind === 'button' || kind === 'clock' || kind === 'serial')) return;
         event.preventDefault();
         event.stopPropagation();
         if (does === 'end') present(false);
         else if (does === 'first' || does === 'last') showSheetAt(presentedNow().at(does === 'first' ? 0 : -1)!);
+        else if (does === 'down' || does === 'up') moveOrTurn(does === 'down' ? 1 : -1, event.key === ' ' ? 0.8 * scroller.clientHeight : 10 * SQUARE, event.repeat);
         else turnSheets(does === 'forward' ? 1 : does === 'back' ? -1 : wayToward(does, rightBound));
     }, { capture: true });
     // A press beside the sheets turns toward that side.
@@ -7053,7 +7067,7 @@ export const createWorkspace = (
 
     // ── Sheets: turning through them, and each one's back ───────────────────
     /** Shows the sheet at `index` to be worked on: in the middle, or, whole in sight already, where it is. */
-    const showSheetAt = (index: number): void => showView(viewOn({ active, beside }, index));
+    const showSheetAt = (index: number): void => showView(openingOn(index, reading()));
     const showView = (view: SheetView): void => {
         const { active: index } = view;
         // The two sheets whole in sight stay where they are as one or the other is worked on.
@@ -7107,15 +7121,12 @@ export const createWorkspace = (
         }
         if (!turnSheets(1) && !presenting) addSheet();
     };
-    /** What a turn one step forward or back shows. */
-    const turned = (way: -1 | 1): SheetView | 'add' | null => {
-        const standing = sheets.map(orientationOf);
-        return presenting ? turnOpening({ active, beside }, way, presentedNow(), standing, showsAlone()) : turnView({ active, beside }, way, standing, isNarrow());
-    };
-    /** Turns the sheets one step forward or back (page-turning.ts); whether there was anywhere to turn to. */
+    /** What a turn to the opening after this one, or before it, shows; null where there is none. */
+    const turned = (way: -1 | 1): SheetView | null => turnView({ active, beside }, way, reading());
+    /** Turns to the opening after this one or before it (page-turning.ts); whether there was anywhere to turn to. */
     const turnSheets = (way: -1 | 1): boolean => {
         const next = turned(way);
-        if (next === null || next === 'add') return false;
+        if (next === null) return false;
         showView(next);
         return true;
     };
@@ -7137,11 +7148,7 @@ export const createWorkspace = (
         scroller.setAttribute('aria-label', callbacks.projectName?.() || 'Project');
         surface.setAttribute('aria-label', (openShape() ?? sheet()).name);
         const at = openShape();
-        // Where the sheets run to the left, the button to the one after stands at the left; an opened shape's siblings have no such order.
-        foot.classList.toggle('is-right-bound', rightBound && !at);
         if (at) {
-            const mark = previousBtn.querySelector('svg');
-            if (mark) mark.innerHTML = ICONS.previous;
             // An open shape's place: the shapes it lies in, from its sheet down, and which of its siblings it is.
             const siblings = openedSiblings(at);
             const place = siblings.indexOf(at);
@@ -7157,10 +7164,11 @@ export const createWorkspace = (
             nextBtn.setAttribute('aria-label', 'Next shape');
             nextBtn.title = 'The shape after this one, in the same shape';
             const arrow = nextBtn.querySelector('svg');
-            if (arrow) arrow.innerHTML = ICONS.next;
+            if (arrow) arrow.innerHTML = ICONS.turnOn;
             return;
         }
-        nextBtn.hidden = turned(1) === null;
+        const last = turned(1) === null;
+        nextBtn.hidden = last && presenting;
         // Two sheets whole in sight are both counted, and the name is the one's worked on.
         // Presented, the sheets are counted among those presented.
         const order = presenting ? presentedNow() : sheets.map((_, index) => index);
@@ -7179,16 +7187,19 @@ export const createWorkspace = (
         sheetPlace.dataset.baseTitle = sheetPlace.title;
         sheetPlace.setAttribute('aria-label', `${sheet().name}, sheet ${order.indexOf(active) + 1} of ${order.length}${beside === 0 ? '' : `, beside ${sheets[active + beside]!.name}`}${elsewhere.length > 0 ? `, a clock runs on ${elsewhere.join(', ')}` : ''}: go to another sheet`);
         previousBtn.hidden = turned(-1) === null;
-        const last = turned(1) === 'add';
         nextBtn.classList.toggle('is-add', last);
         nextBtn.setAttribute('aria-label', last ? 'Add sheet' : 'Next sheet');
         nextBtn.title = last ? 'Add a sheet after this one' : 'The sheet after this one';
-        const [before, after] = [previousBtn.querySelector('svg'), nextBtn.querySelector('svg')];
-        if (before) before.innerHTML = rightBound ? ICONS.next : ICONS.previous;
-        if (after) after.innerHTML = last ? ICONS.add : rightBound ? ICONS.previous : ICONS.next;
+        const after = nextBtn.querySelector('svg');
+        if (after) after.innerHTML = last ? ICONS.add : ICONS.turnOn;
     }
-    previousBtn.addEventListener('click', turnBack);
-    nextBtn.addEventListener('click', turnForward);
+    for (const [button, turn] of [[previousBtn, turnBack], [nextBtn, turnForward]] as const) {
+        button.addEventListener('click', (event) => {
+            turn();
+            // Pressed by a pointer, a button does not keep the keys from turning the sheets presented.
+            if (presenting && event.detail > 0) scroller.focus({ preventScroll: true });
+        });
+    }
     /** Every sheet, or while presenting every one presented, numbered, the shown one marked: choosing one shows it. */
     const sheetEntries = (): MenuEntry[] => (presenting ? presentedNow() : sheets.map((_, index) => index)).map((index, place): MenuEntry => {
         const each = sheets[index]!;
@@ -7240,36 +7251,77 @@ export const createWorkspace = (
         ]);
     });
 
-    // A swipe across the canvas turns the sheet, where the page cannot scroll
-    // that way any further, so a swipe that scrolls the page still does.
-    let swipe: { x: number; y: number; atLeft: boolean; atRight: boolean } | null = null;
-    scroller.addEventListener('touchstart', (event) => {
-        const touch = event.touches[0];
-        if (event.touches.length !== 1 || !touch || cellUnder(touch.clientX, touch.clientY)) {
-            swipe = null;
-            return;
+    // A swipe turns the sheets: up and down where they are read (presented, or
+    // in the ops mode; else a finger going down moves the page and the panel
+    // under it), across anywhere, toward the side the book is bound on.
+    const edges = (): PageEdges => {
+        const [left, right] = edgesOf(scroller.scrollLeft, scroller.clientWidth, scroller.scrollWidth);
+        // On a phone the page goes down with the panel under it.
+        const down = [scroller, workspaceAreas].map((each) => edgesOf(each.scrollTop, each.clientHeight, each.scrollHeight));
+        return { left, right, top: down.every(([start]) => start), bottom: down.every(([, end]) => end) };
+    };
+    const reads = (): boolean => using && !flipped && !openShape();
+    /** Whether what is at `target` goes up and down itself: a slider, a knob, an XY pad, a field, or anything scrolled, such as a table. */
+    const takesDown = (target: EventTarget | null): boolean => {
+        if (!(target instanceof Element)) return false;
+        if (target.closest('.card-range, .card-pad-area, input, textarea, [contenteditable="true"]')) return true;
+        for (let each: Element | null = target; each && each !== scroller; each = each.parentElement) {
+            if (each.scrollHeight > each.clientHeight + 1 && /auto|scroll/u.test(getComputedStyle(each).overflowY)) return true;
         }
-        swipe = {
-            x: touch.clientX,
-            y: touch.clientY,
-            atLeft: scroller.scrollLeft <= 0,
-            atRight: scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 1
+        return false;
+    };
+    /** Turns to the opening below or above, at its top. */
+    const turnDown = (way: -1 | 1): void => {
+        if (turnSheets(way)) workspaceAreas.scrollTop = 0;
+    };
+    /** Moves the page by `far` pixels down or up where it can go that way, else turns; a key held down stops at the page's edge. */
+    const moveOrTurn = (way: -1 | 1, far: number, held: boolean): void => {
+        const { top, bottom } = edges();
+        if (way === 1 ? !bottom : !top) scroller.scrollBy({ top: way * far });
+        else if (!held || (top && bottom)) turnDown(way);
+    };
+    let swipe: { x: number; y: number; at: PageEdges; across: boolean; down: boolean } | null = null;
+    // Taken as the finger comes down, before the press chooses a shape: a shape
+    // drawn anew takes what was pressed out of the canvas, which then hears no
+    // more of the touch, so what was pressed is listened to itself.
+    canvasArea.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'touch') return;
+        const target = event.target;
+        // A second finger pinches, and a finger drawing a line draws it, however far across it goes.
+        swipe = !event.isPrimary || drawMode || !(target instanceof Node) || !scroller.contains(target) ? null : {
+            x: event.clientX,
+            y: event.clientY,
+            at: edges(),
+            across: !cellUnder(event.clientX, event.clientY),
+            down: reads() && !takesDown(target)
         };
-    }, { passive: true });
-    scroller.addEventListener('touchend', (event) => {
+        target?.addEventListener('touchend', swipeEnd as EventListener, { once: true, passive: true });
+    }, { capture: true });
+    const swipeEnd = (event: TouchEvent): void => {
         const touch = event.changedTouches[0];
         const start = swipe;
         swipe = null;
         if (!start || !touch || longPressHeld) return;
-        const dx = touch.clientX - start.x;
-        const dy = touch.clientY - start.y;
-        if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) / 2) return;
-        // The page follows the finger: dragged to the right, the one at its left comes, which is the one after where the sheets run to the left.
-        const back = (dx > 0) !== rightBound;
-        if (dx > 0 ? !start.atLeft : !start.atRight) return;
-        if (back) turnBack();
-        else if (!openShape()) turnSheets(1);
-    }, { passive: true });
+        // The page follows the finger: one going up brings what is below.
+        const way = swiped(touch.clientX - start.x, touch.clientY - start.y, start.at);
+        if (way === 'up' || way === 'down') {
+            if (start.down) turnDown(way === 'up' ? 1 : -1);
+        } else if (way && start.across) {
+            if (wayToward(way === 'left' ? 'right' : 'left', rightBound) === -1) turnBack();
+            else if (!openShape()) turnSheets(1);
+        }
+    };
+    const wheelTurn = wheelTurning();
+    scroller.addEventListener('wheel', (event) => {
+        if (event.ctrlKey || event.shiftKey || !reads()) return;
+        // Counted in lines or pages by some mice.
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientHeight : 1;
+        const { way, taken } = wheelTurn({ dx: event.deltaX * unit, dy: event.deltaY * unit, at: event.timeStamp },
+            // One begun over what scrolls itself turns nothing, and one that turned scrolls nothing it comes to lie over.
+            () => (takesDown(event.target) ? { left: false, right: false, top: false, bottom: false } : edges()));
+        if (taken) event.preventDefault();
+        if (way !== 0) turnDown(way);
+    }, { passive: false });
 
     const deleteSheet = (): void => {
         if (sheets.length < 2) return;

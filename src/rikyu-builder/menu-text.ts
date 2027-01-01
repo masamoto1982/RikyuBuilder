@@ -266,7 +266,7 @@ const JA: Readonly<Record<string, string>> = {
     'Show grid': '方眼を表示',
     'Grid paper under the shapes: a dot where shapes snap, a dotted line every 4 squares, a pale line every 8; printed while shown': 'シェイプの下に方眼紙を敷きます。シェイプが吸着する点、4 マスごとの点線、8 マスごとの薄い線。表示中は印刷にも出ます',
     'Bind on the right': '右綴じ',
-    'The sheets run from right to left, as the pages of a book written down the page do; printed the same': '縦書きの本のページのように、シートを右から左へ並べます。印刷は変わりません',
+    'Of two sheets facing each other the first is at the right, as in a book written down the page; printed the same': '縦書きの本のように、見開きの前のシートを右に置きます。印刷は変わりません',
     'Present': '作品だけを表示',
     'The sheets alone on the whole screen, turned as slides or as a book opens, and used as in the ops mode; Escape ends it': 'シートだけを画面いっぱいに見せます。横置きはスライド、縦置きは見開きでめくり、シェイプは運用モードと同じに使えます。Escape で終わります',
     'End presenting': '表示を終える',

@@ -15,6 +15,13 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.8
+
+- **breaking** The app, sheets — The sheets lie one opening under another, and a turn goes to the opening below or above: two sheets standing high that face each other side by side, any other alone. Sheets standing high ran across, and a turn between them stopped halfway; sheets lying wide were shown with nothing round them, and now show the one above and the one below, pale. (2027-01-01)
+- **breaking** The app, sheets — Bind on the right puts the first of two facing sheets at the right, and is offered only where two face each other. It ran all the sheets from right to left. (2027-01-01)
+- **breaking** The app, sheets — Sheets face each other counting those presented on a screen lying wide, as Present pairs them. Every sheet standing high was counted while they were worked on. (2027-01-01)
+- **compatible** The app, modes — In the ops mode and while presenting, a swipe up or down and the wheel turn the sheets, once the page can go no further; while presenting, so do the up and down arrows, Space and Shift+Space. (2027-01-01)
+
 ## 1.0.0-beta.7
 
 - **compatible** Sheet, lines — Draw a line draws by hand, in one stroke or point by point. Closed back at its start it is a shape of that outline; left open it is a free line, on no shape, kept, moved, stretched, turned, grouped and copied by itself. (2027-01-01)
