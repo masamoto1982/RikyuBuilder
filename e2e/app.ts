@@ -87,11 +87,7 @@ export class App {
 
     /** Where the shape is on its sheet, and how large, in squares. */
     box(name: string): Promise<{ x: number; y: number; columns: number; rows: number }> {
-        return this.shape(name).evaluate((element, square) => {
-            const { left, top, width, height } = (element as HTMLElement).style;
-            const [x, y, columns, rows] = [left, top, width, height].map((each) => parseFloat(each) / square) as [number, number, number, number];
-            return { x, y, columns, rows };
-        }, SQUARE);
+        return this.placeOf(this.shape(name));
     }
 
     /** A handle of the shape chosen, by its compass point. */
@@ -117,6 +113,44 @@ export class App {
         await this.page.mouse.move(x + (columns * SQUARE * scale) / 2, y + (rows * SQUARE * scale) / 2, { steps: 4 });
         await this.page.mouse.move(x + columns * SQUARE * scale, y + rows * SQUARE * scale, { steps: 4 });
         await this.page.mouse.up();
+    }
+
+    // ── Lines ──
+
+    get freeLines(): Locator { return this.page.locator('.canvas-surface:not(.canvas-neighbour) .card.is-line.is-free'); }
+    get connectors(): Locator { return this.page.locator('.canvas-surface:not(.canvas-neighbour) .card.is-line:not(.is-free)'); }
+    get closingMark(): Locator { return this.page.locator('.canvas-stroke.is-closing'); }
+
+    /** Where the point (`x`, `y`) of the sheet, in the page's own pixels, is on the screen. */
+    at(x: number, y: number): Promise<[number, number]> {
+        return this.page.locator('section.canvas-surface').evaluate((sheet, [px, py]) => {
+            const box = sheet.getBoundingClientRect();
+            const scale = box.width / parseFloat((sheet as HTMLElement).style.width);
+            return [box.left + px * scale, box.top + py * scale] as [number, number];
+        }, [x, y] as const);
+    }
+
+    /** Where `card` is on its sheet, and how large, in squares. */
+    placeOf(card: Locator): Promise<{ x: number; y: number; columns: number; rows: number }> {
+        return card.evaluate((element, square) => {
+            const { left, top, width, height } = (element as HTMLElement).style;
+            const [x, y, columns, rows] = [left, top, width, height].map((each) => parseFloat(each) / square) as [number, number, number, number];
+            return { x, y, columns, rows };
+        }, SQUARE);
+    }
+
+    /** Draws through `points` of the sheet in one stroke, left pressed at its end with `hold`. */
+    async stroke(points: readonly (readonly [number, number])[], { hold = false } = {}): Promise<void> {
+        const [first, ...rest] = points;
+        await this.page.mouse.move(...await this.at(...first!));
+        await this.page.mouse.down();
+        for (const point of rest) await this.page.mouse.move(...await this.at(...point));
+        if (!hold) await this.page.mouse.up();
+    }
+
+    /** Clicks each of `points` of the sheet in turn. */
+    async clickPoints(points: readonly (readonly [number, number])[]): Promise<void> {
+        for (const point of points) await this.page.mouse.click(...await this.at(...point));
     }
 
     // ── The formula bar ──
@@ -145,8 +179,8 @@ export class App {
     projects(): Locator { return this.panel.locator('.project-name'); }
 
     async openProject(name: string): Promise<void> {
-        // By its name alone: the time beside it runs on from it, so `souko` at 14:05 reads as `souko14:05`.
-        await this.panel.locator('.project-open').filter({ has: this.page.locator('.project-name').getByText(name, { exact: true }) }).click();
+        // By its name alone: its row also says when it was changed, and `shop` at 14:30 reads `shop14:30`.
+        await this.panel.locator('.project-open').filter({ has: this.page.locator('.project-name', { hasText: new RegExp(`^${name}$`) }) }).click();
     }
 
     /** Uses a button of the Tools, on the panel's back, which is turned up for it. */

@@ -26,6 +26,7 @@
 | **RB-REQ-018** | 画面は Rust の中核を一つの窓口から呼び、出荷する WebAssembly は `rust/` のソースから作ったものと同じである | `rust/src/bindings.rs`, `src/rikyu-builder/core.ts` | `scripts/build-core.sh` — RB-VER-018-A | QL-A |
 | **RB-REQ-019** | シートは上から下へ見開き単位で並び、次はいつも下にある。組になる縦置きの2枚は綴じる側のとおり左右に並び、ほかは1枚だけで見える。ページを動かせるあいだは動かすのが先で、一回の動きでは1回だけめくれる | `src/rikyu-builder/page-turning.ts`, `src/rikyu-builder/turn-gestures.ts` | `src/rikyu-builder/page-turning.test.ts` — RB-VER-019-A<br>`e2e/turning.e2e.ts` — RB-VER-019-B<br>`src/rikyu-builder/turn-gestures.test.ts` — RB-VER-019-C | QL-C |
 | **RB-REQ-020** | 作品だけの表示は、横置きを1枚ずつ、縦置きを見開きで、上下の操作だけでも最後までめくれ、その画面に見せると決めたシートだけを見せ、ワークブックを変えない | `src/rikyu-builder/presenting.ts` | `src/rikyu-builder/presenting.test.ts` — RB-VER-020-A<br>`e2e/presenting.e2e.ts` — RB-VER-020-B | QL-C |
+| **RB-REQ-021** | 手で描いた線は、始点に戻れば図形に、離れて終われば自由な線になる。自由な線は、近くのシェイプが動いても消えても、保存して開き直しても、そのまま残る | `src/rikyu-builder/stroke.ts`, `src/rikyu-builder/stroke-tool.ts`, `src/rikyu-builder/drawing.ts` | `src/rikyu-builder/stroke.test.ts` — RB-VER-021-A<br>`e2e/drawing.e2e.ts` — RB-VER-021-B | QL-B |
 
 ## 要件に結び付けないファイル
 

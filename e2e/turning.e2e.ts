@@ -129,4 +129,12 @@ test.describe('on a touch screen', () => {
         await app.swipe(0, -180, app.shape('botan').locator('.card-paper'));
         await expect(app.sheetsInSight).toHaveText('2/2');
     });
+
+    test('a line drawn far across by a finger turns no sheet', async ({ app }) => {
+        await app.openWith(page1, page2);
+        await app.tool('Draw a line');
+        await app.swipe(-300, 0);
+        await expect(app.freeLines).toHaveCount(1);
+        await expect(app.sheetsInSight).toHaveText('1/2');
+    });
 });
