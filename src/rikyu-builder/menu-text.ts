@@ -262,7 +262,7 @@ const JA: Readonly<Record<string, string>> = {
     'Show grid': '方眼を表示',
     'Grid paper under the shapes: a dot where shapes snap, a dotted line every 4 squares, a pale line every 8; printed while shown': 'シェイプの下に方眼紙を敷きます。シェイプが吸着する点、4 マスごとの点線、8 マスごとの薄い線。表示中は印刷にも出ます',
     'Bind on the right': '右綴じ',
-    'The sheets run from right to left, as the pages of a manga do; printed the same': '漫画のページのように、シートを右から左へ並べます。印刷は変わりません',
+    'The sheets run from right to left, as the pages of a book written down the page do; printed the same': '縦書きの本のページのように、シートを右から左へ並べます。印刷は変わりません',
     'Ops mode': '運用モード',
     'Shapes are used and typed into, never moved, and choosing one blurs nothing': 'シェイプを使って入力するだけで、動かしません。選んでもほかはぼやけません',
     'Dev mode': '開発モード',

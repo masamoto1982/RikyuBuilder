@@ -1,9 +1,11 @@
-// Turning the sheets half a page at a time (SPECIFICATION.md, The app): what
-// is in sight is one sheet whole in the middle, or the joint of two sheets
-// in the middle with both of them whole, and a turn goes from one to the
-// other. The sheets run to the right, or, bound on the right as a manga is,
-// to the left; two that face each other in the bound book touch, and any
-// other two stand a little apart, where the reader turns the page.
+// Turning the sheets as the pages of a book (SPECIFICATION.md, The app).
+// Only sheets standing high lie side by side: between two of them a turn
+// stops halfway, their joint in the middle with both whole in sight. A
+// sheet lying wide, as a new one does, is shown alone and turned whole, so
+// a workbook of such sheets knows nothing of pages. The sheets run to the
+// right, or, bound on the right, to the left; two that face each other in
+// the bound book touch, and any other two stand a little apart, where the
+// reader turns the page.
 //
 // No DOM here: every rule is tested on its own.
 
@@ -18,27 +20,34 @@ export interface SheetView {
 /** The room between two sheets that do not face each other, in the page's own pixels. */
 export const SHEET_GAP = 4 * SQUARE;
 
-/** `view` as `count` sheets allow it: with no sheet on the side it names, the sheet worked on is in sight alone. */
-export const heldView = ({ active, beside }: SheetView, count: number): SheetView => {
-    const other = active + beside;
-    return { active, beside: other < 0 || other >= count ? 0 : beside };
-};
+/** Whether the sheets at `index` and after it lie side by side: both stand high. */
+export const joinsNext = (standing: readonly Orientation[], index: number): boolean =>
+    standing[index] === 'portrait' && standing[index + 1] === 'portrait';
+
+/** Whether any two sheets lie side by side, so that which way they run is seen. */
+export const anyJoined = (standing: readonly Orientation[]): boolean => standing.some((_, index) => joinsNext(standing, index));
+
+const joins = (standing: readonly Orientation[], index: number, way: -1 | 1): boolean =>
+    joinsNext(standing, way === 1 ? index : index - 1);
+
+/** `view` as the sheets, standing as `standing` says, allow it: with none to lie beside on the side it names, the sheet worked on is in sight alone. */
+export const heldView = ({ active, beside }: SheetView, standing: readonly Orientation[]): SheetView => ({
+    active, beside: beside !== 0 && joins(standing, active, beside) ? beside : 0
+});
 
 /**
- * `view` turned one step forward (1) or back (-1) through `count` sheets:
- * half a sheet, or, where two do not fit (`whole`), to the next sheet alone.
- * The sheet worked on stays so for as long as it is in sight. Null before
- * the first sheet, 'add' past the last.
+ * `view` turned one step forward (1) or back (-1): to the joint with the
+ * next sheet where the two lie side by side, else to that sheet alone, as
+ * always where two do not fit (`whole`). The sheet worked on stays so for as
+ * long as it is in sight. Null before the first sheet, 'add' past the last.
  */
-export const turnView = (view: SheetView, way: -1 | 1, count: number, whole = false): SheetView | 'add' | null => {
-    const held = heldView(view, count);
-    // Counted in halves: an even place is a sheet alone, an odd one the joint after the sheet before it.
-    const place = 2 * held.active + held.beside;
-    const next = place + (whole && place % 2 === 0 ? 2 * way : way);
+export const turnView = (view: SheetView, way: -1 | 1, standing: readonly Orientation[], whole = false): SheetView | 'add' | null => {
+    const { active, beside } = heldView(view, standing);
+    if (beside !== 0) return { active: beside === way ? active + way : active, beside: 0 };
+    const next = active + way;
     if (next < 0) return null;
-    if (next > 2 * (count - 1)) return 'add';
-    if (next % 2 === 0) return { active: next / 2, beside: 0 };
-    return { active: held.active, beside: next > 2 * held.active ? 1 : -1 };
+    if (next >= standing.length) return 'add';
+    return !whole && joins(standing, active, way) ? { active, beside: way } : { active: next, beside: 0 };
 };
 
 /** `view` with the sheet at `index` worked on instead: where both are in sight already, neither moves. */
@@ -54,45 +63,31 @@ export const viewOn = (view: SheetView, index: number): SheetView =>
  * an opening of its own.
  */
 export const facesNext = (standing: readonly Orientation[], index: number): boolean =>
-    standing[index] === 'portrait' && standing[index + 1] === 'portrait' &&
+    joinsNext(standing, index) &&
     standing.slice(0, index).filter((each) => each === 'portrait').length % 2 === 1;
 
-interface Size {
-    readonly width: number;
-    readonly height: number;
-}
-
-/** Where the sheets round the one worked on lie, in its own pixels from its top-left. */
+/** Where the sheets round the one worked on lie, in its own pixels from its left edge. All are of its size. */
 export interface SheetSpread {
-    /** The box of what is whole in sight: the sheet worked on, and the one beside it. */
-    readonly sight: { readonly x: number; readonly y: number } & Size;
+    /** The stretch of what is whole in sight: the sheet worked on, and the one beside it. */
+    readonly sight: { readonly x: number; readonly width: number };
     /** Every other sheet to draw: those in sight, and one past them at either side. */
-    readonly others: readonly ({ readonly index: number; readonly x: number; readonly y: number; readonly whole: boolean } & Size)[];
+    readonly others: readonly { readonly index: number; readonly x: number; readonly whole: boolean }[];
 }
 
-/** Lays the sheets round `view`, each of its own size and standing, in the middle of the height of the one worked on. */
-export const layOut = (view: SheetView, sizes: readonly Size[], standing: readonly Orientation[], rightBound: boolean): SheetSpread => {
-    const { active, beside } = heldView(view, sizes.length);
-    const own = sizes[active]!;
-    const others: { index: number; x: number; y: number; width: number; height: number; whole: boolean }[] = [];
+/** Lays the sheets that lie beside `view`, each `width` wide as the one worked on is. */
+export const layOut = (view: SheetView, standing: readonly Orientation[], width: number, rightBound: boolean): SheetSpread => {
+    const { active, beside } = heldView(view, standing);
+    const others: { index: number; x: number; whole: boolean }[] = [];
     for (const way of [-1, 1] as const) {
         // After the sheet is to its right, or, bound on the right, to its left.
-        const toRight = (way === 1) !== rightBound;
-        let edge = toRight ? own.width : 0;
-        for (let index = active + way, steps = beside === way ? 2 : 1; steps > 0 && sizes[index]; index += way, steps -= 1) {
-            const { width, height } = sizes[index]!;
-            const gap = facesNext(standing, way === 1 ? index - 1 : index) ? 0 : SHEET_GAP;
-            const x = toRight ? edge + gap : edge - gap - width;
-            others.push({ index, x, y: (own.height - height) / 2, width, height, whole: index === active + beside });
-            edge = toRight ? x + width : x;
+        const side = (way === 1) !== rightBound ? 1 : -1;
+        let x = 0;
+        for (let index = active, steps = beside === way ? 2 : 1; steps > 0 && joins(standing, index, way); steps -= 1) {
+            x += side * (width + (facesNext(standing, way === 1 ? index : index - 1) ? 0 : SHEET_GAP));
+            index += way;
+            others.push({ index, x, whole: index === active + beside });
         }
     }
-    const other = others.find((each) => each.whole);
-    if (!other) return { sight: { x: 0, y: 0, ...own }, others };
-    const x = Math.min(0, other.x);
-    const y = Math.min(0, other.y);
-    return {
-        sight: { x, y, width: Math.max(own.width, other.x + other.width) - x, height: Math.max(own.height, other.y + other.height) - y },
-        others
-    };
+    const other = others.find((each) => each.whole)?.x ?? 0;
+    return { sight: { x: Math.min(0, other), width: width + Math.abs(other) }, others };
 };

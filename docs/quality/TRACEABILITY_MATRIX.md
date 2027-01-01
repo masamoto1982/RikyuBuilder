@@ -24,7 +24,7 @@
 | **RB-REQ-016** | 画面は、操作を模型に正しく伝え、結果を正しく映す | `src/entry/main.ts`, `src/rikyu-builder/app.ts`, `src/rikyu-builder/workspace.ts`, `src/rikyu-builder/sheet-neighbours.ts`, `src/rikyu-builder/panel.ts`, `src/rikyu-builder/popup-menu.ts`, `src/rikyu-builder/code-editor.ts`, `src/rikyu-builder/dom.ts`, `src/rikyu-builder/icons.ts`, `src/rikyu-builder/rule-sounds.ts` | 自動の検証はない | QL-B |
 | **RB-REQ-017** | どの成果物も同じ版を名乗り、起動画面でビルドを見分けられる | `package.json`, `vite.config.ts`, `src-tauri/tauri.conf.json` | `scripts/check-version-sync.mjs` — RB-VER-017-A | QL-B |
 | **RB-REQ-018** | 画面は Rust の中核を一つの窓口から呼び、出荷する WebAssembly は `rust/` のソースから作ったものと同じである | `rust/src/bindings.rs`, `src/rikyu-builder/core.ts` | `scripts/build-core.sh` — RB-VER-018-A | QL-A |
-| **RB-REQ-019** | シートは0.5枚ごとにめくれ、綴じ方向と見開きの組のとおりに並ぶ | `src/rikyu-builder/page-turning.ts` | `src/rikyu-builder/page-turning.test.ts` — RB-VER-019-A | QL-C |
+| **RB-REQ-019** | 縦置きのシートは0.5枚ごとにめくれ、綴じ方向と見開きの組のとおりに並ぶ。横置きのシートは1枚だけで見え、1枚ずつめくれる | `src/rikyu-builder/page-turning.ts` | `src/rikyu-builder/page-turning.test.ts` — RB-VER-019-A | QL-C |
 
 ## 要件に結び付けないファイル
 

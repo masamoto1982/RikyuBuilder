@@ -404,11 +404,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4181
+        "count": 4185
       },
       "lines": {
         "covered": 11,
-        "count": 5098
+        "count": 5097
       }
     },
     "src/wasm-interpreter-types.ts": {

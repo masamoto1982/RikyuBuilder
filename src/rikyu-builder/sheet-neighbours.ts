@@ -17,8 +17,8 @@ export interface SheetNeighbours {
     readonly layer: HTMLElement;
     /** The pages shown now. */
     readonly pages: () => readonly NeighbourPage[];
-    /** Lays the pages of `others` beside `shown`, the shown sheet's page, drawn `zoom` times its size; those no longer shown go. */
-    readonly place: (others: SheetSpread['others'], shown: HTMLElement, zoom: number) => void;
+    /** Lays the pages of `others`, each of the size `page`, beside `shown`, the shown sheet's page, drawn `zoom` times its size; those no longer shown go. */
+    readonly place: (others: SheetSpread['others'], page: { readonly width: number; readonly height: number }, shown: HTMLElement, zoom: number) => void;
     /** The place among the sheets of the page pressed, or null for a press on none. */
     readonly pressed: (target: EventTarget | null) => number | null;
 }
@@ -31,7 +31,7 @@ export const sheetNeighbours = (): SheetNeighbours => {
     return {
         layer,
         pages: () => [...shownNow].map(([index, { surface }]) => ({ index, surface })),
-        place: (others, shown, zoom) => {
+        place: (others, { width, height }, shown, zoom) => {
             const wanted = new Set(others.map((each) => each.index));
             for (const [index, { holder }] of shownNow) {
                 if (wanted.has(index)) continue;
@@ -41,7 +41,7 @@ export const sheetNeighbours = (): SheetNeighbours => {
             if (others.length === 0) return;
             const from = layer.getBoundingClientRect();
             const at = shown.getBoundingClientRect();
-            for (const { index, x, y, width, height, whole } of others) {
+            for (const { index, x, whole } of others) {
                 let page = shownNow.get(index);
                 if (!page) {
                     page = { holder: el('div', 'canvas-neighbour'), surface: el('div', 'canvas-surface') };
@@ -54,7 +54,7 @@ export const sheetNeighbours = (): SheetNeighbours => {
                 const { holder, surface } = page;
                 holder.dataset.sheet = String(index);
                 holder.classList.toggle('is-whole', whole);
-                Object.assign(holder.style, { left: `${at.left - from.left + x * zoom}px`, top: `${at.top - from.top + y * zoom}px` });
+                Object.assign(holder.style, { left: `${at.left - from.left + x * zoom}px`, top: `${at.top - from.top}px` });
                 Object.assign(surface.style, { width: `${width}px`, height: `${height}px`, zoom: String(zoom) });
                 surface.style.setProperty('--zoom', String(zoom));
             }

@@ -12,7 +12,7 @@
 // which asks the workbook's guest language, in turn with runs.
 
 import { isGuestError, type GuestCatalog, type GuestExamples, type GuestLanguage, type GuestValue, type Notation } from './guest-language';
-import { heldView, layOut, turnView, viewOn, type SheetSpread, type SheetView } from './page-turning';
+import { anyJoined, heldView, layOut, turnView, viewOn, type SheetSpread, type SheetView } from './page-turning';
 import { sheetNeighbours } from './sheet-neighbours';
 import { composing, el, keepInWindow, readDeviceSetting, SVG_NS, writeDeviceSetting } from './dom';
 import { ICONS, strokeIcon } from './icons';
@@ -1858,8 +1858,8 @@ export const createWorkspace = (
         laid = sheetsInSight();
         const { sight } = laid;
         // The room the sheet beside it takes, so the two lie in the middle of the canvas together.
-        surface.style.margin = [-sight.y, sight.x + sight.width - width, sight.y + sight.height - height, -sight.x].map((each) => `${flipped ? 0 : each}px`).join(' ');
-        if (!flipped) ({ width, height } = sight);
+        surface.style.margin = [0, sight.x + sight.width - width, 0, -sight.x].map((each) => `${flipped ? 0 : each}px`).join(' ');
+        if (!flipped) ({ width } = sight);
         // Two sheets side by side may be drawn smaller than one is, as both are to be seen whole.
         const least = beside === 0 ? 0.5 : 0.2;
         // An opened shape is enlarged to fill what shows of the canvas, as a sheet's page does, up to six times its size.
@@ -1890,7 +1890,7 @@ export const createWorkspace = (
         zoomBtn.setAttribute('aria-label', `Zoom ${Math.round(zoom * 100)}%: choose how the page fits`);
         // Name tags keep their size on the screen (.card-name-tag).
         surface.style.setProperty('--zoom', String(zoom));
-        neighbours.place(laid.others, surface, zoom);
+        neighbours.place(laid.others, page(), surface, zoom);
         placeFoot();
     };
     /** Which sheet beside the shown one is whole in sight with it, if any (page-turning.ts). */
@@ -1898,14 +1898,13 @@ export const createWorkspace = (
     /** Whether the sheets run to the left, as the pages of a book bound on the right do, a setting the workbook keeps. */
     let rightBound = false;
     /** Where the sheets round the shown one lie, as last laid out. */
-    let laid: SheetSpread = { sight: { x: 0, y: 0, width: 0, height: 0 }, others: [] };
+    let laid: SheetSpread = { sight: { x: 0, width: 0 }, others: [] };
     /** On a phone two sheets do not fit: each is shown alone, and turned whole. */
     const showsNeighbours = (): boolean => !flipped && !openShape() && !isNarrow();
     const sheetsInSight = (): SheetSpread => {
-        ({ beside } = heldView({ active, beside: isNarrow() ? 0 : beside }, sheets.length));
-        if (!showsNeighbours()) return { sight: page(), others: [] };
-        const standing = sheets.map(orientationOf);
-        return layOut({ active, beside }, standing.map(pageRect), standing, rightBound);
+        ({ beside } = heldView({ active, beside: isNarrow() ? 0 : beside }, sheets.map(orientationOf)));
+        const { width } = page();
+        return showsNeighbours() ? layOut({ active, beside }, sheets.map(orientationOf), width, rightBound) : { sight: { x: 0, width }, others: [] };
     };
     /** Centres the row of the sheet's place on what shows of the page, or on the canvas when none of it shows. */
     const placeFoot = (): void => {
@@ -1915,7 +1914,7 @@ export const createWorkspace = (
         const page = flipped || beside === 0 ? shown : {
             left: shown.left + sight.x * zoom,
             right: shown.left + (sight.x + sight.width) * zoom,
-            top: shown.top + sight.y * zoom
+            top: shown.top
         };
         const canvas = scroller.getBoundingClientRect();
         const from = Math.max(page.left, canvas.left);
@@ -6544,7 +6543,8 @@ export const createWorkspace = (
             { label: tr('Turn {name} over', { name: (openShape() ?? sheet()).name }), icon: menuIcon(ICONS.flip), run: () => flip(true, openShape()) },
             { label: `${tr('Show names')}${showNames ? ' ✓' : ''}`, title: tr('Shows each shape\'s name outside its top-left corner, printed while shown'), run: () => setShowNames(!showNames) },
             { label: `${tr('Show grid')}${showGrid ? ' ✓' : ''}`, title: tr('Grid paper under the shapes: a dot where shapes snap, a dotted line every 4 squares, a pale line every 8; printed while shown'), run: () => setShowGrid(!showGrid) },
-            { label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('The sheets run from right to left, as the pages of a manga do; printed the same'), run: () => setRightBound(!rightBound) },
+            // Which way the sheets run is asked only where two lie side by side.
+            ...(rightBound || anyJoined(sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('The sheets run from right to left, as the pages of a book written down the page do; printed the same'), run: () => setRightBound(!rightBound) }] : []),
             { label: tr('Ops mode'), shortcut: 'Ctrl+E', title: tr('Shapes are used and typed into, never moved, and choosing one blurs nothing'), run: () => setUsing(true) },
             ...(sheets.length > 1 ? [{ label: tr('Go to sheet'), side: sheetEntries() } as MenuEntry] : []),
             menuLanguageEntry(),
@@ -6934,9 +6934,9 @@ export const createWorkspace = (
         }
         if (!turnSheets(1)) addSheet();
     };
-    /** Turns half a sheet forward or back, or a whole one on a phone; whether there was anywhere to turn to. */
+    /** Turns the sheets one step forward or back (page-turning.ts); whether there was anywhere to turn to. */
     const turnSheets = (way: -1 | 1): boolean => {
-        const next = turnView({ active, beside }, way, sheets.length, isNarrow());
+        const next = turnView({ active, beside }, way, sheets.map(orientationOf), isNarrow());
         if (next === null || next === 'add') return false;
         showView(next);
         return true;
