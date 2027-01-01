@@ -70,7 +70,8 @@ const SECTIONS: readonly Section[] = [
             { match: /^1 corner$/u, label: '1 corner' },
             { match: /^3 corners$/u, label: '3 corners' },
             { match: /^4 corners$/u, label: '4 corners' },
-            { match: /^New line$/u, label: 'New line', icon: ICONS.drawLine }
+            { match: /^New line$/u, label: 'New line', icon: ICONS.drawLine },
+            { match: /^Draw a line$/u, label: 'Draw a line', icon: ICONS.stroke }
         ]
     },
     {

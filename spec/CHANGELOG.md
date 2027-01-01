@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.7
+
+- **compatible** Sheet, lines — Draw a line draws by hand, in one stroke or point by point. Closed back at its start it is a shape of that outline; left open it is a free line, on no shape, kept, moved, stretched, turned, grouped and copied by itself. (2027-01-01)
+
 ## 1.0.0-beta.6
 
 - **compatible** The app, sheets — Present on, on a sheet's back, chooses the screens Present shows it on: any, one lying wide, one standing high, or none. (2027-01-01)
