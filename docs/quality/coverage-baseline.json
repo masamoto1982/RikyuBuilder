@@ -163,12 +163,12 @@
     },
     "src/rikyu-builder/card-model.ts": {
       "branches": {
-        "covered": 1355,
-        "count": 1517
+        "covered": 1377,
+        "count": 1535
       },
       "lines": {
-        "covered": 1157,
-        "count": 1175
+        "covered": 1166,
+        "count": 1184
       }
     },
     "src/rikyu-builder/code-editor.ts": {
@@ -203,22 +203,22 @@
     },
     "src/rikyu-builder/draw-items.ts": {
       "branches": {
-        "covered": 209,
-        "count": 240
+        "covered": 253,
+        "count": 283
       },
       "lines": {
-        "covered": 210,
-        "count": 217
+        "covered": 230,
+        "count": 237
       }
     },
     "src/rikyu-builder/drawing.ts": {
       "branches": {
-        "covered": 189,
-        "count": 233
+        "covered": 207,
+        "count": 255
       },
       "lines": {
-        "covered": 289,
-        "count": 313
+        "covered": 314,
+        "count": 333
       }
     },
     "src/rikyu-builder/effects.ts": {
@@ -299,6 +299,16 @@
       "lines": {
         "covered": 15,
         "count": 73
+      }
+    },
+    "src/rikyu-builder/picture-canvases.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 14
+      },
+      "lines": {
+        "covered": 5,
+        "count": 37
       }
     },
     "src/rikyu-builder/popup-menu.ts": {
@@ -411,6 +421,46 @@
         "count": 51
       }
     },
+    "src/rikyu-builder/symbol-art.ts": {
+      "branches": {
+        "covered": 142,
+        "count": 144
+      },
+      "lines": {
+        "covered": 204,
+        "count": 204
+      }
+    },
+    "src/rikyu-builder/symbol-dialogs.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 31
+      },
+      "lines": {
+        "covered": 10,
+        "count": 117
+      }
+    },
+    "src/rikyu-builder/symbol-pictures.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 14
+      },
+      "lines": {
+        "covered": 1,
+        "count": 28
+      }
+    },
+    "src/rikyu-builder/symbols.ts": {
+      "branches": {
+        "covered": 155,
+        "count": 158
+      },
+      "lines": {
+        "covered": 146,
+        "count": 146
+      }
+    },
     "src/rikyu-builder/table-values.ts": {
       "branches": {
         "covered": 103,
@@ -454,11 +504,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4437
+        "count": 4601
       },
       "lines": {
         "covered": 11,
-        "count": 5263
+        "count": 5456
       }
     },
     "src/wasm-interpreter-types.ts": {

@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.10
+
+- **compatible** Sheet, symbols — Register as symbol… keeps shapes and lines drawn once as a symbol of the workbook, placed by Place a symbol in many places, each of its own size, angle and flip, and all changed by changing the original. A drawing draws one by `use`, with `at`, `size`, `turn` and `flip`. (2027-01-01)
+
 ## 1.0.0-beta.9
 
 - **compatible** Sheet, Style — Fill takes a pattern as well as a colour: dots, parallel lines, dots from one density to another, focus lines and speed lines. So do the `fill` of a drawing's rect, oval and path, and an effect on Fill. (2027-01-02)

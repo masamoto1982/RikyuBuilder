@@ -13,8 +13,8 @@
 
 /*! Rikyu Builder joins shapes with polygon-clipping (c) 2018 Mike Fogel, portions (c) 2016 Alexander Milevski, and splaytree (c) Alexander Milevski, under the MIT License, and robust-predicates (Unlicense): see vendor/polygon-clipping/LICENSE.txt */
 import polygonClipping from 'polygon-clipping';
-import type { Card, Rect } from './card-model';
-import { ELLIPSE, SQUARE, outlineCorners } from './card-model';
+import type { BoxPart, Card, Rect } from './card-model';
+import { ELLIPSE, SQUARE, outlineCorners, textPlace } from './card-model';
 
 export type Point = readonly [number, number];
 export type Ring = readonly Point[];
@@ -106,9 +106,10 @@ const sameRings = (a: readonly Ring[], b: readonly Ring[]): boolean => {
  * outline takes any form. A rectangle or an ellipse turned by a quarter
  * stays one, its width and height swapped; any other outline that comes
  * back to its own stock form keeps it. A shape's value is not turned: text
- * is always read upright. Answers whether anything changed.
+ * is always read upright. A symbol placed is turned by `placed`, given where
+ * its middle goes. Answers whether anything changed.
  */
-export const turnCards = (cards: readonly Card[], turn: Turn): boolean => {
+export const turnCards = (cards: readonly Card[], turn: Turn, placed?: (card: Card, middle: Point, turn: Turn) => void): boolean => {
     if (cards.length === 0) return false;
     const boxes = cards.map(boxOf);
     const left = Math.min(...boxes.map((box) => box.x));
@@ -135,8 +136,9 @@ export const turnCards = (cards: readonly Card[], turn: Turn): boolean => {
     let changed = false;
     cards.forEach((card, index) => {
         const box = boxes[index]!;
-        const before = JSON.stringify([card.x, card.y, card.rows, card.columns, card.path, card.line?.points]);
-        if (card.line) {
+        const before = JSON.stringify([card.x, card.y, card.rows, card.columns, card.path, card.line?.points, card.symbol]);
+        if (card.symbol && placed) placed(card, move([box.x + box.width / 2, box.y + box.height / 2]), turn);
+        else if (card.line) {
             const placed = boxRings([toPixels([card.line.points], box)[0]!.map(move)]);
             Object.assign(card, { x: placed.x, y: placed.y, rows: placed.rows, columns: placed.columns });
             card.line = { ...card.line, points: placed.rings[0]! };
@@ -147,7 +149,7 @@ export const turnCards = (cards: readonly Card[], turn: Turn): boolean => {
             if (stock || sameRings(placed.rings, outlineRings({ corners: card.corners }))) delete card.path;
             else card.path = placed.rings;
         }
-        if (JSON.stringify([card.x, card.y, card.rows, card.columns, card.path, card.line?.points]) !== before) changed = true;
+        if (JSON.stringify([card.x, card.y, card.rows, card.columns, card.path, card.line?.points, card.symbol]) !== before) changed = true;
     });
     return changed;
 };
@@ -264,6 +266,27 @@ export const arrowHead = (from: Point, tip: Point, width: number): Point[] => {
     const bx = tip[0] - ux * length;
     const by = tip[1] - uy * length;
     return [tip, [bx - uy * half, by + ux * half], [bx + uy * half, by - ux * half]];
+};
+
+/**
+ * A line through `points` (pixels), `width` wide, as it is drawn: its run,
+ * stopped short of an arrowhead's tip so a wide line's square end never
+ * shows past it, and the head at each end that has one.
+ */
+export const lineWithHeads = (points: readonly Point[], arrows: Arrows, width: number): { run: Point[]; heads: Point[][] } => {
+    const run = [...points];
+    const heads: Point[][] = [];
+    const tip = (at: number, from: number): void => {
+        const [tx, ty] = points[at]!;
+        const [fx, fy] = points[from]!;
+        heads.push(arrowHead(points[from]!, points[at]!, width));
+        const length = Math.hypot(tx - fx, ty - fy);
+        const back = Math.min(length, arrowLength(width) * 0.6);
+        if (length > 0) run[at] = [tx - ((tx - fx) / length) * back, ty - ((ty - fy) / length) * back];
+    };
+    if (points.length >= 2 && (arrows === 'start' || arrows === 'both')) tip(0, 1);
+    if (points.length >= 2 && (arrows === 'end' || arrows === 'both')) tip(points.length - 1, points.length - 2);
+    return { run, heads };
 };
 
 /**
@@ -551,6 +574,16 @@ export const drawnTextRoom = (rings: readonly Ring[]): { left: number; top: numb
     if (roomCache.size > 200) roomCache.clear();
     roomCache.set(key, room);
     return room;
+};
+
+/** Where a shape's value is set: in the room its stock outline holds, or, for one of its own form, the room found inside it. */
+export const placeOfText = (card: Pick<Card, 'corners' | 'path' | 'align'>): BoxPart => {
+    if (!card.path) return textPlace(card.corners, card.align);
+    const { middle, ...room } = drawnTextRoom(card.path);
+    if (card.align.down !== 'middle') return room;
+    const centre = Math.min(Math.max(middle, room.top), room.top + room.height);
+    const reach = Math.min(centre - room.top, room.top + room.height - centre);
+    return reach <= 0 ? room : { left: room.left, top: centre - reach, width: room.width, height: 2 * reach };
 };
 
 // ── Groups and fixing to the canvas ─────────────────────────────────────────

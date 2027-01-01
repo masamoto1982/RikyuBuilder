@@ -256,6 +256,8 @@ export interface Card {
     path?: readonly Ring[];
     /** Set when the shape is a line: its points and arrowheads, and the shapes it runs between. */
     line?: CardLine;
+    /** Set when the shape is a symbol placed: which, and how it is turned. Its picture is the symbol's own (symbols.ts), never copied here. */
+    symbol?: PlacedSymbol;
     /** The groups it is in, outermost first: a click takes the outermost whole. */
     groups?: readonly string[];
     /** How round its corners are, the radius in squares (ROUNDINGS: 1, 2 or 4), one radius for every outline; absent, sharp. */
@@ -276,6 +278,21 @@ export interface Card {
     /** The language its formulas, and its children's, are written in, by its name; without one, its parent's. */
     language?: string;
 }
+
+/** A symbol as one shape places it: its name, the degrees it is turned clockwise, and whether it is flipped left to right before that. */
+export interface PlacedSymbol {
+    readonly name: string;
+    readonly turn: number;
+    readonly flip: boolean;
+}
+
+/** A saved placed symbol read back as untrusted: its name, or none; turned within one turn. */
+const readPlaced = (value: unknown): PlacedSymbol | undefined => {
+    if (value === null || typeof value !== 'object') return undefined;
+    const { name, turn, flip } = value as Record<string, unknown>;
+    if (typeof name !== 'string' || name === '') return undefined;
+    return { name, turn: (((typeof turn === 'number' && Number.isFinite(turn) ? turn : 0) % 360) + 360) % 360, flip: flip === true };
+};
 
 /**
  * How a background image fills its shape: stretched to the shape's box, as
@@ -1535,6 +1552,7 @@ export interface SavedCard {
     readonly path?: readonly Ring[];
     /** A line's, its ends' shapes by name on its own sheet; `free` for one drawn by hand, on no shape. */
     readonly line?: { readonly points: Ring; readonly arrows: CardLine['arrows']; readonly from?: string; readonly to?: string; readonly free?: true };
+    readonly symbol?: PlacedSymbol;
     readonly groups?: readonly string[];
     /** Its corners' radius in squares; `true`, as a workbook saved before there were steps has it, is one square. */
     readonly rounded?: number | boolean;
@@ -1602,6 +1620,7 @@ export const saveCards = (
         ...(effects ? { effects } : {}),
         ...(card.path ? { path: card.path } : {}),
         ...(card.line ? { line: savedLine(card.line, all) } : {}),
+        ...(card.symbol ? { symbol: card.symbol } : {}),
         ...(card.groups && card.groups.length > 0 ? { groups: card.groups } : {}),
         ...(card.rounded ? { rounded: card.rounded } : {}),
         ...(card.language === undefined ? {} : { language: card.language }),
@@ -1827,6 +1846,12 @@ export const readSavedCards = (
             delete card.path;
             // Its ends' shapes are found by name once the sheet is read.
             if (line.free !== true && (typeof line.from === 'string' || typeof line.to === 'string')) lineEnds.push([card, line.from, line.to]);
+        }
+        const symbol = isLine ? undefined : readPlaced(saved.symbol);
+        if (symbol) {
+            // A symbol placed shows its picture alone: it holds no value and has no outline of its own.
+            Object.assign(card, { symbol, cell: null, corners: 4 });
+            delete card.path;
         }
         if (Array.isArray(saved.groups)) {
             const groups = saved.groups.filter(isGroupMark).slice(0, 32);
@@ -2243,6 +2268,13 @@ export const makeSheet = (id: string, name: string, orientation: Orientation, ch
 /** The saved form of the format this file writes. */
 export const BOOK_FORMAT = 2;
 
+/** A symbol as saved: its name, its base point as fractions of its picture, and its shapes, saved as a sheet's are. */
+export interface SavedSymbol {
+    readonly name: string;
+    readonly base: readonly [number, number];
+    readonly children: readonly SavedCard[];
+}
+
 /**
  * The workbook as the session saves it: one tree of shapes. The workbook
  * is the outermost shape, `book`, and keeps what belongs to all of it; its
@@ -2265,6 +2297,8 @@ export interface SavedBook {
         readonly rightBound?: boolean;
         /** Whether it opens in the ops mode, where shapes are used and not moved (U-03). */
         readonly using?: boolean;
+        /** Its symbols, drawings registered under a name to be placed again and again (symbols.ts). */
+        readonly symbols?: readonly SavedSymbol[];
         readonly children: readonly SavedCard[];
     };
     readonly shown: readonly string[];

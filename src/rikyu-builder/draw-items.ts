@@ -1,6 +1,6 @@
 // A drawing (Rikyu Builder specification, Sheet): a board whose picture is
-// a List of things to draw, each a Record of one of four kinds — `rect`,
-// `oval`, `path` and `text` — with `fill`, `line`, `width` and `size`, and
+// a List of things to draw, each a Record of one of five kinds — `rect`,
+// `oval`, `path`, `text` and `use`, a symbol by its name — with `fill`, `line`, `width` and `size`, and
 // one `view` that sets the drawing's own width and height. Lists given
 // where a number or a colour goes draw one thing per element, so a bar
 // chart is one Record, not a loop; nested Lists are drawn flat, and NIL
@@ -11,6 +11,11 @@
 import type { GuestValue } from './guest-language';
 import { colourOf, COLOUR_NAMES, cssColor, TEXT_SIZE_PX, type CardColor, type TextSize } from './card-model';
 import { numberOf } from './effects';
+import { artHasPatterns, paintSymbol, type PictureOf, type SymbolArt } from './symbol-art';
+
+/** The symbol of a name: its picture, null while nothing is in it, or why there is none. */
+export type SymbolOf = (name: string) => SymbolArt | null | { readonly problem: string };
+const NO_SYMBOLS: SymbolOf = (name) => ({ problem: `there is no symbol '${name}'` });
 import { isPattern, paintPattern, readPattern, type Box, type Pattern } from './tones';
 
 /** Which side of its point a text stands on: `center` (the default) has the point at its middle, `left` at its start, `right` at its end. */
@@ -22,6 +27,8 @@ export type DrawItem = (
     | { readonly kind: 'rect' | 'oval'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly fill: string | Pattern | null; readonly line: string | null; readonly width: number }
     | { readonly kind: 'path'; readonly points: readonly number[]; readonly fill: string | Pattern | null; readonly line: string | null; readonly width: number }
     | { readonly kind: 'text'; readonly text: string; readonly x: number; readonly y: number; readonly color: string; readonly size: number; readonly align: TextAlign }
+    /** A symbol, its base point at (`x`, `y`), `size` high (its own height without one), flipped left to right, then turned clockwise by degrees. */
+    | { readonly kind: 'use'; readonly art: SymbolArt; readonly x: number; readonly y: number; readonly size: number; readonly turn: number; readonly flip: boolean }
 ) & {
     /** The box `[ x y width height ]` outside which nothing of it is drawn, if it is given one. */
     readonly clip?: readonly [number, number, number, number];
@@ -35,9 +42,9 @@ export interface Drawing {
     readonly problems: readonly string[];
 }
 
-const KINDS = ['rect', 'oval', 'path', 'text'] as const;
+const KINDS = ['rect', 'oval', 'path', 'text', 'use'] as const;
 /** Every key an item is read by; any other is said, and the rest drawn. */
-const KEYS: readonly string[] = [...KINDS, 'view', 'at', 'fill', 'line', 'width', 'size', 'align', 'clip'];
+const KEYS: readonly string[] = [...KINDS, 'view', 'at', 'fill', 'line', 'width', 'size', 'align', 'clip', 'turn', 'flip'];
 
 /** The value of the entry `key` of a Record, ignoring case. */
 const field = (value: GuestValue, key: string): GuestValue | undefined =>
@@ -50,9 +57,11 @@ const isItem = (value: GuestValue): boolean =>
 /**
  * `value` as a drawing: a Record that draws, or a List (Lists inside it
  * drawn flat) whose every element is such a Record or NIL. Anything else is
- * not a drawing (null), and is written as any value is.
+ * not a drawing (null), and is written as any value is. What a `use` names
+ * is found by `symbolOf`: the formula gives the name alone, so a symbol
+ * changed is drawn again without working any formula out.
  */
-export const readDrawing = (value: GuestValue, show: (value: GuestValue) => string): Drawing | null => {
+export const readDrawing = (value: GuestValue, show: (value: GuestValue) => string, symbolOf: SymbolOf = NO_SYMBOLS): Drawing | null => {
     const flat: GuestValue[] = [];
     const gather = (each: GuestValue): boolean => {
         if (each.t === 'nil') return true;
@@ -73,7 +82,7 @@ export const readDrawing = (value: GuestValue, show: (value: GuestValue) => stri
         if (unknown.length > 0) {
             problems.push(`Item ${index + 1}: ${unknown.join(', ')} ${unknown.length === 1 ? 'is not a key' : 'are not keys'} a drawing reads; it reads ${KEYS.join(', ')}`);
         }
-        const problem = readItem(each, show, items, (seen) => (view = seen));
+        const problem = readItem(each, show, items, (seen) => (view = seen), symbolOf);
         if (problem) problems.push(`Item ${index + 1}: ${problem}`);
     });
     return { items, view, problems };
@@ -89,7 +98,7 @@ const at = (place: Spread, index: number): GuestValue => ('one' in place ? place
  * (every List given the same length, a single value standing for all);
  * the problem that keeps it from being drawn, if any.
  */
-const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: DrawItem[], setView: (view: [number, number]) => void): string | null => {
+const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: DrawItem[], setView: (view: [number, number]) => void, symbolOf: SymbolOf): string | null => {
     const view = field(item, 'view');
     if (view !== undefined) {
         const size = view.t === 'list' && view.items.length === 2 ? view.items.map(numberOf) : null;
@@ -114,15 +123,15 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
         const written = holder?.t === 'list' ? holder.items.map((each) => (each.t === 'sym' ? each.v : show(each))).join(' ') : name;
         return `${name} is a name inside [ ]; write { ${written} } to use its value`;
     };
-    // Where the thing is: four numbers for a rect or an oval, the text and its point for a text.
+    // Where the thing is: four numbers for a rect or an oval, the text or the symbol's name and its point for a text or a use.
     let coordinates: number[] = [];
-    let textPlace = -1;
+    let namePlace = -1;
     if (kind === 'rect' || kind === 'oval') {
         if (body.t !== 'list' || body.items.length !== 4) return `${kind} is [ x y width height ]`;
         coordinates = body.items.map((each) => add(each, body));
-    } else if (kind === 'text') {
-        textPlace = add(body);
-        if (style.at === undefined) return 'text needs at: [ x y ]';
+    } else if (kind === 'text' || kind === 'use') {
+        namePlace = add(body);
+        if (style.at === undefined) return `${kind} needs at: [ x y ]`;
         if (style.at.t !== 'list' || style.at.items.length !== 2) return 'at is [ x y ]';
         const at = style.at;
         coordinates = at.items.map((each) => add(each, at));
@@ -144,6 +153,8 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
     const widthPlace = add(style.width);
     const sizePlace = add(style.size);
     const alignPlace = add(style.align);
+    const turnPlace = kind === 'use' ? add(field(item, 'turn')) : -1;
+    const flipPlace = kind === 'use' ? add(field(item, 'flip')) : -1;
     const lengths = new Set(places.flatMap((place) => ('many' in place ? [place.many.length] : [])));
     if (lengths.size > 1) return `the Lists it is given are of different lengths (${[...lengths].join(', ')})`;
     const count = lengths.size === 0 ? 1 : [...lengths][0]!;
@@ -184,8 +195,23 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
         }
         const drawn: DrawItem[] = [];
         for (let index = 0; index < count; index += 1) {
+            if (kind === 'use') {
+                const name = at(places[namePlace]!, index);
+                if (name.t === 'nil') continue;
+                if (name.t !== 'str') throw new Error(`use is a symbol's name in quotes, not ${show(name)}`);
+                const flip = flipPlace < 0 ? null : at(places[flipPlace]!, index);
+                if (flip && flip.t !== 'bool' && flip.t !== 'nil') throw new Error(`flip is TRUE or FALSE, not ${show(flip)}`);
+                const size = sizePlace < 0 ? null : number(sizePlace, index, 'size');
+                if (size !== null && size < 0) throw new Error('size is how high the symbol is drawn, not below 0');
+                const art = symbolOf(name.v);
+                if (art && 'problem' in art) throw new Error(art.problem);
+                const [x, y] = [number(coordinates[0]!, index, 'x'), number(coordinates[1]!, index, 'y')];
+                const turn = turnPlace < 0 ? 0 : number(turnPlace, index, 'turn');
+                if (art) drawn.push(clipped({ kind, art, x, y, size: size ?? art.ink.height, turn, flip: flip?.t === 'bool' && flip.v }));
+                continue;
+            }
             if (kind === 'text') {
-                const text = at(places[textPlace]!, index);
+                const text = at(places[namePlace]!, index);
                 if (text.t === 'nil') continue;
                 const size = sizePlace < 0 ? 1 : number(sizePlace, index, 'size');
                 if (![1, 2, 3, 4].includes(size)) throw new Error('size is 1 to 4');
@@ -262,8 +288,8 @@ export const drawingPoint = (x: number, y: number, width: number, height: number
     return { t: 'list', items: [exact(across), exact(down)] };
 };
 
-/** Draws `drawing` on `context`, a canvas `width` by `height` CSS pixels, its view stretched to fill it. */
-export const paintDrawing = (context: CanvasRenderingContext2D, drawing: Drawing, width: number, height: number): void => {
+/** Draws `drawing` on `context`, a canvas `width` by `height` CSS pixels, its view stretched to fill it; the pictures in its symbols are `pictureOf`'s. */
+export const paintDrawing = (context: CanvasRenderingContext2D, drawing: Drawing, width: number, height: number, pictureOf: PictureOf = () => null): void => {
     const [sx, sy] = drawing.view ? [width / drawing.view[0], height / drawing.view[1]] : [1, 1];
     for (const item of drawing.items) {
         context.save();
@@ -273,13 +299,17 @@ export const paintDrawing = (context: CanvasRenderingContext2D, drawing: Drawing
             context.rect(x * sx, y * sy, w * sx, h * sy);
             context.clip();
         }
-        paintItem(context, item, sx, sy, Math.min(sx, sy), { x: 0, y: 0, width, height });
+        const scale = Math.min(sx, sy);
+        if (item.kind === 'use') {
+            // A symbol keeps its proportions, as a text's letters do, however the view is stretched.
+            paintSymbol(context, item.art, { x: item.x * sx, y: item.y * sy, anchor: item.art.base, scale: (item.size * scale) / item.art.ink.height, turn: item.turn, flip: item.flip }, pictureOf);
+        } else paintItem(context, item, sx, sy, scale, { x: 0, y: 0, width, height });
         context.restore();
     }
 };
 
 /** Draws one item, its units scaled by `sx` and `sy`, and a text's letters by `textScale`, the smaller of the two, so they keep their shape (V-09). */
-const paintItem = (context: CanvasRenderingContext2D, item: DrawItem, sx: number, sy: number, textScale: number, window: Box): void => {
+const paintItem = (context: CanvasRenderingContext2D, item: Exclude<DrawItem, { kind: 'use' }>, sx: number, sy: number, textScale: number, window: Box): void => {
     if (item.kind === 'text') {
         context.fillStyle = item.color;
         context.font = `${item.size * textScale}px ui-monospace, SFMono-Regular, Menlo, monospace`;
@@ -308,7 +338,7 @@ const paintItem = (context: CanvasRenderingContext2D, item: DrawItem, sx: number
     }
 };
 
-type Figure = Exclude<DrawItem, { kind: 'text' }>;
+type Figure = Exclude<DrawItem, { kind: 'text' | 'use' }>;
 
 /** The box a figure fills, in pixels. */
 const boxOf = (item: Figure, sx: number, sy: number): Box => {
@@ -322,8 +352,8 @@ const boxOf = (item: Figure, sx: number, sy: number): Box => {
     return { x, y, width: greatest(xs!) * sx - x, height: greatest(ys!) * sy - y };
 };
 
-/** Whether any of `drawing` is filled with a pattern, whose fine dots and lines want drawing as large as they are shown. */
-export const hasPatterns = (drawing: Drawing): boolean => drawing.items.some((item) => item.kind !== 'text' && isPattern(item.fill));
+/** Whether any of `drawing`, or of a symbol it uses, is filled with a pattern, whose fine dots and lines want drawing as large as they are shown. */
+export const hasPatterns = (drawing: Drawing): boolean => drawing.items.some((item) => (item.kind === 'use' ? artHasPatterns(item.art) : item.kind !== 'text' && isPattern(item.fill)));
 
 /** Makes the outline of a figure the path of `context`. */
 const outlineItem = (context: CanvasRenderingContext2D, item: Figure, sx: number, sy: number): void => {

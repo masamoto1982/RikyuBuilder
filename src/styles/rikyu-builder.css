@@ -3802,6 +3802,121 @@ html:has(.workspace.is-using) {
     background: transparent;
 }
 
+/* A symbol placed: its picture, over the shape and a little past its edge. */
+.card-symbol {
+    position: absolute;
+    pointer-events: none;
+}
+
+/* The symbols' list: each its picture and name, to place it, and what else is
+   done with it; and the choice of a base point, nine places over a square. */
+.canvas-symbol-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 0 8px;
+    border-block-end: 1px solid var(--color-medium);
+
+    &:last-child { padding-block-end: 0; border-block-end: 0; }
+    > .canvas-symbol-fields { flex: 1; border-block-start: 0; }
+}
+
+.canvas-symbol-place {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: start;
+    cursor: pointer;
+
+    &:hover { background: var(--color-light); }
+}
+
+.canvas-symbol-tool {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color-text);
+    cursor: pointer;
+
+    &:hover { background: var(--color-light); }
+}
+
+/* Out of a symbol's page, back to the sheet: beside its name. */
+.canvas-symbol-done {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: start;
+    margin-inline-start: 8px;
+    padding: 0.2rem 0.75rem;
+    border: 1px solid oklch(0.44 0.13 262.2);
+    border-radius: var(--radius-button);
+    background: var(--color-white);
+    color: oklch(0.44 0.13 262.2);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+}
+
+.canvas-symbol-thumb {
+    flex: none;
+    width: 48px;
+    height: 48px;
+}
+
+.canvas-symbol-asked {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    .canvas-rules-note { flex-basis: 100%; }
+}
+
+.canvas-symbol-label { font-size: 0.8125rem; }
+
+.canvas-symbol-base {
+    align-self: flex-start;
+    display: grid;
+    grid-template-columns: repeat(3, 24px);
+}
+
+.canvas-symbol-spot {
+    display: grid;
+    place-items: center;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border: 1px solid var(--color-text-light);
+        border-radius: 50%;
+    }
+
+    &[aria-pressed="true"]::before {
+        border-color: oklch(0.44 0.13 262.2);
+        background: oklch(0.44 0.13 262.2);
+    }
+}
+
 .card-drawing {
     display: block;
     width: 100%;

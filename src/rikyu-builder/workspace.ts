@@ -52,6 +52,9 @@ import {
     ROUNDING_NAMES,
     ELLIPSE,
     cardRect,
+    freshCardName,
+    isCardName,
+    makeSheet,
     cardsFitPage,
     pageRect,
     placeRect,
@@ -74,7 +77,6 @@ import {
     LINE_STYLES,
     LINE_WIDTHS,
     lineDashes,
-    type BoxPart,
     newCardAt,
     outlineCorners,
     canRound,
@@ -112,7 +114,6 @@ import {
     setOrientation,
     setCardText,
     setCorners,
-    textPlace,
     type AlignAcross,
     type AlignDown,
     renameSheet,
@@ -195,19 +196,27 @@ import { holdVoice, playSound, playTone, soundingVoices } from './rule-sounds';
 import { connectionsOf, formulaParts, type Connections } from './kashin';
 import { clampNotch, fractionOf, notchAt, readPadRange, rangeStep, rangeValue, readRange, type PadRange, type Range } from './range-input';
 import { showPopupMenu, type MenuEntry, type SideMenu } from './popup-menu';
-import { getMenuLanguage, MENU_LANGUAGES, MENU_LANGUAGE_NAMES, setMenuLanguage, tr } from './menu-text';
+import { englishOf, getMenuLanguage, MENU_LANGUAGES, MENU_LANGUAGE_NAMES, setMenuLanguage, tr } from './menu-text';
 import { drawingPoint, hasPatterns, paintDrawing, readDrawing, type Drawing } from './draw-items';
+import { pictureCanvases } from './picture-canvases';
 import { fillLayers, patternSample } from './fill-layer';
 import { patternChoices } from './pattern-menu';
 import { isPattern, isSeenThrough, type CardFill } from './tones';
 import { parseDelimited, pasteInto, rowsInSight, setSquare, TABLE_ROW_PX, tableBox, tableColumnWidths, tableFileText, tableView, viewSquareText, widestRow, type TableGrid, type TableView } from './table-values';
 import { notTimeReason } from './time-values';
 import {
-    ARROWS, ARROW_NAMES, JOINS, JOIN_NAMES, arrowHead, arrowLength, drawnTextRoom, linkCurve, groupCards, isConnector, joinOutlines, outerGroup,
+    ARROWS, ARROW_NAMES, JOINS, JOIN_NAMES, arrowHead, lineWithHeads, linkCurve, groupCards, isConnector, joinOutlines, outerGroup, placeOfText,
     onRings, pixelRings, ringsClipPath, ringsPath, routeLine, routeLines, dropLooseLines, toPixels, turnCards, ungroupCards, withGroups,
     type Arrows, type Join, type Point, type Turn
 } from './drawing';
 import { strokeTool } from './stroke-tool';
+import { registerDialog, symbolListDialog } from './symbol-dialogs';
+import { symbolPictures } from './symbol-pictures';
+import { artHasPatterns, cornerFor, draggedSymbol, paintSymbol, refitSymbol, spotInBox, symbolBox, symbolScale, turnedSymbol, type SymbolArt } from './symbol-art';
+import {
+    bringSymbols, brokenLink, freshSymbolName, placedCard, quotesName, readSymbols, renameSymbol, savedSymbolsOf, saveSymbols, symbolNamed, symbolNameProblem,
+    symbolOf, symbolPage, symbolProblem, usedSymbols, usesOf, type CardSymbol
+} from './symbols';
 
 
 /** Ajisai's examples, for a language that gives none of its own. */
@@ -405,7 +414,15 @@ export const createWorkspace = (
     // The workbook: its sheets in tab order, and the one shown.
     let sheets: Sheet[] = [];
     let active = 0;
-    const sheet = (): Sheet => sheets[active]!;
+    /** The workbook's symbols, and the one opened to be changed: its shapes stand on a page of their own, shown in place of the sheet. */
+    let symbols: CardSymbol[] = [];
+    let editing: { symbol: CardSymbol; readonly page: Sheet; stood: SymbolStand } | null = null;
+    /** How a symbol opened, and the shapes that place it, stood then: what each change lays them by again, so that no rounding adds up. */
+    interface SymbolStand {
+        readonly art: SymbolArt | null;
+        readonly boxes: ReadonlyMap<string, { readonly x: number; readonly y: number; readonly rows: number; readonly columns: number }>;
+    }
+    const sheet = (): Sheet => editing?.page ?? sheets[active]!;
     /** Whether a back shows, in place of the shown sheet's face. */
     let flipped = false;
     /** The shape whose back shows while `flipped`: null for the shown sheet's. */
@@ -538,13 +555,15 @@ export const createWorkspace = (
     /** Each project's undo history while another is shown, by its key, and the shown one's key (U-10). */
     const keptHistories = new Map<string, KeptHistory>();
     let historyKey: string | undefined;
+    /** The workbook shown, by its key, or, without one, as no other is. */
+    let bookShown: unknown;
     /**
      * The workbook as undo keeps it. Each sheet's language is part of each
      * state, so undo takes a change of language back too. A state marked `moves`
      * takes back, with it, what a clock or keys moved: a clock's run, ended
      * by stopping it, a tick stepped by hand, a state started over.
      */
-    const snapshot = (moves = false): string => JSON.stringify({ libraries: Object.fromEntries(libraries), sheets: saveSheets(sheets), ticks: clockCounts(), ...(moves ? { moves: true } : {}) });
+    const snapshot = (moves = false): string => JSON.stringify({ libraries: Object.fromEntries(libraries), sheets: saveSheets(sheets), ...(symbols.length > 0 ? { symbols: saveSymbols(symbols) } : {}), ticks: clockCounts(), ...(moves ? { moves: true } : {}) });
     /** Each clock's count of ticks, by sheet and name: undo keeps it, as no saved workbook does, so a run undone takes its ticks back too. */
     const clockCounts = (): Record<string, number> => {
         const counts: Record<string, number> = {};
@@ -568,7 +587,7 @@ export const createWorkspace = (
         // A line only joins two shapes: one whose shape is gone goes with it.
         // Its ends follow the shapes they are on, wherever those went.
         let rerouted = false;
-        for (const each of sheets) {
+        for (const each of editing ? [...sheets, editing.page] : sheets) {
             const kept = dropLooseLines(each.children);
             if (kept.length < each.children.length) {
                 each.children = kept;
@@ -587,6 +606,7 @@ export const createWorkspace = (
             picked = new Set([...picked].filter((id) => findCard(id)));
         }
         if (rerouted && !editor) draw();
+        if (editing && !keepSymbol()) return;
         const state = snapshot();
         if (state !== unmarked(current)) {
             const marked = moves ? snapshot(true) : state;
@@ -678,7 +698,13 @@ export const createWorkspace = (
     const zoomBtn = el('button', 'canvas-zoom');
     zoomBtn.type = 'button';
     zoomBtn.setAttribute('aria-haspopup', 'menu');
-    foot.append(previousBtn, sheetPlace, nextBtn, zoomBtn);
+    // Beside a symbol's place, the way back to the sheet.
+    const symbolDone = el('button', 'canvas-symbol-done', 'Done');
+    symbolDone.type = 'button';
+    symbolDone.title = 'Back to the sheet (Escape)';
+    symbolDone.hidden = true;
+    symbolDone.addEventListener('click', () => closeSymbol());
+    foot.append(previousBtn, sheetPlace, nextBtn, symbolDone, zoomBtn);
     // Why the selected shape is in error, whole, under the formula bar: read
     // and copied there, and reached from the formula field by the keyboard
     // (S-13). It floats over the canvas's top, so the page never moves.
@@ -715,7 +741,7 @@ export const createWorkspace = (
     }, { capture: true });
 
     // Before the first workbook is put on the canvas (its store still opening) there is no sheet, and no card.
-    const findCard = (id: string | undefined): Card | undefined => sheets[active]?.children.find((card) => card.id === id);
+    const findCard = (id: string | undefined): Card | undefined => (editing?.page ?? sheets[active])?.children.find((card) => card.id === id);
     const selectedCard = (): Card | undefined =>
         findCard(selection?.cardId ?? (picked.size === 1 ? [...picked][0] : undefined));
     /** The cards a card command acts on: those chosen whole, else the selected one, in the sheet's order. */
@@ -1471,45 +1497,40 @@ export const createWorkspace = (
         );
     };
 
+    const canvases = pictureCanvases(() => zoom);
+    /** The symbols' pictures; one with an image in it is painted again once that has loaded. */
+    const pictures = symbolPictures(() => {
+        drawn = new Map();
+        symbolsPainted = -1;
+        draw();
+    });
+    const symbolArt = (card: Card): SymbolArt | null => (card.symbol ? pictures.of(card.symbol.name)?.art ?? null : null);
+    /** Why `card`, a symbol placed, shows nothing: its symbol is not there. */
+    const missingSymbol = (card: Card): readonly string[] => {
+        const found = card.symbol ? pictures.symbolOf(card.symbol.name) : null;
+        return found && 'problem' in found ? [asSentence(found.problem)] : [];
+    };
+    /** The symbols' pictures as last painted (`pictures.latest`). */
+    let symbolsPainted = 0;
+    /** The picture of `card`, a symbol placed, over its box and as far past it as its lines reach. */
+    const symbolElement = (card: Card): HTMLCanvasElement | null => {
+        const art = symbolArt(card);
+        if (!art) return null;
+        const [width, height] = [card.columns * SQUARE, card.rows * SQUARE];
+        const spot = spotInBox(art, card.symbol!, width, height);
+        const edge = Math.ceil(art.edge * spot.scale) + 1;
+        const canvas = el('canvas', 'card-symbol');
+        Object.assign(canvas.style, { left: `${-edge}px`, top: `${-edge}px`, width: `calc(100% + ${2 * edge}px)`, height: `calc(100% + ${2 * edge}px)` });
+        canvases.show(canvas, {
+            paint: (context) => paintSymbol(context, art, { ...spot, x: spot.x + edge, y: spot.y + edge }, pictures.pictureOf),
+            width: width + 2 * edge, height: height + 2 * edge, patterned: artHasPatterns(art)
+        });
+        return canvas;
+    };
     /**
      * Draws `drawing`, `card`'s picture, over its whole box, its view
      * stretched to fill it; what could not be drawn is said when pointed at.
      */
-    /** What each drawing's canvas shows, and its size in CSS pixels, so a print can draw it again finer (V-02). */
-    const drawnPictures = new WeakMap<HTMLCanvasElement, { readonly drawing: Drawing; readonly width: number; readonly height: number }>();
-    /**
-     * Draws `drawing` on `canvas` at `scale` pixels to one of its own, and
-     * never more than 16 million in all. One with a pattern is drawn as
-     * large as it is shown, whatever size the page is, so its dots and
-     * lines are as sharp as a shape's.
-     */
-    const drawFinely = (canvas: HTMLCanvasElement, drawing: Drawing, width: number, height: number, finest: number): void => {
-        const scale = Math.min(finest, Math.max(1, Math.sqrt(16_000_000 / Math.max(1, width * height))));
-        canvas.width = Math.max(1, Math.round(width * scale));
-        canvas.height = Math.max(1, Math.round(height * scale));
-        const context = canvas.getContext('2d');
-        if (!context) return;
-        context.setTransform(scale, 0, 0, scale, 0, 0);
-        paintDrawing(context, drawing, width, height);
-    };
-    const screenScale = (drawing: Drawing): number => (window.devicePixelRatio || 1) * (hasPatterns(drawing) ? zoom : 1);
-    /** The enlargement the drawings with patterns were last drawn for, and the wait before they are drawn for another. */
-    let patternZoom = 1;
-    let redrawing: ReturnType<typeof setTimeout> | undefined;
-    /** Draws the drawings with patterns again once the page has come to rest at another size. */
-    const sharpenPatterns = (): void => {
-        clearTimeout(redrawing);
-        if (zoom === patternZoom) return;
-        redrawing = setTimeout(() => {
-            patternZoom = zoom;
-            for (const page of [surface, ...neighbours.pages().map((each) => each.surface)]) {
-                for (const canvas of page.querySelectorAll<HTMLCanvasElement>('canvas.card-drawing')) {
-                    const known = drawnPictures.get(canvas);
-                    if (known && hasPatterns(known.drawing)) drawFinely(canvas, known.drawing, known.width, known.height, screenScale(known.drawing));
-                }
-            }
-        }, 120);
-    };
     const paintDrawingCell = (card: Card, cell: HTMLElement, shown: HTMLElement, drawing: Drawing): void => {
         cell.classList.remove('is-number', 'is-over-zero');
         if (drawing.problems.length > 0) cell.title = drawing.problems.join('\n');
@@ -1519,8 +1540,7 @@ export const createWorkspace = (
         const canvas = shown.querySelector<HTMLCanvasElement>('canvas.card-drawing') ?? el('canvas', 'card-drawing');
         if (drawing.view) canvas.dataset.view = JSON.stringify(drawing.view);
         else delete canvas.dataset.view;
-        drawFinely(canvas, drawing, width, height, screenScale(drawing));
-        drawnPictures.set(canvas, { drawing, width, height });
+        canvases.show(canvas, { paint: (context) => paintDrawing(context, drawing, width, height, pictures.pictureOf), width, height, patterned: hasPatterns(drawing) });
         if (canvas.parentElement !== shown) shown.replaceChildren(canvas);
     };
 
@@ -1777,6 +1797,7 @@ export const createWorkspace = (
         for (const { index, surface: beside } of neighbours.pages()) if (sheets[index]) paintCells(beside, sheets[index], only);
         paintFormulaBar();
     };
+    const NOT_WORKED_OUT: ShapeResult = { value: NIL_VALUE };
     /** Writes the values of `of`'s shapes (those of `only`, or all) on `on`, the page it is drawn on. */
     const paintCells = (on: HTMLElement, of: Sheet, only?: ReadonlySet<string>): void => {
         const cards = new Map(of.children.map((card) => [card.id, card]));
@@ -1792,16 +1813,17 @@ export const createWorkspace = (
             if (!card || !shown) continue;
             // A board shows its picture, not its value (the square last clicked).
             const picture = card.cell?.kind === 'board' ? extraValues.get(card.id)?.get(PICTURE_EXTRA) : undefined;
-            const result = card.cell?.kind === 'board' ? picture : values.get(card.id);
+            // A symbol's shapes, on its own page, hold text alone, which nothing works out.
+            const result = card.cell?.kind === 'board' ? picture : values.get(card.id) ?? (of === editing?.page ? NOT_WORKED_OUT : undefined);
             cell.classList.toggle('is-error', result?.error !== undefined);
             cell.classList.remove('is-off-list');
-            const drawing = card.cell?.kind === 'board' && card.cell.drawing && picture?.value ? readDrawing(picture.value, (value) => showValue(value)) : null;
+            const drawing = card.cell?.kind === 'board' && card.cell.drawing && picture?.value ? readDrawing(picture.value, (value) => showValue(value), pictures.symbolOf) : null;
             const grid = picture?.value && !card.cell?.drawing ? boardGrid(picture.value, (value) => showValue(value)) : null;
             cell.classList.toggle('is-board', grid !== null || drawing !== null);
             // A drawing with items it cannot draw is marked at its corner, saying why when pointed at.
             const element = cell.closest<HTMLElement>('.card');
             // A board's squares whose Records cannot be read whole are said the same way (S-08, S-09).
-            const pictureProblems = drawing?.problems ?? grid?.problems ?? [];
+            const pictureProblems = drawing?.problems ?? grid?.problems ?? missingSymbol(card);
             element?.classList.toggle('has-draw-problem', pictureProblems.length > 0);
             const drawMark = element?.querySelector<HTMLElement>('.card-draw-mark');
             if (drawMark) drawMark.title = pictureProblems.join('\n');
@@ -1943,7 +1965,7 @@ export const createWorkspace = (
         // Name tags keep their size on the screen (.card-name-tag).
         surface.style.setProperty('--zoom', String(zoom));
         neighbours.place(laid.others, surface, zoom);
-        sharpenPatterns();
+        canvases.sharpen(() => [surface, ...neighbours.pages().map((each) => each.surface)]);
         placeFoot();
     };
     /** Which sheet beside the shown one is in sight with it, if any (page-turning.ts). */
@@ -1965,7 +1987,7 @@ export const createWorkspace = (
     const presentedNow = (high = screenHigh()): number[] => presentedSheets(sheets.map((each) => each.presentOn), high);
     /** Whether two sheets are never shown together: on a phone, and, presented, on a screen standing high. */
     const showsAlone = (): boolean => isNarrow() || (presenting && screenHigh());
-    const showsNeighbours = (): boolean => !flipped && !openShape() && !isNarrow();
+    const showsNeighbours = (): boolean => !flipped && !editing && !openShape() && !isNarrow();
     const sheetsInSight = (): SheetSpread => {
         const now = reading();
         const view = openingOn(active, now);
@@ -2121,7 +2143,7 @@ export const createWorkspace = (
             card.name, card.rows, card.columns, card.corners, card.align, card.style, selection?.cardId === card.id ? 2 : picked.has(card.id) ? 1 : 0,
             card.path ?? null, card.line ?? null, using, card.rounded ?? 0,
             card.image ? [card.image.fit, card.image.src.length, card.image.src.slice(-24)] : null,
-            boundaryLanguage(card), clipOf(card)
+            boundaryLanguage(card), clipOf(card), card.symbol ? [card.symbol, pictures.of(card.symbol.name)?.version] : null
         ]);
     /** How much of `card` the shapes it is inside cut away, as a CSS inset from its own box; null when none. */
     const clipOf = (card: Card): string | null => {
@@ -2196,6 +2218,8 @@ export const createWorkspace = (
         paper.append(drawMark);
         const line = outlineLine(card);
         if (line) paper.append(line);
+        const picture = symbolElement(card);
+        if (picture) paper.append(picture);
         element.append(paper);
         // Its name, outside its top-left corner, while names are shown: never in the way of a press, never printed.
         element.append(el('span', 'card-name-tag', card.name));
@@ -2253,16 +2277,6 @@ export const createWorkspace = (
         }
     };
 
-    /** Where a shape's value is set: in the room its stock outline holds, or, for one of its own form, the room found inside it. */
-    const placeOfText = (card: Card): BoxPart => {
-        if (!card.path) return textPlace(card.corners, card.align);
-        const { middle, ...room } = drawnTextRoom(card.path);
-        if (card.align.down !== 'middle') return room;
-        const centre = Math.min(Math.max(middle, room.top), room.top + room.height);
-        const reach = Math.min(centre - room.top, room.top + room.height - centre);
-        return reach <= 0 ? room : { left: room.left, top: centre - reach, width: room.width, height: 2 * reach };
-    };
-
     /**
      * A line: drawn in its box's pixels, its colour, width and dashes as its
      * style's line, and an arrowhead at an end that has one; it is taken by
@@ -2283,25 +2297,7 @@ export const createWorkspace = (
         svg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
         svg.setAttribute('aria-hidden', 'true');
         const points = toPixels([own.points], { x: 0, y: 0, width: rect.width, height: rect.height })[0]!;
-        // The stroke stops short of an arrowhead's tip, so a wide line's square end never shows past it.
-        const drawn = points.map((point) => [...point] as [number, number]);
-        const shorten = (at: number, from: number): void => {
-            const [tx, ty] = drawn[at]!;
-            const [fx, fy] = drawn[from]!;
-            const run = Math.hypot(tx - fx, ty - fy);
-            const back = Math.min(run, arrowLength(width) * 0.6);
-            if (run > 0) drawn[at] = [tx - ((tx - fx) / run) * back, ty - ((ty - fy) / run) * back];
-        };
-        const heads: Point[][] = [];
-        if (drawn.length >= 2 && (own.arrows === 'start' || own.arrows === 'both')) {
-            heads.push(arrowHead(points[1]!, points[0]!, width));
-            shorten(0, 1);
-        }
-        if (drawn.length >= 2 && (own.arrows === 'end' || own.arrows === 'both')) {
-            const last = points.length - 1;
-            heads.push(arrowHead(points[last - 1]!, points[last]!, width));
-            shorten(last, last - 1);
-        }
+        const { run: drawn, heads } = lineWithHeads(points, own.arrows, width);
         const d = `M${drawn.map(([x, y]) => `${x} ${y}`).join(' L')}`;
         const chosen = selection?.cardId === card.id || picked.has(card.id);
         if (line !== 'none' && lineWidth > 0) {
@@ -2444,7 +2440,7 @@ export const createWorkspace = (
     const paintOverlaps = (): void => {
         // A hidden shape (Show when, or an effect) lies over nothing that needs telling.
         // A shape inside another lies there by being put in, not over it by chance.
-        const pairs = overlapPairs(shownCards().filter((card) => driven.drives.get(card.id)?.shown ?? isShown(card, extraValues.get(card.id))))
+        const pairs = overlapPairs(shownCards().filter((card) => !card.symbol && (driven.drives.get(card.id)?.shown ?? isShown(card, extraValues.get(card.id)))))
             .filter(([back, front]) => !ancestorsOf(front, sheet().children).includes(back) && !ancestorsOf(back, sheet().children).includes(front));
         const stacked = new Set(pairs.flatMap(([back, front]) => [back.id, front.id]));
         for (const element of surface.querySelectorAll<HTMLElement>('.card')) {
@@ -2638,7 +2634,10 @@ export const createWorkspace = (
         }
         paintOverlaps();
         for (const id of unpainted) fresh.add(id);
-        paintValues(fresh);
+        // A symbol changed is drawn again wherever it shows; no formula is worked out for it.
+        const changedSymbols = symbolsPainted !== pictures.latest();
+        symbolsPainted = pictures.latest();
+        paintValues(changedSymbols ? undefined : fresh);
         paintListening();
     };
 
@@ -2886,8 +2885,8 @@ export const createWorkspace = (
         if (!card) return;
         const name = nameBox.value.trim();
         if (name === card.name) return;
-        const problem = nameProblem(sheets, card, name, rules, reservedBy(name, sheetOf(card)) ?? reservedBy(name, cardScope(card)) ?? guest().name);
-        if (problem !== null || !renameCard(sheets, card, name, rules)) {
+        const problem = nameProblem(editing ? [editing.page] : sheets, card, name, rules, reservedBy(name, sheetOf(card)) ?? reservedBy(name, cardScope(card)) ?? guest().name);
+        if (problem !== null || !renameCard(editing ? [editing.page] : sheets, card, name, rules)) {
             toast(`${problem ?? `'${name}' cannot be a name`}. ${card.name} keeps its name.`);
             if (keep) nameBox.select();
             else nameBox.value = card.name;
@@ -2970,10 +2969,10 @@ export const createWorkspace = (
         if (result?.error !== undefined) lines.push(result.error);
         else if (picture?.value) {
             // A drawing's items, or a board's squares, that cannot be read whole (S-08, S-09).
-            const problems = card.cell?.drawing ? readDrawing(picture.value, (value) => showValue(value))?.problems : boardGrid(picture.value, (value) => showValue(value))?.problems;
+            const problems = card.cell?.drawing ? readDrawing(picture.value, (value) => showValue(value), pictures.symbolOf)?.problems : boardGrid(picture.value, (value) => showValue(value))?.problems;
             lines.push(...(problems ?? []));
         }
-        lines.push(...(driven.problems.get(card.id) ?? []));
+        lines.push(...missingSymbol(card), ...(driven.problems.get(card.id) ?? []));
         const failed = stuck.get(card.id);
         if (failed !== undefined) lines.push(`Next value: ${failed}`);
         lines.push(...ownErrors(card));
@@ -3298,6 +3297,18 @@ export const createWorkspace = (
             if (entered && card.cell?.kind === 'state' && card.cell.held !== undefined) startOver(card);
             return;
         }
+        if (card.symbol) {
+            toast(SYMBOL_HOLDS);
+            paintFormulaBar();
+            return;
+        }
+        // In a symbol what is typed is its text, a number too: nothing there is worked out.
+        if (editing) {
+            card.cell = text === '' ? null : { kind: 'string', text };
+            unpainted.add(card.id);
+            changed();
+            return;
+        }
         // A state given a new start starts over, with nothing of its last Next value's error.
         if (card.cell?.kind === 'state') stuck.delete(card.id);
         // A checkbox's or a button's text is its label, words not worked out.
@@ -3394,8 +3405,9 @@ export const createWorkspace = (
      * and else named apart; the copies are then
      * the ones chosen, and one undo takes them all away.
      */
-    const placeCopies = (originals: readonly Card[], done: string, from = sheet().name, written = languageOf(sheet())): void => {
+    const placeCopies = (taken: readonly Card[], done: string, from = sheet().name, written = languageOf(sheet())): void => {
         editor?.blur();
+        const originals = editing ? taken : withSymbols(taken, done);
         const copies = duplicateCards(sheet().children, originals, makeId, area(), sheet().children, sheetNames(sheets), (name) => rules.reserved(name, sheet()),
             { rules, from, dest: sheet() });
         if (!copies || copies.length === 0) {
@@ -3433,6 +3445,15 @@ export const createWorkspace = (
         surface.querySelector(`.card[data-card="${copies[0]!.id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         scroller.focus({ preventScroll: true });
     };
+    /** `taken`, shapes about to be laid here; pasted from another workbook, their symbols come with them, named apart from those here. */
+    const withSymbols = (taken: readonly Card[], done: string): readonly Card[] => {
+        if (done !== 'Pasted' || clipboardBook === bookShown || clipboardSymbols.length === 0) return taken;
+        const cards = structuredClone(taken as Card[]);
+        const apart = bringSymbols(symbols, clipboardSymbols, cards);
+        pictures.refresh(symbols);
+        if (apart.length > 0) window.setTimeout(() => toast(`${apart.join(', ')} here is another drawing than where these came from: their formulas show the one here.`), 0);
+        return cards;
+    };
     /** `chosen` with every connector of the sheet between two of its shapes: it goes with its shapes, and only with both. */
     const withLines = (chosen: readonly Card[]): Card[] => {
         // A shape takes every shape inside it along.
@@ -3458,6 +3479,9 @@ export const createWorkspace = (
      * sheet, any sheet of the workbook, as often as asked.
      */
     let clipboard: Card[] = [];
+    /** The symbols they show, as they were, and the workbook they are of: pasted into another, the shapes take them along. */
+    let clipboardSymbols: CardSymbol[] = [];
+    let clipboardBook: unknown;
     /** What Copy put on the system clipboard as text, by which Paste knows its own copy. */
     let clipboardText = '';
     /** The sheet the clipboard's shapes were copied from, whose names their formulas were written with. */
@@ -3473,6 +3497,8 @@ export const createWorkspace = (
             return false;
         }
         clipboard = structuredClone(withLines(chosen));
+        clipboardSymbols = structuredClone(usedSymbols(clipboard, symbols));
+        clipboardBook = bookShown;
         clipboardSheet = sheet().name;
         clipboardLanguage = languageOf(sheet());
         const shapes = clipboard.filter((card) => !card.line);
@@ -3494,6 +3520,186 @@ export const createWorkspace = (
     const pasteCards = (): void => {
         if (clipboard.length === 0) return;
         placeCopies(clipboard, 'Pasted', clipboardSheet, clipboardLanguage);
+    };
+
+    // ── Symbols ──────────────────────────────────────────────────────────────
+    /** What a symbol placed holds, said when it is typed into. */
+    const SYMBOL_HOLDS = 'A symbol placed shows its picture alone: double-click it, or choose Edit the symbol in its menu, to change the original.';
+    const standOf = (symbol: CardSymbol): SymbolStand => ({
+        art: pictures.of(symbol.name)?.art ?? null,
+        boxes: new Map(usesOf(symbol.name, bookCards(sheets)).map(({ id, x, y, rows, columns }) => [id, { x, y, rows, columns }]))
+    });
+    const symbolOpened = (symbol: CardSymbol, orientation = symbolPage(symbol)): NonNullable<typeof editing> => {
+        pictures.refresh(symbols);
+        return { symbol, page: makeSheet(makeId(), symbol.name, orientation, symbol.cards), stood: standOf(symbol) };
+    };
+    /** Opens the original of the symbol `name`, its shapes on a page of their own, worked on as a sheet's are. */
+    const openSymbol = (name: string): void => {
+        const symbol = symbolNamed(symbols, name);
+        if (!symbol || using) return;
+        editor?.blur();
+        if (drawMode) stopDrawing();
+        opened = null;
+        selection = null;
+        picked = new Set();
+        editing = symbolOpened(symbol);
+        draw();
+        scroller.scrollTo({ left: 0, top: 0 });
+        scroller.focus({ preventScroll: true });
+        toast(`${symbol.name} is open: what you change here changes wherever it is placed. Done, or Escape, goes back to the sheet.`);
+    };
+    const closeSymbol = (): void => {
+        if (!editing) return;
+        editor?.blur();
+        if (drawMode) stopDrawing();
+        editing = null;
+        opened = null;
+        selection = null;
+        picked = new Set();
+        toast('');
+        draw();
+        scroller.scrollTo({ left: 0, top: 0 });
+    };
+    /**
+     * Takes what the open symbol's page now holds as the symbol, and lays
+     * again the shapes that place it; where it holds what no symbol may,
+     * the change is put back, saying why, and the answer is false.
+     */
+    function keepSymbol(): boolean {
+        const { symbol, page: own, stood } = editing!;
+        const problem = symbolProblem(own.children);
+        if (problem !== null) {
+            applyState(current, false, 'Undid');
+            toast(`A symbol is a drawing, with nothing in it to work out or use: ${problem}.`);
+            return false;
+        }
+        symbol.cards = own.children;
+        const was = stood.art;
+        if (!pictures.refresh(symbols)) return true;
+        const now = pictures.of(symbol.name)?.art;
+        if (was && now) {
+            for (const each of sheets) for (const card of usesOf(symbol.name, each.children)) {
+                const into = parentOf(card, each.children);
+                Object.assign(card, refitSymbol({ ...card, ...stood.boxes.get(card.id) }, card.symbol!, was, now, into ? innerTrim(cardRect(into)) : placeRect(orientationOf(each)), gridOffset(orientationOf(each))));
+            }
+        }
+        return true;
+    }
+    /** Registers the chosen shapes as the symbol `name`, which then stands in their place; why it is refused, or null. */
+    const registerChosen = (name: string, base: readonly [number, number]): string | null => {
+        const refused = symbolNameProblem(name, symbols);
+        if (refused !== null) return `${refused}.`;
+        const chosen = withLines(chosenCards());
+        const made = symbolOf(name, base, chosen, makeId);
+        symbols.push(made);
+        pictures.refresh(symbols);
+        const art = pictures.of(name)?.art;
+        if (!art) {
+            symbols.pop();
+            pictures.refresh(symbols);
+            return 'Nothing of it would be seen: give the shapes a fill, a line or text.';
+        }
+        // Shapes a formula reads, an effect drives or a line joins to others stay: to take them away would break those.
+        const ids = new Set(chosen.map((card) => card.id));
+        const links = connections();
+        const tied = chosen.find((card) => [...(links.get(card.id)?.readBy ?? []), ...(links.get(card.id)?.drivenBy ?? [])].some((id) => !ids.has(id)) ||
+            sheet().children.some((line) => isConnector(line) && !ids.has(line.id) && (line.line!.from === card.id || line.line!.to === card.id)));
+        if (!tied) {
+            const boxes = chosen.map(cardRect);
+            const placed: Card = {
+                id: makeId(), name: placedName(name), x: Math.min(...boxes.map((each) => each.x)), y: Math.min(...boxes.map((each) => each.y)),
+                rows: art.box.height / SQUARE, columns: art.box.width / SQUARE, corners: 4, align: DEFAULT_ALIGN, cell: null,
+                style: { ...DEFAULT_STYLE, fill: 'none', line: 'none' }, symbol: { name, turn: 0, flip: false }
+            };
+            const into = chosen.find((card) => card.parent !== undefined && !ids.has(card.parent))?.parent;
+            if (into) placed.parent = into;
+            const last = sheet().children.indexOf(chosen.at(-1)!);
+            sheet().children = [...sheet().children.slice(0, last + 1), placed, ...sheet().children.slice(last + 1)].filter((card) => !ids.has(card.id));
+            picked = new Set();
+            selection = { cardId: placed.id };
+        }
+        toast(`Registered ${name}. Place a symbol, in the empty canvas's menu, places it again${tied ? `; the shapes stay as they were, as ${tied.name || 'a line'} is read, driven or joined to others` : ''}.`);
+        draw();
+        changed();
+        return null;
+    };
+    /** A name for a shape that places the symbol `name`: that name numbered where it can be a shape's, else any. */
+    const placedName = (name: string): string => {
+        const taken = (each: string): boolean => rules.reserved(each, sheet()) || sheetNames(sheets).some((other) => other.toUpperCase() === each.toUpperCase());
+        const stem = isCardName(name) ? name.replace(/[0-9]+$/u, '').slice(0, 30) : '';
+        const numbered = stem === '' ? '' : freshCardName(sheet().children, stem, sheetNames(sheets));
+        return numbered !== '' && !taken(numbered) ? numbered : freshShapeName(bookCards(sheets), sheetNames(sheets), Math.random, (each) => rules.reserved(each, sheet()));
+    };
+    /** The list of symbols, one chosen placed with its base point at `point`. */
+    const symbolList = (point: { readonly x: number; readonly y: number }): SideMenu => symbolListDialog({
+        symbols: () => symbols,
+        pictureOf: pictures.pictureOf,
+        uses: ({ name }) => ({ placed: usesOf(name, bookCards(sheets)).length, formulas: bookCards(sheets).filter((card) => quotesName(card, name)).length }),
+        place: (symbol) => {
+            const into = openShape();
+            const card = placedCard(symbol, makeId(), placedName(symbol.name), [point.x, point.y], into ? innerTrim(cardRect(into)) : area(), gridAt());
+            if (!card) {
+                toast(`${symbol.name} is empty: nothing of it would be seen.`);
+                return;
+            }
+            if (into) card.parent = into.id;
+            placeNew(card);
+        },
+        edit: (symbol) => openSymbol(symbol.name),
+        rename: (symbol, name, base) => {
+            const refused = symbolNameProblem(name, symbols, symbol);
+            if (refused !== null) return `${refused}.`;
+            const quoted = name === symbol.name ? [] : bookCards(sheets).filter((card) => quotesName(card, symbol.name));
+            if (clipboardBook === bookShown) renameSymbol({ ...symbol }, name, clipboard);
+            renameSymbol(symbol, name, bookCards(sheets));
+            symbol.base = base;
+            pictures.refresh(symbols);
+            draw();
+            onChanged();
+            if (quoted.length > 0) toast(`${quoted.map((card) => card.name).join(', ')} ${quoted.length === 1 ? 'names' : 'name'} it by the name it had: a formula is changed where it is written.`);
+            return null;
+        },
+        remove: (symbol) => {
+            breakLinks(usesOf(symbol.name, bookCards(sheets)), false);
+            symbols = symbols.filter((each) => each !== symbol);
+            pictures.refresh(symbols);
+            draw();
+            changed();
+            toast(`Deleted the symbol ${symbol.name}. Undo (Ctrl+Z) brings it back.`);
+        }
+    });
+    /** Puts in place of each of `placed` the shapes it shows, in one group; `alone`, as a change of its own, and chosen. */
+    const breakLinks = (placed: readonly Card[], alone: boolean): void => {
+        const made: Card[] = [];
+        for (const home of sheets) {
+            for (const card of placed.filter((each) => home.children.includes(each))) {
+                const symbol = symbolNamed(symbols, card.symbol!.name);
+                const art = symbolArt(card);
+                if (!symbol || !art) continue;
+                const given: string[] = [];
+                const nameFor = (wanted: string): string => {
+                    const refused = (name: string): boolean => rules.reserved(name, home) || [...home.children, ...sheets].some((each) => each.name.toUpperCase() === name.toUpperCase()) || given.includes(name.toUpperCase());
+                    let name = wanted;
+                    for (let n = 2; refused(name); n += 1) name = `${wanted.slice(0, 34)}${n}`;
+                    given.push(name.toUpperCase());
+                    return name;
+                };
+                const shapes = brokenLink(card, symbol, art, `g${makeId().replace(/[^A-Za-z0-9]/gu, '')}${Date.now().toString(36)}`, makeId, nameFor);
+                home.children = home.children.flatMap((each) => (each === card ? shapes : [each]));
+                deleted.set(card.name.toUpperCase(), 'shape');
+                made.push(...shapes);
+            }
+        }
+        if (!alone) return;
+        if (made.length === 0) {
+            toast('Its symbol is not in this workbook, so there is nothing to make shapes of.');
+            return;
+        }
+        selection = null;
+        picked = new Set(made.filter((card) => !isConnector(card)).map((card) => card.id));
+        toast('Made shapes of their own, in one group: they no longer follow the symbol.');
+        draw();
+        changed();
     };
 
     // ── Selecting and editing cards ──────────────────────────────────────────
@@ -4189,6 +4395,11 @@ export const createWorkspace = (
             toast(card.line.free ? FREE_LINE : LINE_ONLY);
             return;
         }
+        if (card.symbol) {
+            if (initial === undefined && !using) openSymbol(card.symbol.name);
+            else toast(SYMBOL_HOLDS);
+            return;
+        }
         // An input is not typed into: it is used.
         if (card.cell?.kind === 'checkbox' || card.cell?.kind === 'dropdown' || card.cell?.kind === 'button') {
             if (initial === undefined || initial === ' ') useInput(card);
@@ -4462,6 +4673,7 @@ export const createWorkspace = (
         if (!selection) {
             if (picked.size === 0) {
                 if (event.key === 'Escape' && openShape()) openUp();
+                else if (event.key === 'Escape') closeSymbol();
                 return;
             }
             if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -5065,6 +5277,13 @@ export const createWorkspace = (
                 if (at.includes('e')) right = Math.max(Math.min(right + dx, Math.max(farX, right)), left + SQUARE);
                 if (at.includes('n')) top = Math.min(Math.max(Math.min(bound.y, top), before.y + dy), bottom - SQUARE);
                 if (at.includes('s')) bottom = Math.max(Math.min(bottom + dy, Math.max(farY, bottom)), top + SQUARE);
+                const art = symbolArt(shape.card);
+                if (art) {
+                    // A symbol keeps its proportions; one that would run past the edge stays the size it last had.
+                    const box = draggedSymbol(art, shape.card.symbol!, before, { x: left, y: top, width: right - left, height: bottom - top }, at);
+                    if (rectHolds(bound, box)) shape.shaped = box;
+                    continue;
+                }
                 if (move.shiftKey) {
                     // With Shift held a shape is stretched in steps of the silver ratio: a square or a 1 : √2 rectangle, its sides from 8·√2ⁿ, the step nearest the pointer, the corner or edge across from the handle staying put; a step too small to read what it holds gives way to the next one up, and one past the page's edge to the next one down.
                     const fitted = (size: { rows: number; columns: number }) => {
@@ -5580,8 +5799,8 @@ export const createWorkspace = (
         const cards = chosen;
         if (chosen.length === 0 && chosenCards().length > 0) toast(LINE_STAYS);
         if (cards.length === 0) return;
-        const before = cards.map((card) => ({ x: card.x, y: card.y, rows: card.rows, columns: card.columns, path: card.path, line: card.line }));
-        if (!turnCards(cards, how)) return;
+        const before = cards.map((card) => ({ x: card.x, y: card.y, rows: card.rows, columns: card.columns, path: card.path, line: card.line, symbol: card.symbol }));
+        if (!turnCards(cards, how, turnPlaced)) return;
         if (!cards.every((card) => rectHolds(roomOf(card), cardRect(card)))) {
             cards.forEach((card, index) => {
                 const was = before[index]!;
@@ -5589,6 +5808,7 @@ export const createWorkspace = (
                 if (was.path) card.path = was.path;
                 else delete card.path;
                 if (was.line) card.line = was.line;
+                if (was.symbol) card.symbol = was.symbol;
             });
             toast('Shapes stay on the page: turned, one would run past its edge.');
             return;
@@ -5596,6 +5816,14 @@ export const createWorkspace = (
         if (cards.length === chosen.length) toast('');
         draw();
         onChanged();
+    };
+    /** Turns `card`, a symbol placed, its middle going to `middle`: as large as it was, in the box that holds it so. */
+    const turnPlaced = (card: Card, middle: Point, how: Turn): void => {
+        const art = symbolArt(card);
+        const was = card.symbol!;
+        card.symbol = turnedSymbol(was, how);
+        const size = art ? symbolBox(art, card.symbol, symbolScale(art, was, card.columns * SQUARE, card.rows * SQUARE)) : { rows: card.rows, columns: card.columns };
+        Object.assign(card, size, cornerFor(middle, size, gridAt()));
     };
     /**
      * Makes `card`'s formula a Word of its language's shared code named
@@ -6522,7 +6750,7 @@ export const createWorkspace = (
     const shapeMenuEntries = (): MenuEntry[] => {
         const count = chosenShapes().length;
         const all = chosenMovable().length;
-        const entries: MenuEntry[] = [...styleEntries(), 'separator'];
+        const entries: MenuEntry[] = [...styleEntries(), 'separator', ...symbolEntries()];
         if (count === 2) entries.push({ label: tr('New line'), icon: menuIcon(ICONS.drawLine), title: tr('A line between the two shapes, that shows how they stand and follows them'), run: joinChosen });
         entries.push(...alignEntries());
         // What the shapes are to the person using them: a value, or an input.
@@ -6648,7 +6876,33 @@ export const createWorkspace = (
             { label: all === 1 ? tr('Duplicate shape') : tr('Duplicate {n} shapes', { n: all }), shortcut: 'Ctrl+D', run: duplicate },
             { label: all === 1 ? tr('Delete shape') : tr('Delete {n} shapes', { n: all }), shortcut: 'Del', run: () => deleteCard() }
         );
-        return entries;
+        return offered(entries);
+    };
+    /** What of the shape menu is not for a symbol's own shapes, which nothing is worked out in, nor a symbol placed, whose picture is its own. */
+    const WORKED_OUT = /^(Conditional style|Show when|Effects|Validation|Kind|Background image|Turn over|Copy exact value|Clear contents)$/u;
+    const OWN_PICTURE = /^(Fill|Line colour|Line width|Line style|Text colour|Text size|Font|Text position|Decimal places|Digit grouping|Kind|Background image|Outline|Corners|Join shapes|Clear contents|Copy exact value|Open|New line)$/u;
+    const offered = (entries: MenuEntry[]): MenuEntry[] => {
+        const placed = chosenCards().some((card) => card.symbol);
+        const out = [...(editing ? [WORKED_OUT] : []), ...(placed ? [OWN_PICTURE] : [])];
+        const kept = entries.filter((entry) => entry === 'separator' || !out.some((each) => each.test(englishOf(entry.label))));
+        return kept.filter((entry, index) => entry !== 'separator' || (index > 0 && kept[index - 1] !== 'separator'));
+    };
+    /** The symbol items of the menu of what is chosen: registering it, or, one placed, opening its original and breaking its link. */
+    const symbolEntries = (): MenuEntry[] => {
+        if (editing) return [];
+        const placed = chosenCards().filter((card) => card.symbol);
+        if (placed.length === 0) {
+            const problem = symbolProblem(withLines(chosenCards()));
+            return [{
+                label: tr('Register as symbol…'), icon: menuIcon(ICONS.symbol),
+                ...(problem ? { disabled: true, title: problem } : { side: registerDialog(freshSymbolName('symbol', symbols), registerChosen) })
+            }];
+        }
+        const [one] = placed;
+        return [
+            ...(placed.length === 1 && symbolArt(one!) ? [{ label: tr('Edit the symbol'), icon: menuIcon(ICONS.symbol), title: tr('Opens the original: what is changed there changes wherever it is placed'), run: () => openSymbol(one!.symbol!.name) }] : []),
+            { label: tr('Break link'), title: tr('Makes it shapes of its own, in one group, that no longer follow the symbol'), run: () => breakLinks(placed, true) }
+        ];
     };
     /**
      * The menu of chosen lines: of those between shapes, only how they are
@@ -6665,7 +6919,7 @@ export const createWorkspace = (
         if (free < count) entries.push(...drawingEntries().filter(arrows));
         else {
             // Lines drawn free are arranged, turned, grouped and copied as shapes are.
-            entries.push(...drawingEntries().filter(arrows), 'separator', ...alignEntries(), orderEntry(), ...drawingEntries().filter((entry) => !arrows(entry)), 'separator',
+            entries.push(...drawingEntries().filter(arrows), 'separator', ...symbolEntries(), ...alignEntries(), orderEntry(), ...drawingEntries().filter((entry) => !arrows(entry)), 'separator',
                 { label: tr('Cut'), shortcut: 'Ctrl+X', run: () => { cutCards(); } },
                 { label: tr('Copy'), shortcut: 'Ctrl+C', run: () => { copyCards(); } },
                 { label: count === 1 ? tr('Duplicate line') : tr('Duplicate {n} lines', { n: count }), shortcut: 'Ctrl+D', run: duplicate });
@@ -6703,13 +6957,16 @@ export const createWorkspace = (
             ...(onPage ? [
                 { label: tr('New line'), icon: menuIcon(ICONS.drawLine), title: tr('Press one shape, then another: a line joins them'), run: () => startDrawing('join') },
                 { label: tr('Draw a line'), icon: menuIcon(ICONS.stroke), title: tr('Drag to draw in one stroke, or click point by point; ended back at its start, it closes into a shape'), run: () => startDrawing('stroke') },
+                ...(editing ? [] : [symbols.length > 0 ? { label: tr('Place a symbol'), icon: menuIcon(ICONS.symbol), side: symbolList(point) }
+                    : { label: tr('Place a symbol'), icon: menuIcon(ICONS.symbol), disabled: true, title: tr('No symbol yet: choose shapes, then Register as symbol… in their menu') }]),
                 'separator' as const
             ] : []),
             ...(onPage && clipboard.length > 0 ? [
                 { label: tr('Paste'), shortcut: 'Ctrl+V', run: pasteCards },
                 'separator' as const
             ] : []),
-            { label: tr('Turn {name} over', { name: (openShape() ?? sheet()).name }), icon: menuIcon(ICONS.flip), run: () => flip(true, openShape()) },
+            editing ? { label: tr('Back to the sheet'), shortcut: 'Esc', run: () => closeSymbol() }
+                : { label: tr('Turn {name} over', { name: (openShape() ?? sheet()).name }), icon: menuIcon(ICONS.flip), run: () => flip(true, openShape()) },
             { label: `${tr('Show names')}${showNames ? ' ✓' : ''}`, title: tr('Shows each shape\'s name outside its top-left corner, printed while shown'), run: () => setShowNames(!showNames) },
             { label: `${tr('Show grid')}${showGrid ? ' ✓' : ''}`, title: tr('Grid paper under the shapes: a dot where shapes snap, a dotted line every 4 squares, a pale line every 8; printed while shown'), run: () => setShowGrid(!showGrid) },
             // Which side a book is bound on is asked only where two sheets face each other.
@@ -6737,6 +6994,7 @@ export const createWorkspace = (
      */
     function setUsing(on: boolean): void {
         if (on === using || presenting) return;
+        closeSymbol();
         if (drawMode) stopDrawing();
         if (picked.size > 0) picked = new Set();
         noteUsing(on);
@@ -6767,6 +7025,7 @@ export const createWorkspace = (
     function present(on: boolean): void {
         if (on === presenting || (on && flipped)) return;
         if (on) {
+            closeSymbol();
             editor?.blur();
             if (drawMode) stopDrawing();
             opened = null;
@@ -6879,7 +7138,7 @@ export const createWorkspace = (
         const shownBefore = sheets[active];
         editor?.blur();
         current = state;
-        const { libraries: shared = {}, sheets: target, ticks = {} } = JSON.parse(state) as { libraries?: Record<string, string>; sheets: { language?: string }[]; ticks?: Record<string, number> };
+        const { libraries: shared = {}, sheets: target, symbols: drawnThen, ticks = {} } = JSON.parse(state) as { symbols?: unknown; libraries?: Record<string, string>; sheets: { language?: string }[]; ticks?: Record<string, number> };
         const languageBefore = new Map(sheets.map((each) => [each.name, languageOf(each)]));
         const put = (): void => {
             const now = new Map(Object.entries(shared));
@@ -6915,6 +7174,10 @@ export const createWorkspace = (
             selection = null;
             picked = new Set();
             linked = null;
+            symbols = readSymbols(drawnThen, makeId);
+            pictures.refresh(symbols);
+            const open = editing && symbolNamed(symbols, editing.symbol.name);
+            editing = open ? symbolOpened(open, orientationOf(editing!.page)) : null;
             draw();
             recompute();
             // The state put back is written out again as it now reads, so turning to another sheet
@@ -6928,7 +7191,7 @@ export const createWorkspace = (
             // A step that changed a sheet's language changes it back, and says so.
             const turned = sheets.filter((each) => languageBefore.has(each.name) && languageBefore.get(each.name) !== languageOf(each));
             // A step shown on another sheet says where it went, so the turn is never a surprise (U-05).
-            const moved = shownBefore !== undefined && sheets[active]?.name !== shownBefore.name ? [`${how} a change on ${sheet().name}.`] : [];
+            const moved = shownBefore !== undefined && !editing && sheets[active]?.name !== shownBefore.name ? [`${how} a change on ${sheet().name}.`] : [];
             toast([...moved, ...turned.map((each) => `${each.name}'s formulas are in ${guestOf(each).name} again.`)].join(' '));
         };
         startLanguages(target.map((each) => each.language ?? firstLanguage), put);
@@ -7107,6 +7370,7 @@ export const createWorkspace = (
     /** Shows the sheet at `index` to be worked on: in the middle, or, whole in sight already, where it is. */
     const showSheetAt = (index: number): void => showView(openingOn(index, reading()));
     const showView = (view: SheetView): void => {
+        closeSymbol();
         const { active: index } = view;
         // The two sheets whole in sight stay where they are as one or the other is worked on.
         const stays = view.beside !== 0 && index === active + beside;
@@ -7157,10 +7421,10 @@ export const createWorkspace = (
             if (next) openAt(next);
             return;
         }
-        if (!turnSheets(1) && !presenting) addSheet();
+        if (!editing && !turnSheets(1) && !presenting) addSheet();
     };
     /** What a turn to the opening after this one, or before it, shows; null where there is none. */
-    const turned = (way: -1 | 1): SheetView | null => turnView({ active, beside }, way, reading());
+    const turned = (way: -1 | 1): SheetView | null => editing ? null : turnView({ active, beside }, way, reading());
     /** Turns to the opening after this one or before it (page-turning.ts); whether there was anywhere to turn to. */
     const turnSheets = (way: -1 | 1): boolean => {
         const next = turned(way);
@@ -7187,6 +7451,7 @@ export const createWorkspace = (
         surface.setAttribute('aria-label', (openShape() ?? sheet()).name);
         const at = openShape();
         if (at) {
+            symbolDone.hidden = editing === null;
             // An open shape's place: the shapes it lies in, from its sheet down, and which of its siblings it is.
             const siblings = openedSiblings(at);
             const place = siblings.indexOf(at);
@@ -7203,6 +7468,17 @@ export const createWorkspace = (
             nextBtn.title = 'The shape after this one, in the same shape';
             const arrow = nextBtn.querySelector('svg');
             if (arrow) arrow.innerHTML = ICONS.turnOn;
+            return;
+        }
+        symbolDone.hidden = editing === null;
+        if (editing) {
+            symbolDone.textContent = tr('Done');
+            previousBtn.hidden = true;
+            nextBtn.hidden = true;
+            const name = tr('Symbol {name}', { name: editing.symbol.name });
+            sheetPlace.replaceChildren(el('span', 'canvas-sheet-place-name', name));
+            sheetPlace.title = tr('The original of {name}: what is changed here changes wherever it is placed', { name: editing.symbol.name });
+            sheetPlace.setAttribute('aria-label', name);
             return;
         }
         const last = turned(1) === null;
@@ -7628,7 +7904,8 @@ export const createWorkspace = (
     }
 
     function flip(back: boolean, of: Card | null = null): void {
-        if (flipped === back) return;
+        // A symbol's page has no back: it is no sheet.
+        if (flipped === back || (back && editing)) return;
         backOf = back ? of : null;
         // The clocks stop while the sheet's back shows: nothing moves unseen.
         if (back) stopAll(true);
@@ -8217,22 +8494,6 @@ export const createWorkspace = (
     let printing: Card | null = null;
     const pageStyle = document.createElement('style');
     document.head.append(pageStyle);
-    /**
-     * `canvas`, a drawing, for the printed copy: drawn again at three times
-     * its size when what it shows is known, else copied as it is. A canvas,
-     * not an image, so its pixels are there at once, before the print is laid out.
-     */
-    const printedPicture = (canvas: HTMLCanvasElement): HTMLCanvasElement => {
-        const fine = el('canvas', 'card-drawing');
-        const known = drawnPictures.get(canvas);
-        // Three times over, six with a pattern, whose dots and lines are fine (drawFinely keeps it within bounds).
-        if (known) drawFinely(fine, known.drawing, known.width, known.height, hasPatterns(known.drawing) ? 6 : 3);
-        else {
-            [fine.width, fine.height] = [canvas.width, canvas.height];
-            fine.getContext('2d')?.drawImage(canvas, 0, 0);
-        }
-        return fine;
-    };
     const preparePrint = (): void => {
         printed?.remove();
         if (sheets.length === 0) return;
@@ -8256,12 +8517,7 @@ export const createWorkspace = (
         copy.style.zoom = '';
         copy.style.margin = '';
         // A copied canvas is blank: each drawing is drawn into the copy again, at three times its size so the paper shows it sharp (V-02).
-        const pictures = [...surface.querySelectorAll<HTMLCanvasElement>('canvas.card-drawing')];
-        copy.querySelectorAll<HTMLCanvasElement>('canvas.card-drawing').forEach((blank, index) => {
-            const original = pictures[index];
-            if (!original) return;
-            blank.replaceWith(printedPicture(original));
-        });
+        canvases.print(surface, copy);
         copy.querySelectorAll('.card-handle, .canvas-band, .canvas-stroke, .card-language').forEach((each) => each.remove());
         copy.querySelectorAll('.is-active').forEach((each) => each.classList.remove('is-active'));
         // A shape's connections are shown on screen only.
@@ -8302,7 +8558,7 @@ export const createWorkspace = (
     function saveWorkbook(): SavedBook {
         const keepsUsing = presenting ? keptUsing : using;
         const book = saveBook(sheets, active, Object.fromEntries(libraries), (card) => card.keepValue === true || !isLive(card));
-        return showNames || keepsUsing || showGrid || rightBound ? { ...book, book: { ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(rightBound ? { rightBound: true } : {}), ...(keepsUsing ? { using: true } : {}) } } : book;
+        return showNames || keepsUsing || showGrid || rightBound || symbols.length > 0 ? { ...book, book: { ...(symbols.length > 0 ? { symbols: saveSymbols(symbols) } : {}), ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(rightBound ? { rightBound: true } : {}), ...(keepsUsing ? { using: true } : {}) } } : book;
     }
 
     /** Puts `saved` in place of the workbook, with nothing to undo; `then` once its languages have started and it shows. */
@@ -8311,6 +8567,9 @@ export const createWorkspace = (
         stopAll(false);
         if (historyKey !== undefined) keptHistories.set(historyKey, history.keep());
         historyKey = key;
+        // A workbook shown again is the one it was: what was copied of it has its symbols there.
+        bookShown = key ?? {};
+        editing = null;
         libraries = new Map(Object.entries(savedLibraries(saved, firstLanguage)));
         for (const name of guests.keys()) applyLibrary(name);
         // The setting is the workbook's, kept on its outermost shape (or, saved before that, beside its sheets).
@@ -8325,6 +8584,8 @@ export const createWorkspace = (
         const book = readSavedBook(saved, makeId);
         startLanguages(book.sheets.map(languageOf), () => {
             ({ sheets, active } = readSavedBook(saved, makeId, rules));
+            symbols = readSymbols(savedSymbolsOf(saved), makeId);
+            pictures.refresh(symbols);
             ruleTruth = null;
             startLevels = null;
             linked = null;

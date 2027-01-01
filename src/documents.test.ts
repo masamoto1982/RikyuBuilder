@@ -22,6 +22,7 @@ import { SHEET_GAP } from './rikyu-builder/page-turning';
 import { DEFAULT_RANGE, MAX_STEPS } from './rikyu-builder/range-input';
 import { MAX_LINE } from './rikyu-builder/serial-ports';
 import { CLOSE_REACH, TREMOR } from './rikyu-builder/stroke';
+import { MAX_SYMBOL_NAME } from './rikyu-builder/symbols';
 import { LIMITS, PATTERNS } from './rikyu-builder/tones';
 
 const file = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -57,6 +58,7 @@ describe('RB-VER-014-B: numbers stated in the documents are the code\'s', () => 
         `a line cut at ${MAX_LINE} characters`,
         `within ${CLOSE_REACH} pixels of the screen of its start`,
         `within ${TREMOR} pixels of the run`,
+        `at most ${MAX_SYMBOL_NAME} characters, one name in any case for one symbol`,
         `${LIMITS.density[0]} to ${LIMITS.density[1]}, ${PATTERNS.dots.density} unless told`,
         `${LIMITS.pitch[0]} to ${LIMITS.pitch[1]} pixels of the page, ${PATTERNS.dots.pitch} unless told) and angle (${PATTERNS.dots.angle} unless told)`,
         `toward an angle (${PATTERNS.gradient.toward}, downward, unless told)`,
