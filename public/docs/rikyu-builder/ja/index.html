@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.6</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.7</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -171,13 +171,13 @@
                     <p>ページの縁には8ピクセル(1目)の内トンボがあり、シェイプはその内側にしか置けません。どの領域も同じ幅の内トンボを持つので、紙の端に何かが迫ることはありません。</p>
                     <h3>シートをめくる</h3>
                     <ul class="ref-list">
-                        <li>ページの上端の中央に、シートの位置を示すボタン(<code>2/5</code>など)があり、その左右の<code>‹</code>と<code>›</code>で前後のシートへめくります。最後のシートが1枚で見えているときは<code>›</code>が<code>+</code>になり、押すと後ろに新しいシートを足します。</li>
-                        <li><strong>縦置きのシートが続くところ</strong>は、本のように並びます。1回で0.5枚ずつめくれ、1枚が中央に来る位置と、2枚の境目が中央に来て両方が丸ごと見える位置が、交互に現れます。横置きのシート(新しいシートは横置きです)は1枚だけで見え、1枚ずつめくります。</li>
-                        <li>並んだシートでは、編集中のシートの左右に前後のシートが薄く見えます。押すとそのシートに移ります。2枚が丸ごと見えているときは、もう1枚のシェイプをそのまま押して選んだり動かしたりできます。</li>
-                        <li>空のキャンバスのメニューの「右綴じ」(Bind on the right)をオンにすると、縦書きの本や漫画のように右から左へシートが並び、めくるボタンとスワイプの向きも入れ替わります。この項目は、縦置きのシートが並ぶワークブックにだけ現れます。設定はワークブックに保存されます。</li>
-                        <li>組になるのは2枚目と3枚目、4枚目と5枚目で、隙間なく付きます。1枚目と、組でないシートのあいだには隙間が空き、そこがページをめくる場所です。横置きのシートは数に入りません。</li>
-                        <li>キャンバスの下端のボタンは、表示中のシートの名前と位置(<code>Orders 3/5</code>など)を常に示します。押すとすべてのシートの一覧が出て、どれへでも直接移れます。</li>
-                        <li><code>Ctrl+PageUp</code>・<code>Ctrl+PageDown</code>でもめくれます。タッチ画面では、キャンバスを横にスワイプしてもめくれます。幅の狭いスマートフォンでは、前後のシートは見えず、1枚ずつめくります。</li>
+                        <li>シートは上から下へ並び、<strong>次のシートはいつも下</strong>にあります。ページの上端の中央に、表示中のシートの名前と位置を示すボタン(<code>Orders 2/5</code>など)があり、その左右の<code>∧</code>と<code>∨</code>で前後へめくります。最後では<code>∨</code>が<code>+</code>になり、押すと後ろに新しいシートを足します。</li>
+                        <li><strong>縦置きのシート</strong>は、本のように見開きで並びます。1枚目は単独、2枚目と3枚目、4枚目と5枚目が組になり、左右に付いて両方が丸ごと見えます。横置きのシート(新しいシートは横置きです)は1枚だけで見え、組の数に入りません。裏面のPresent onで横長の画面に見せないことにしたシートも、数に入りません。</li>
+                        <li>上下には、前と次のシートが薄く見えます。押すとそのシートに移ります。見開きのもう1枚は、シェイプをそのまま押して選んだり動かしたりできます。</li>
+                        <li>空のキャンバスのメニューの「右綴じ」(Bind on the right)をオンにすると、縦書きの本や漫画のように、見開きの前のシートが右に来ます。変わるのは見開きの左右と、横のスワイプ、<code>←</code>・<code>→</code>の向きだけで、次のシートが下にあるのは同じです。この項目は、見開きのあるワークブックにだけ現れます。設定はワークブックに保存されます。</li>
+                        <li>シートの位置のボタンを押すとすべてのシートの一覧が出て、どれへでも直接移れます。</li>
+                        <li><code>Ctrl+PageUp</code>・<code>Ctrl+PageDown</code>でもめくれます。タッチ画面では、空のキャンバスを横にスワイプしてもめくれます。幅の狭いスマートフォンでは、前後のシートは見えず、1枚ずつめくります。</li>
+                        <li><strong>運用モード</strong>と「作品だけを表示」では、上へのスワイプとホイールの下回しで次へ、下へのスワイプと上回しで前へめくれます。シェイプの上からでもかまいません。ページを拡大しているときは、まずページが動き、端に着いた後の次の操作でめくれます。ホイールは、一回の動きで1回だけめくれます。スライダー、ノブ、XYパッドのドラッグと、表の中の送りでは、めくれません。</li>
                     </ul>
                     <p>新しいシートの名前は、ランダムな小文字5つです。名前に意味を持たせないのは、シートを足したり消したりしても名前が嘘にならないようにするためです。</p>
                     <h3>シートの裏面</h3>
@@ -222,7 +222,7 @@
                         <li><strong>横置きのシート</strong>は、スライドのように1枚ずつめくれます。<strong>縦置きのシート</strong>は、本のように見開きでめくれます。縦長の画面とスマートフォンでは、どちらも1枚ずつです。</li>
                         <li>シートの裏面のPresent onで、画面ごとに見せるシートを選べます。パソコン用とスマートフォン用の配置を1つのワークブックに入れておけば、画面の向きに合うほうだけが見え、計算用のシートは隠せます。</li>
                         <li>次のシートは、めくるまで見えません。</li>
-                        <li>矢印キー、<code>PageUp</code>・<code>PageDown</code>、シートの脇を押す、画面のボタン、スワイプでめくれます。</li>
+                        <li><code>↓</code>か<code>Space</code>で次へ、<code>↑</code>か<code>Shift+Space</code>で前へめくれます。上下のスワイプとホイール、<code>←</code>・<code>→</code>、<code>PageUp</code>・<code>PageDown</code>、シートの脇を押す、画面のボタンでもめくれます。</li>
                         <li>シェイプは運用モードと同じに使えます。<code>Escape</code>か右上の×で、元のモードに戻ります。</li>
                     </ul>
                 </section>
@@ -1223,7 +1223,7 @@
                         <thead><tr><th>キー</th><th>働き</th></tr></thead>
                         <tbody>
                             <tr><td><code>Ctrl+Z</code> / <code>Ctrl+Y</code>・<code>Ctrl+Shift+Z</code></td><td>元に戻す / やり直す。</td></tr>
-                            <tr><td><code>←</code>・<code>→</code>・<code>PageUp</code>・<code>PageDown</code>・<code>Home</code>・<code>End</code></td><td>作品だけを表示しているとき、シートをめくる。</td></tr>
+                            <tr><td><code>↓</code>・<code>↑</code>・<code>Space</code>・<code>Shift+Space</code>・<code>←</code>・<code>→</code>・<code>PageUp</code>・<code>PageDown</code>・<code>Home</code>・<code>End</code></td><td>作品だけを表示しているとき、シートをめくる。</td></tr>
                             <tr><td><code>Ctrl+E</code></td><td>開発モードと運用モードを切り替える。</td></tr>
                             <tr><td><code>Ctrl+X</code> / <code>Ctrl+C</code> / <code>Ctrl+V</code></td><td>シェイプの切り取り / コピー / 貼り付け。</td></tr>
                             <tr><td><code>Delete</code>・<code>Backspace</code></td><td>選んだシェイプや線を削除する(式や文字の入った値のシェイプが1つだけなら中身を空にする)。</td></tr>
@@ -1234,7 +1234,7 @@
                             <tr><td><code>Enter</code>・<code>Tab</code> / <code>Escape</code></td><td>書いたものを確定 / 取り消し。</td></tr>
                             <tr><td><code>Shift+Enter</code>・<code>Alt+Enter</code></td><td>式に改行を入れる。</td></tr>
                             <tr><td><code>Enter</code>・<code>Space</code></td><td>選んだチェックボックス、ボタン、ドロップダウン、クロックを操作する。</td></tr>
-                            <tr><td><code>Ctrl+PageUp</code> / <code>Ctrl+PageDown</code></td><td>前 / 次のシートへめくる(縦置きのシートのあいだは0.5枚ずつ)。</td></tr>
+                            <tr><td><code>Ctrl+PageUp</code> / <code>Ctrl+PageDown</code></td><td>前 / 次のシートへめくる(見開きは2枚いっしょに)。</td></tr>
                             <tr><td><code>Escape</code></td><td>メニューを1段ずつ閉じる。シートの裏面を表に戻す。開いたシェイプから1段上へ戻る。</td></tr>
                             <tr><td><code>Shift</code>+ハンドルのドラッグ</td><td>白銀比の段で大きさを変える。</td></tr>
                             <tr><td><code>Ctrl</code>・<code>Shift</code>+クリック</td><td>シェイプを選ぶものに足す・外す。</td></tr>

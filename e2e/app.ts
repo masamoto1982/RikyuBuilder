@@ -70,6 +70,11 @@ export class App {
         return this.page.locator('.card').filter({ has: this.page.locator('.card-name-tag', { hasText: new RegExp(`^${name}$`) }) });
     }
 
+    /** The sheet the shape is on. */
+    sheetOf(name: string): Locator {
+        return this.shape(name).locator('xpath=ancestor::*[contains(@class, "canvas-surface")]');
+    }
+
     /** What the shape shows. */
     shown(name: string): Locator {
         return this.shape(name).locator('.card-cell-value').first();
@@ -140,7 +145,8 @@ export class App {
     projects(): Locator { return this.panel.locator('.project-name'); }
 
     async openProject(name: string): Promise<void> {
-        await this.panel.locator('.project-open', { hasText: name }).click();
+        // By its name alone: the time beside it runs on from it, so `souko` at 14:05 reads as `souko14:05`.
+        await this.panel.locator('.project-open').filter({ has: this.page.locator('.project-name').getByText(name, { exact: true }) }).click();
     }
 
     /** Uses a button of the Tools, on the panel's back, which is turned up for it. */
@@ -152,16 +158,38 @@ export class App {
 
     // ── Sheets ──
 
+    get canvas(): Locator { return this.page.locator('.canvas-scroll'); }
+
     /** The name of the sheet shown, and its place among them. */
     get sheetShown(): Locator { return this.page.locator('.canvas-sheet-place-name'); }
 
     /** Which sheets are whole in sight, of how many: `1/3`, or `1–2/3` for two. */
     get sheetsInSight(): Locator { return this.page.locator('.canvas-sheet-place-count'); }
-    /** The pages drawn beside the one worked on. */
+    /** The pages drawn round the one worked on. */
     get sheetsBeside(): Locator { return this.page.locator('.canvas-neighbour'); }
 
     async turn(way: 'Next sheet' | 'Previous sheet'): Promise<void> {
         await this.page.getByRole('button', { name: way, exact: true }).click();
+    }
+
+    /** Swipes with a finger by `dx` and `dy` pixels of the screen, across its middle or from `from`, as a touch screen does. */
+    async swipe(dx: number, dy: number, from?: Locator): Promise<void> {
+        const box = await (from ?? this.canvas).boundingBox();
+        const [x, y] = [box!.x + box!.width / 2 - dx / 2, box!.y + box!.height / 2 - dy / 2];
+        const touch = await this.page.context().newCDPSession(this.page);
+        const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', part: number): Promise<unknown> =>
+            touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx * part, y: y + dy * part }] });
+        await send('touchStart', 0);
+        for (let step = 1; step <= 8; step += 1) await send('touchMove', step / 8);
+        await send('touchEnd', 1);
+        await touch.detach();
+    }
+
+    /** Rolls the wheel over the middle of the canvas: one movement of `notches`. */
+    async wheel(...notches: readonly number[]): Promise<void> {
+        const box = (await this.canvas.boundingBox())!;
+        await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await Promise.all(notches.map((dy) => this.page.mouse.wheel(0, dy)));
     }
 
     async goToSheet(name: string): Promise<void> {
