@@ -14,7 +14,7 @@
 /*! Rikyu Builder joins shapes with polygon-clipping (c) 2018 Mike Fogel, portions (c) 2016 Alexander Milevski, and splaytree (c) Alexander Milevski, under the MIT License, and robust-predicates (Unlicense): see vendor/polygon-clipping/LICENSE.txt */
 import polygonClipping from 'polygon-clipping';
 import type { BoxPart, Card, Rect } from './card-model';
-import { ELLIPSE, SQUARE, outlineCorners, textPlace } from './card-model';
+import { ELLIPSE, SQUARE, outlineCorners, shapeCorners, shapeRings, textPlace } from './card-model';
 
 export type Point = readonly [number, number];
 export type Ring = readonly Point[];
@@ -43,11 +43,15 @@ export const outlineRings = (card: Pick<Card, 'corners' | 'path'>): Ring[] => {
 export const toPixels = (rings: readonly Ring[], box: Rect): Point[][] =>
     rings.map((ring) => ring.map(([x, y]) => [box.x + x * box.width, box.y + y * box.height] as const));
 
+/** A shape's outline as it is seen, as fractions of its box: smoothed as it says. */
+export const formRings = (card: Pick<Card, 'corners' | 'path' | 'smooth' | 'rows' | 'columns'>): readonly Ring[] =>
+    (card.path && card.path.length > 0 ? shapeRings(card) : card.corners === ELLIPSE ? [ellipseRing()] : [shapeCorners(card)]);
+
 const boxOf = (card: Pick<Card, 'x' | 'y' | 'rows' | 'columns'>): Rect =>
     ({ x: card.x, y: card.y, width: card.columns * SQUARE, height: card.rows * SQUARE });
 
 /** A shape's outline on the canvas, in pixels. */
-export const pixelRings = (card: Card): Point[][] => toPixels(outlineRings(card), boxOf(card));
+export const pixelRings = (card: Card): Point[][] => toPixels(formRings(card), boxOf(card));
 
 const round4 = (at: number): number => Math.round(at * 10000) / 10000;
 /** A point within a box is kept to a millionth of it: a hair, at any size a page holds. */
@@ -89,7 +93,7 @@ export const boxRings = (rings: readonly Ring[]): { x: number; y: number; rows: 
 /** A way to turn or flip: a turn by `degrees` clockwise, or a flip across the upright (`horizontal`) or the level (`vertical`) middle. */
 export type Turn = { readonly degrees: number } | { readonly flip: 'horizontal' | 'vertical' };
 
-const sameRings = (a: readonly Ring[], b: readonly Ring[]): boolean => {
+export const sameRings = (a: readonly Ring[], b: readonly Ring[]): boolean => {
     if (a.length !== b.length) return false;
     return a.every((ring, index) => {
         const other = b[index]!;
@@ -136,6 +140,11 @@ export const turnCards = (cards: readonly Card[], turn: Turn, placed?: (card: Ca
     let changed = false;
     cards.forEach((card, index) => {
         const box = boxes[index]!;
+        // Turned by an angle, a smoothed outline would be smoothed anew in another box: it is turned as it looks.
+        if (card.smooth && !axial) {
+            card.path = formRings(card).map((ring) => [...ring]);
+            delete card.smooth;
+        }
         const before = JSON.stringify([card.x, card.y, card.rows, card.columns, card.path, card.line?.points, card.symbol]);
         if (card.symbol && placed) placed(card, move([box.x + box.width / 2, box.y + box.height / 2]), turn);
         else if (card.line) {
@@ -154,22 +163,7 @@ export const turnCards = (cards: readonly Card[], turn: Turn, placed?: (card: Ca
     return changed;
 };
 
-// ── Joining shapes laid over one another ────────────────────────────────────
-
-/**
- * How shapes are joined into a new one, as an image editor joins paths:
- * all they cover (union); only where they all overlap (intersect); the one
- * furthest back with the others cut out of it (subtract); or what they
- * cover with the overlaps taken out (exclude).
- */
-export type Join = 'union' | 'intersect' | 'subtract' | 'exclude';
-export const JOINS: readonly Join[] = ['union', 'intersect', 'subtract', 'exclude'];
-export const JOIN_NAMES: Readonly<Record<Join, string>> = {
-    union: 'Union (all they cover)',
-    intersect: 'Overlap only',
-    subtract: 'Cut from the back one',
-    exclude: 'Leave out the overlaps'
-};
+// ── Cutting shapes out of the one behind them ───────────────────────────────
 
 type Geom = [number, number][][][];
 
@@ -182,20 +176,17 @@ const geomOf = (card: Card): Geom => {
 };
 
 /**
- * The outline `join` makes of `cards` (back to front, two or more shapes
- * and no lines), as a box on the grid and rings within it; null when it
- * leaves nothing (shapes that do not overlap, intersected).
+ * The outline left of the first of `cards` (back to front, two or more
+ * shapes and no lines) with the others cut out of it, as a box on the grid
+ * and rings within it; null when nothing is left.
  */
-export const joinOutlines = (cards: readonly Card[], join: Join): { x: number; y: number; rows: number; columns: number; rings: Point[][] } | null => {
+export const cutOutline = (cards: readonly Card[]): { x: number; y: number; rows: number; columns: number; rings: Point[][] } | null => {
     const geoms = cards.filter((card) => !card.line).map(geomOf).filter((geom) => geom.length > 0);
     if (geoms.length < 2) return null;
     const [first, ...rest] = geoms as [Geom, ...Geom[]];
-    const joined = join === 'union' ? polygonClipping.union(first, ...rest)
-        : join === 'intersect' ? polygonClipping.intersection(first, ...rest)
-            : join === 'subtract' ? polygonClipping.difference(first, ...rest)
-                : polygonClipping.xor(first, ...rest);
+    const left = polygonClipping.difference(first, ...rest);
     // Each ring is closed by its first point given again; a ring keeps its corners once.
-    const rings = joined.flat().map((ring) => ring.slice(0, -1) as Point[]).filter((ring) => ring.length >= 3 && Math.abs(ringArea(ring)) > 0.5);
+    const rings = left.flat().map((ring) => ring.slice(0, -1) as Point[]).filter((ring) => ring.length >= 3 && Math.abs(ringArea(ring)) > 0.5);
     if (rings.length === 0) return null;
     return boxRings(rings);
 };
@@ -576,10 +567,14 @@ export const drawnTextRoom = (rings: readonly Ring[]): { left: number; top: numb
     return room;
 };
 
+/** The smoothing, in squares, up to which a shape's value keeps the room it has unsmoothed. */
+const ROOM_KEPT = 4;
 /** Where a shape's value is set: in the room its stock outline holds, or, for one of its own form, the room found inside it. */
-export const placeOfText = (card: Pick<Card, 'corners' | 'path' | 'align'>): BoxPart => {
-    if (!card.path) return textPlace(card.corners, card.align);
-    const { middle, ...room } = drawnTextRoom(card.path);
+export const placeOfText = (card: Pick<Card, 'corners' | 'path' | 'smooth' | 'rows' | 'columns' | 'align'>): BoxPart => {
+    // Smoothed a little, the corners go no further than about the trim the value keeps.
+    const worn = (card.smooth ?? 0) > ROOM_KEPT && card.corners !== ELLIPSE;
+    if (!card.path && !worn) return textPlace(card.corners, card.align);
+    const { middle, ...room } = drawnTextRoom(worn ? formRings(card) : card.path!);
     if (card.align.down !== 'middle') return room;
     const centre = Math.min(Math.max(middle, room.top), room.top + room.height);
     const reach = Math.min(centre - room.top, room.top + room.height - centre);

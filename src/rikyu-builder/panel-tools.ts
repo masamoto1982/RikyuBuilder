@@ -91,7 +91,7 @@ const SECTIONS: readonly Section[] = [
             { match: /^Send backward$/u, label: 'Send backward', icon: ICONS.backward },
             { match: /^Send to back$/u, label: 'Send to back', icon: ICONS.back }
         ],
-        also: /^(Group|Ungroup|Join shapes|Put into .+|Take out.*|Turn)$/u
+        also: /^(Group|Ungroup|Cut from the back one|Put into .+|Take out.*|Turn)$/u
     },
     {
         name: 'Style',
@@ -105,7 +105,7 @@ const SECTIONS: readonly Section[] = [
             { match: /^Font$/u, label: 'Font', icon: ICONS.font },
             { match: /^Text position$/u, label: 'Text position', icon: ICONS.textPosition },
             { match: /^Outline$/u, label: 'Outline', icon: ICONS.outline },
-            { match: /^Corners$/u, label: 'Corners', icon: ICONS.corners }
+            { match: /^Smoothing$/u, label: 'Smoothing', icon: ICONS.corners }
         ],
         also: /^(Decimal places|Digit grouping|Background image|Arrowheads)$/u
     },

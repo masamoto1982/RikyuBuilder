@@ -15,6 +15,13 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.11
+
+- **breaking** Sheet, shape menu — Smoothing takes the place of Corners: a slider, or 8, 16, 32 and 64 pixels, makes any outline smoother and simpler until it is a circle, and can always be taken back. Rounded corners read as smoothed by the same radius, within about a pixel of the arcs they were; an outline drawn by hand, whose rounding left most of it as it was, is smoothed all round. (2027-01-02)
+- **breaking** Sheet, shape menu — Cut from the back one stands alone in place of Join shapes: Union, Overlap only and Leave out the overlaps are gone, as such forms are drawn. Shapes already joined stay as they are. (2027-01-02)
+- **breaking** Sheet, lines — A stylus draws on the page and on shapes, in the dev mode, where it moved shapes and the page; a tap with it chooses. (2027-01-02)
+- **compatible** Sheet, lines — The Pen, a button over the canvas, draws line after line until it is turned off. Shift, or Straight lines beside the pen, holds a line level, upright or at 45 degrees. (2027-01-02)
+
 ## 1.0.0-beta.10
 
 - **compatible** Sheet, symbols — Register as symbol… keeps shapes and lines drawn once as a symbol of the workbook, placed by Place a symbol in many places, each of its own size, angle and flip, and all changed by changing the original. A drawing draws one by `use`, with `at`, `size`, `turn` and `flip`. (2027-01-01)

@@ -6,6 +6,7 @@
 
 import type { Rect } from './card-model';
 import type { Point } from './drawing';
+import { straightClick, straightStroke, type StraightOptions, type StraightStroke } from './straight-stroke';
 import { CLOSE_REACH, clickStroke, closesRound, strokeFigure, TREMOR, withinRoom, type StrokeFigure } from './stroke';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -24,12 +25,17 @@ export interface StrokeHost {
     readonly grid: () => { readonly x: number; readonly y: number };
     /** How large the page is drawn: the reach of a close is the screen's, not the page's. */
     readonly zoom: () => number;
+    /** Whether the stroke is held straight without Shift. */
+    readonly straight: () => boolean;
     /** The stroke ended, at `at` in the events' time: what it makes, or null for one too short to see. */
     readonly ended: (figure: StrokeFigure | null, at: number) => void;
 }
 
 export interface StrokeTool {
-    readonly press: (event: PointerEvent) => void;
+    /** A press lays a point or begins a stroke; `tapped`, where given, is told of one that did not move, which then lays nothing. */
+    readonly press: (event: PointerEvent, tapped?: (last: PointerEvent) => void) => void;
+    /** Whether a line is under way. */
+    readonly active: () => boolean;
     /** The pointer moved with nothing pressed: shows the run still to be laid. */
     readonly hover: (event: PointerEvent) => void;
     /** Ends the stroke where it is. */
@@ -45,6 +51,8 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
     let preview: SVGSVGElement | null = null;
     let letGo: (() => void) | null = null;
     let clicked: { readonly x: number; readonly y: number; readonly at: number } | null = null;
+    const held = (event: PointerEvent): boolean => event.shiftKey || host.straight();
+    const options = (): StraightOptions => ({ grid: host.grid(), room: host.room(), scale: 1 / host.zoom() });
     const reach = (): number => CLOSE_REACH / host.zoom();
     const pointAt = (event: PointerEvent): Point => withinRoom(host.pointOf(event), host.room());
 
@@ -86,24 +94,41 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
         // The second click of a double-click lays no point of its own: it ends the line at the first's.
         const next = twice && !(points.length >= 3 && Math.hypot(at[0] - points[0]![0], at[1] - points[0]![1]) <= reach())
             ? { points, done: points.length >= 2 }
-            : clickStroke(points, at, host.grid(), reach());
+            : clickStroke(points, points.length > 0 && held(event) ? straightClick(points, at, options()) : at, host.grid(), reach());
         points = next.points;
         if (next.done) finish(event.timeStamp);
         else paint();
     };
-    const press = (event: PointerEvent): void => {
+    const press = (event: PointerEvent, tapped?: (last: PointerEvent) => void): void => {
         // A second finger, or button, while one is drawing draws nothing.
         if (letGo) return;
         const before = points;
         const from = pointAt(event);
         const ends = event.button === 2;
         let dragged = false;
+        /** What was drawn freely, and the run held straight from its end, if one is. */
+        let free: readonly Point[] = [];
+        let straight: StraightStroke | null = null;
+        const draw = (at: Point, hold: boolean): void => {
+            if (hold) {
+                if (!straight) {
+                    straight = straightStroke(free[free.length - 1]!, options());
+                    free = free.slice(0, -1);
+                }
+                straight.move(at);
+            } else if (straight) {
+                free = [...free, ...straight.points(), at];
+                straight = null;
+            } else free = [...free, at];
+        };
         const move = (moved: PointerEvent): void => {
             if (moved.pointerId !== event.pointerId || ends) return;
             if (!dragged && Math.hypot(moved.clientX - event.clientX, moved.clientY - event.clientY) < DRAG_AFTER) return;
             const passed = typeof moved.getCoalescedEvents === 'function' ? moved.getCoalescedEvents() : [];
-            points = [...points, ...(dragged ? [] : [from]), ...(passed.length > 0 ? passed : [moved]).map(pointAt)];
+            if (!dragged) free = [...points, from];
             dragged = true;
+            for (const each of passed.length > 0 ? passed : [moved]) draw(pointAt(each), held(moved));
+            points = straight ? [...free, ...(straight as StraightStroke).points()] : free;
             paint();
         };
         const up = (last: PointerEvent): void => {
@@ -112,7 +137,9 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
             if (last.type === 'pointercancel') {
                 points = before;
                 paint();
+                if (tapped) finish(last.timeStamp);
             } else if (ends || dragged) finish(last.timeStamp);
+            else if (tapped) tapped(last);
             else click(last, from);
         };
         letGo = () => {
@@ -127,8 +154,11 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
     };
     return {
         press,
+        active: () => points.length > 0 || letGo !== null,
         hover: (event) => {
-            if (!letGo && event.buttons === 0 && points.length > 0) paint(pointAt(event));
+            if (letGo || event.buttons !== 0 || points.length === 0) return;
+            const at = pointAt(event);
+            paint(held(event) ? straightClick(points, at, options()) : at);
         },
         finish,
         back: () => {

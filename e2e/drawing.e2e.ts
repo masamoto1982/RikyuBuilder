@@ -120,6 +120,66 @@ test('a free line is moved, stretched, turned, copied, grouped and deleted as a 
     await expect(app.freeLines).toHaveCount(2);
 });
 
+test('with the pen on, line after line is drawn, over a shape too; off, a drag moves it again', async ({ app, page }) => {
+    await app.openWith({ name: 'Sheet1', shapes: [shape('koma', 160, 160, undefined, { rows: 40, columns: 60 })] });
+    const was = await app.box('koma');
+    await app.pen.click();
+    await expect(app.pen).toHaveAttribute('aria-pressed', 'true');
+    await app.stroke([[200, 200], [300, 240], [400, 200]]);
+    await app.stroke([[200, 300], [300, 340], [400, 300]]);
+    await expect(app.freeLines).toHaveCount(2);
+    expect(await app.box('koma')).toEqual(was);
+    // What is drawn is chosen, so a key works on it.
+    await page.keyboard.press('Delete');
+    await expect(app.freeLines).toHaveCount(1);
+    await app.clickPoints([[200, 400], [300, 400]]);
+    await page.keyboard.press('Escape');
+    await expect(app.pen).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(app.pen).toHaveAttribute('aria-pressed', 'false');
+    await expect(app.freeLines).toHaveCount(1);
+    await app.drag(app.shape('koma').locator('.card-paper'), 0, 2);
+    expect((await app.box('koma')).y).toBe(was.y + 2);
+});
+
+test('Shift, or Straight lines, holds a stroke level, upright or at 45 degrees: a rectangle and a triangle in one stroke each', async ({ app, page }) => {
+    await app.openWith(BLANK);
+    await app.pen.click();
+    const through = (corners: [number, number][]): [number, number][] => corners.flatMap((to, i) => (i === 0 ? [to]
+        : Array.from({ length: 12 }, (_, k): [number, number] => [corners[i - 1]![0] + ((to[0] - corners[i - 1]![0]) * (k + 1)) / 12, corners[i - 1]![1] + ((to[1] - corners[i - 1]![1]) * (k + 1)) / 12])));
+    await page.keyboard.down('Shift');
+    await app.stroke(through([[203, 198], [402, 205], [399, 301], [197, 296], [202, 206]]));
+    await page.keyboard.up('Shift');
+    const names = async (): Promise<string[]> => (await app.order()).filter((name) => name !== 'mado');
+    const [box] = await names();
+    expect(await app.box(box!)).toMatchObject({ columns: 25, rows: 13 });
+    // It is a rectangle like one New shape makes, with no outline of its own.
+    await app.kept((workbook) => workbook.includes(`"name":"${box!}"`) && !workbook.includes('"path"'));
+    await app.straightLines.click();
+    await app.stroke(through([[500, 400], [700, 403], [601, 302], [506, 396]]));
+    await expect(app.freeLines).toHaveCount(0);
+    expect(await names()).toHaveLength(2);
+    await app.kept((workbook) => workbook.includes('"path"'));
+});
+
+test('a stylus draws with the pen off, and a tap with it chooses', async ({ app, page }) => {
+    await app.openWith({ name: 'Sheet1', shapes: [shape('koma', 160, 160, undefined, { rows: 40, columns: 60 })] });
+    const session = await page.context().newCDPSession(page);
+    const pen = async (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', x: number, y: number): Promise<void> => {
+        const [px, py] = await app.at(x, y);
+        await session.send('Input.dispatchMouseEvent', { type, x: px, y: py, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
+    };
+    await pen('mousePressed', 300, 300);
+    await pen('mouseReleased', 300, 300);
+    await expect(app.chosen).toHaveCount(1);
+    await expect(app.freeLines).toHaveCount(0);
+    await pen('mousePressed', 200, 200);
+    for (let x = 220; x <= 400; x += 20) await pen('mouseMoved', x, 200 + (x % 40));
+    await pen('mouseReleased', 400, 200);
+    await expect(app.freeLines).toHaveCount(1);
+    await expect(app.pen).toHaveAttribute('aria-pressed', 'false');
+});
+
 test.describe('with a finger', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
     test('a stroke is drawn, and the page under it stays', async ({ app, page }) => {

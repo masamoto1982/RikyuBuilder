@@ -2,8 +2,8 @@
 
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FONT_NAMES, HUES, IMAGE_FIT_NAMES, INPUT_KIND_NAMES, ROUNDING_NAMES, TEXT_SIZE_NAMES } from './card-model';
-import { ARROW_NAMES, JOIN_NAMES } from './drawing';
+import { FONT_NAMES, HUES, IMAGE_FIT_NAMES, INPUT_KIND_NAMES, TEXT_SIZE_NAMES } from './card-model';
+import { ARROW_NAMES } from './drawing';
 import { englishOf, getMenuLanguage, hasJapanese, setMenuLanguage, tr } from './menu-text';
 
 /** Every English key written as `tr('…'` in a source file. */
@@ -20,8 +20,8 @@ const toolKeys = (): string[] => {
 
 /** Keys the menus reach through a table or a choice, not written as `tr('…'`. */
 const reachedKeys: readonly string[] = [
-    ...Object.values(FONT_NAMES), ...Object.values(TEXT_SIZE_NAMES), ...Object.values(INPUT_KIND_NAMES), ...ROUNDING_NAMES,
-    ...Object.values(ARROW_NAMES), ...Object.values(JOIN_NAMES),
+    ...Object.values(FONT_NAMES), ...Object.values(TEXT_SIZE_NAMES), ...Object.values(INPUT_KIND_NAMES),
+    ...Object.values(ARROW_NAMES),
     ...HUES.map((hue) => `${hue[0]!.toUpperCase()}${hue.slice(1)}`), 'White', 'Black', 'None', 'No fill', 'No line',
     'Solid', 'Dashed', 'Dotted', 'Dash-dot', 'On', 'Off', 'Refuse', 'Warn', 'Start clock', 'Stop clock', 'Stop the clock first', 'Moves the clock on by one tick',
     'Top left', 'Top centre', 'Top right', 'Middle left', 'Centre', 'Middle right', 'Bottom left', 'Bottom centre', 'Bottom right',

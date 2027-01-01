@@ -10,10 +10,10 @@ import {
     cardRect, cardsFitPage, DEFAULT_ALIGN, DEFAULT_STYLE, ELLIPSE, gridOffset, inputKind, LINE_WIDTHS, placeRect, readSavedCards, saveCards, SQUARE, TEXT_SIZES, TEXT_SIZE_PX,
     type Card, type Orientation, type PlacedSymbol, type Rect, type SavedSymbol, type TextSize
 } from './card-model';
-import { boxRings, outlineRings, toPixels, type Point, type Ring } from './drawing';
+import { boxRings, formRings, outlineRings, toPixels, type Point, type Ring } from './drawing';
 import { shapeFormulas } from './kashin';
 import { isPattern } from './tones';
-import { artOf, cornerFor, placedPattern, pointPlaced, roundedRings, symbolBox, symbolPlace, symbolScale, type SymbolArt } from './symbol-art';
+import { artOf, cornerFor, placedPattern, pointPlaced, symbolBox, symbolPlace, symbolScale, type SymbolArt } from './symbol-art';
 
 /** A symbol: its name, its base point as fractions of what is seen of it, and its shapes as they lie on the page it is edited on. */
 export interface CardSymbol {
@@ -189,9 +189,9 @@ export const brokenLink = (card: Card, symbol: CardSymbol, art: SymbolArt, group
     const upright = placed.turn % 90 === 0;
     const ids = new Map(symbol.cards.map((each) => [each.id, makeId()]));
     return symbol.cards.map((each): Card => {
-        // Corners are rounded by whole squares: where the symbol is not at its own size, the rounding goes into the outline itself.
-        const baked = each.rounded !== undefined && Math.abs(scale - 1) > 1e-3;
-        const rings = each.line ? [each.line.points] : baked ? roundedRings(each) : outlineRings(each);
+        // Smoothing is by a radius of its own size: where the symbol is not at its own size, it goes into the outline itself.
+        const baked = each.smooth !== undefined && (Math.abs(scale - 1) > 1e-3 || !upright);
+        const rings = each.line ? [each.line.points] : baked ? formRings(each) : outlineRings(each);
         const box = boxRings(toPixels(rings, cardRect(each)).map(move));
         const { lineWidth, textSize } = each.style;
         const width = lineWidth === 0 ? 0 : Math.min(LINE_WIDTHS.at(-1)!, Math.max(1, Math.round(lineWidth * scale)));
@@ -223,7 +223,7 @@ export const brokenLink = (card: Card, symbol: CardSymbol, art: SymbolArt, group
                 })
             };
         }
-        if (baked) delete made.rounded;
+        if (baked) delete made.smooth;
         if (upright && fills && !baked && !each.path && (each.corners === 4 || each.corners === ELLIPSE)) delete made.path;
         else made.path = box.rings;
         return made;

@@ -6,11 +6,11 @@
 // on: every rule is tested on its own.
 
 import {
-    cardRect, cssColor, enclosingRect, ELLIPSE, lineDashes, shapeCorners, shapeRings, SQUARE, TEXT_LINE_PX, TEXT_SIZE_PX,
+    cardRect, cssColor, enclosingRect, lineDashes, SQUARE, TEXT_LINE_PX, TEXT_SIZE_PX,
     type Card, type CardAlign, type CardFont, type CardImage, type PlacedSymbol, type Rect
 } from './card-model';
 import { isPattern, LIMITS, paintPattern, type CardFill, type Pattern } from './tones';
-import { ellipseRing, lineWithHeads, placeOfText, toPixels, type Point, type Ring, type Turn } from './drawing';
+import { formRings, lineWithHeads, placeOfText, toPixels, type Point, type Ring, type Turn } from './drawing';
 
 /** One thing painted of a symbol, in pixels of the page its shapes lie on; `clip` is the box of what the shape is inside, outside which it is not seen. */
 export type Mark = { readonly clip?: Rect } & (
@@ -51,10 +51,6 @@ const within = (rect: Rect, clip: Rect | undefined): Rect => {
 /** The characters a shape of a symbol shows: its text, as its cell writes it. */
 const textOf = (card: Card): string => (card.cell?.kind === 'text' ? card.cell.text.trim() : card.cell?.kind === 'string' ? card.cell.text : '');
 
-/** A shape's outline as fractions of its box, its corners rounded as it says. */
-export const roundedRings = (card: Card): readonly Ring[] =>
-    (card.path ? shapeRings(card) : [card.corners === ELLIPSE ? ellipseRing() : shapeCorners(card)]);
-
 /** What is painted of `card`, one of `cards`, back to front. */
 const marksOf = (card: Card, cards: readonly Card[]): Mark[] => {
     const box = cardRect(card);
@@ -72,7 +68,7 @@ const marksOf = (card: Card, cards: readonly Card[]): Mark[] => {
     }
     const fill = style.fill === 'none' ? null : style.fill;
     if (fill || line || card.image) {
-        add({ kind: 'outline', rings: toPixels(roundedRings(card), box), fill, line, width: line ? style.lineWidth : 0, dashes, box, ...(card.image ? { image: card.image } : {}) });
+        add({ kind: 'outline', rings: toPixels(formRings(card), box), fill, line, width: line ? style.lineWidth : 0, dashes, box, ...(card.image ? { image: card.image } : {}) });
     }
     const text = textOf(card);
     if (text.trim() !== '') {
