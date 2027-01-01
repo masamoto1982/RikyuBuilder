@@ -17,6 +17,7 @@ import { isConnector, type CardLine, type Ring } from './drawing';
 import * as core from './core';
 import { defaultNotch } from './range-input';
 import { tableView, type TableGrid } from './table-values';
+import { savedFill, type CardFill } from './tones';
 
 /**
  * What a cell is: a formula (`120`, `'tea'`, `price qty MUL`), worked out by
@@ -846,7 +847,7 @@ export const FONT_NAMES: Readonly<Record<CardFont, string>> = { mono: 'Mono', sa
 export const DECIMAL_PLACES = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export interface CardStyle {
-    readonly fill: CardColor;
+    readonly fill: CardFill;
     readonly line: CardColor;
     readonly lineWidth: number;
     readonly lineStyle: LineStyle;
@@ -878,7 +879,7 @@ export const readStyle = (value: unknown): CardStyle => {
     const pick = <T>(key: keyof CardStyle, ok: (v: unknown) => boolean): T =>
         (ok(saved[key]) ? saved[key] : DEFAULT_STYLE[key]) as T;
     return {
-        fill: pick('fill', isCardColor),
+        fill: savedFill(saved.fill) ?? DEFAULT_STYLE.fill,
         line: pick('line', isCardColor),
         lineWidth: pick('lineWidth', (v) => LINE_WIDTHS.includes(v as number)),
         lineStyle: pick('lineStyle', (v) => (LINE_STYLES as readonly unknown[]).includes(v)),
@@ -897,7 +898,8 @@ export const readStyle = (value: unknown): CardStyle => {
 export const styleCards = <K extends keyof CardStyle>(cards: readonly Card[], key: K, value: CardStyle[K]): boolean => {
     let changed = false;
     for (const card of cards) {
-        if (card.style[key] === value) continue;
+        // A pattern is the same by what it says.
+        if (JSON.stringify(card.style[key]) === JSON.stringify(value)) continue;
         card.style = { ...card.style, [key]: value };
         changed = true;
     }

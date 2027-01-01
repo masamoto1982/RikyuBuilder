@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.9
+
+- **compatible** Sheet, Style — Fill takes a pattern as well as a colour: dots, parallel lines, dots from one density to another, focus lines and speed lines. So do the `fill` of a drawing's rect, oval and path, and an effect on Fill. (2027-01-02)
+
 ## 1.0.0-beta.8
 
 - **breaking** The app, sheets — The sheets lie one opening under another, and a turn goes to the opening below or above: two sheets standing high that face each other side by side, any other alone. Sheets standing high ran across, and a turn between them stopped halfway; sheets lying wide were shown with nothing round them, and now show the one above and the one below, pale. (2027-01-01)

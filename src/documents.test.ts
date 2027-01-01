@@ -22,6 +22,7 @@ import { SHEET_GAP } from './rikyu-builder/page-turning';
 import { DEFAULT_RANGE, MAX_STEPS } from './rikyu-builder/range-input';
 import { MAX_LINE } from './rikyu-builder/serial-ports';
 import { CLOSE_REACH, TREMOR } from './rikyu-builder/stroke';
+import { LIMITS, PATTERNS } from './rikyu-builder/tones';
 
 const file = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 /** What is read of a document: its words, without markup, on one line. */
@@ -56,6 +57,13 @@ describe('RB-VER-014-B: numbers stated in the documents are the code\'s', () => 
         `a line cut at ${MAX_LINE} characters`,
         `within ${CLOSE_REACH} pixels of the screen of its start`,
         `within ${TREMOR} pixels of the run`,
+        `${LIMITS.density[0]} to ${LIMITS.density[1]}, ${PATTERNS.dots.density} unless told`,
+        `${LIMITS.pitch[0]} to ${LIMITS.pitch[1]} pixels of the page, ${PATTERNS.dots.pitch} unless told) and angle (${PATTERNS.dots.angle} unless told)`,
+        `toward an angle (${PATTERNS.gradient.toward}, downward, unless told)`,
+        `${LIMITS.count[0]} to ${LIMITS.count[1]}, ${PATTERNS.focus.count} unless told`,
+        `${LIMITS.inner[0]} to ${LIMITS.inner[1]} percent, ${PATTERNS.focus.inner} unless told`,
+        `${LIMITS.vary[0]} to ${LIMITS.vary[1]} percent, ${PATTERNS.focus.vary} unless told`,
+        `count (${PATTERNS.speed.count} unless told), vary (by how much of their length, at most, one may be shorter, ${PATTERNS.speed.vary} percent unless told)`,
         `more than ${MAX_STEPS.toLocaleString('en')} steps`,
         `${DEFAULT_RANGE.min} to ${DEFAULT_RANGE.max} by ${DEFAULT_RANGE.step} while the formula is empty`
     ])('the specification says: %s', (stated) => {
