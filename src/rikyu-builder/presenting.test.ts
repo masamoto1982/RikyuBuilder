@@ -1,57 +1,17 @@
 // RB-VER-020-A (docs/quality/TRACEABILITY_MATRIX.md)
 
 import { describe, expect, it } from 'vitest';
-import type { Orientation } from './card-model';
-import { openingOn as openingOf, presentedSheets, presentKey, standInFor, turnOpening as turnOf, wayToward } from './presenting';
-
-type Standing = readonly Orientation[];
-const all = (standing: Standing): number[] => standing.map((_, index) => index);
-const openingOn = (index: number, standing: Standing, alone: boolean): ReturnType<typeof openingOf> => openingOf(index, all(standing), standing, alone);
-const turnOpening = (view: Parameters<typeof turnOf>[0], way: -1 | 1, standing: Standing, alone: boolean): ReturnType<typeof turnOf> =>
-    turnOf(view, way, all(standing), standing, alone);
-const high = (count: number): Orientation[] => Array.from({ length: count }, () => 'portrait');
-const places = (standing: readonly Orientation[], alone = false): string[] => {
-    const seen: string[] = [];
-    for (let view = openingOn(0, standing, alone), next: typeof view | null = view; next; next = turnOpening(view, 1, standing, alone)) {
-        view = next;
-        seen.push(view.beside === 0 ? `${view.active}` : [view.active, view.active + view.beside].join('+'));
-    }
-    return seen;
-};
+import { openingOn, turnView } from './page-turning';
+import { presentedSheets, presentKey, standInFor, wayToward } from './presenting';
 
 describe('presenting the sheets', () => {
-    it('shows sheets lying wide one at a time, as slides', () => {
-        expect(places(['landscape', 'landscape', 'landscape'])).toEqual(['0', '1', '2']);
-    });
-
-    it('shows sheets standing high as a bound book opens', () => {
-        expect(places(high(5))).toEqual(['0', '1+2', '3+4']);
-        expect(places(high(4))).toEqual(['0', '1+2', '3']);
-        expect(places(['landscape', 'portrait', 'portrait', 'portrait', 'landscape'])).toEqual(['0', '1', '2+3', '4']);
-    });
-
-    it('shows each alone where two do not fit', () => {
-        expect(places(high(3), true)).toEqual(['0', '1', '2']);
-    });
-
-    it('turns back to the first sheet of the opening before, whichever is worked on', () => {
-        expect(turnOpening({ active: 4, beside: -1 }, -1, high(5), false)).toEqual({ active: 1, beside: 1 });
-        expect(turnOpening({ active: 3, beside: 1 }, -1, high(5), false)).toEqual({ active: 1, beside: 1 });
-        expect(turnOpening({ active: 1, beside: 1 }, 1, high(5), false)).toEqual({ active: 3, beside: 1 });
-    });
-
-    it('goes nowhere past either end, and adds no sheet', () => {
-        expect(turnOpening(openingOn(0, high(3), false), -1, high(3), false)).toBeNull();
-        expect(turnOpening(openingOn(2, high(3), false), 1, high(3), false)).toBeNull();
-    });
-
-    it('opens on the sheet worked on, with the one it faces', () => {
-        expect(openingOn(2, high(3), false)).toEqual({ active: 2, beside: -1 });
-        expect(openingOn(1, high(3), false)).toEqual({ active: 1, beside: 1 });
-    });
-
     it('reads its keys, and no other', () => {
-        expect(['Escape', 'ArrowLeft', 'PageDown', 'a', 'constructor'].map(presentKey)).toEqual(['end', 'left', 'forward', null, null]);
+        expect(['Escape', 'ArrowLeft', 'ArrowDown', 'ArrowUp', ' ', 'PageDown', 'a', 'constructor'].map((key) => presentKey(key)))
+            .toEqual(['end', 'left', 'down', 'up', 'down', 'forward', null, null]);
+    });
+
+    it('reads Shift with Space alone, which then turns back', () => {
+        expect([' ', 'ArrowDown', 'Escape'].map((key) => presentKey(key, true))).toEqual(['up', null, null]);
     });
 
     it('turns toward a side as the sheets run', () => {
@@ -73,17 +33,12 @@ describe('which sheets are presented', () => {
     });
 
     it('are bound as a book of their own, whatever stands high before them', () => {
-        const standing = high(6);
         // The sheet at 0 is not presented: the one at 1 is the cover.
-        expect(openingOf(1, [1, 2, 3], standing, false)).toEqual({ active: 1, beside: 0 });
-        expect(turnOf({ active: 1, beside: 0 }, 1, [1, 2, 3], standing, false)).toEqual({ active: 2, beside: 1 });
-        expect(turnOf({ active: 2, beside: 1 }, 1, [1, 2, 3], standing, false)).toBeNull();
-        expect(turnOf({ active: 2, beside: 1 }, -1, [1, 2, 3], standing, false)).toEqual({ active: 1, beside: 0 });
-    });
-
-    it('are turned over those between them, and face only one next to them in the workbook', () => {
-        expect(turnOf({ active: 0, beside: 0 }, 1, [0, 2, 4], high(5), false)).toEqual({ active: 2, beside: 0 });
-        expect(turnOf({ active: 4, beside: 0 }, -1, [0, 2, 4], high(5), false)).toEqual({ active: 2, beside: 0 });
+        const reading = { order: [1, 2, 3], book: [1, 2, 3], standing: Array.from({ length: 6 }, () => 'portrait' as const), alone: false };
+        expect(openingOn(1, reading)).toEqual({ active: 1, beside: 0 });
+        expect(turnView({ active: 1, beside: 0 }, 1, reading)).toEqual({ active: 2, beside: 1 });
+        expect(turnView({ active: 2, beside: 1 }, 1, reading)).toBeNull();
+        expect(turnView({ active: 2, beside: 1 }, -1, reading)).toEqual({ active: 1, beside: 0 });
     });
 
     it('start at the next one from a sheet not among them, or the last', () => {

@@ -15,9 +15,16 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
-## 1.0.0-beta.8
+## 1.0.0-beta.9
 
 - **compatible** Sheet, symbols — Register as symbol… keeps shapes and lines drawn once as a symbol of the workbook, placed by Place a symbol in many places, each of its own size, angle and flip, and all changed by changing the original. A drawing draws one by `use`, with `at`, `size`, `turn` and `flip`. (2027-01-01)
+
+## 1.0.0-beta.8
+
+- **breaking** The app, sheets — The sheets lie one opening under another, and a turn goes to the opening below or above: two sheets standing high that face each other side by side, any other alone. Sheets standing high ran across, and a turn between them stopped halfway; sheets lying wide were shown with nothing round them, and now show the one above and the one below, pale. (2027-01-01)
+- **breaking** The app, sheets — Bind on the right puts the first of two facing sheets at the right, and is offered only where two face each other. It ran all the sheets from right to left. (2027-01-01)
+- **breaking** The app, sheets — Sheets face each other counting those presented on a screen lying wide, as Present pairs them. Every sheet standing high was counted while they were worked on. (2027-01-01)
+- **compatible** The app, modes — In the ops mode and while presenting, a swipe up or down and the wheel turn the sheets, once the page can go no further; while presenting, so do the up and down arrows, Space and Shift+Space. (2027-01-01)
 
 ## 1.0.0-beta.7
 

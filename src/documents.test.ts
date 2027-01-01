@@ -43,7 +43,7 @@ describe('RB-VER-014-B: numbers stated in the documents are the code\'s', () => 
     it.each([
         `${PAGE_LONG} squares by ${PAGE_SHORT}`,
         `small squares ${SQUARE} pixels on a side`,
-        `any other two stand ${SHEET_GAP} pixels of the page apart`,
+        `${SHEET_GAP} pixels of the page apart from it`,
         `at most ${MAX_NAME} characters`,
         `count of corners alone, ${CORNER_CHOICES[0]} to ${greatest(CORNER_CHOICES)}`,
         `a polygon of ${ELLIPSE_POINTS} corners`,

@@ -64,3 +64,76 @@ test('a sheet kept from being presented on its back is left out, and the workboo
     await expect(app.sheetShown).toHaveText('migi');
     await expect(app.sheetsInSight).toHaveText('1/2');
 });
+
+/** Five sheets standing high, each covered by a shape, as a manga's pages are. */
+const manga = ['a', 'i', 'u', 'e', 'o'].map((name, index): SheetOf => ({ name: `peji${name}`, high: true, shapes: [shape(`koma${index + 1}`, 8, 8, `${index + 1}`, { columns: 96, rows: 136 })] }));
+
+test('the arrows down and up and Space turn on and back, whichever side the book is bound on', async ({ app, page }) => {
+    await app.openWith(...manga);
+    await app.tool('Bind on the right');
+    await app.tool('Present');
+    const places: [string, string][] = [
+        ['ArrowDown', '2–3/5'], ['Space', '4–5/5'], ['Space', '4–5/5'], ['Shift+Space', '2–3/5'], ['ArrowUp', '1/5'],
+        // Across, toward the side the book runs to, as before.
+        ['ArrowLeft', '2–3/5'], ['ArrowRight', '1/5']
+    ];
+    for (const [key, place] of places) {
+        await page.keyboard.press(key);
+        await expect(app.sheetsInSight).toHaveText(place);
+    }
+    // After a button is pressed by the pointer, the keys still turn.
+    await app.turn('Next sheet');
+    await page.keyboard.press('Shift+Space');
+    await expect(app.sheetsInSight).toHaveText('1/5');
+});
+
+test('a page drawn larger is moved first, and turned by the movement after it came to its edge', async ({ app, page }) => {
+    await app.openWith(...manga);
+    await app.tool('Present');
+    await page.keyboard.down('Control');
+    await app.wheel(-300);
+    await page.keyboard.up('Control');
+    await expect.poll(() => app.canvas.evaluate((each) => each.scrollHeight - each.clientHeight)).toBeGreaterThan(300);
+    await app.canvas.evaluate((each) => { each.scrollTop = each.scrollHeight - each.clientHeight - 60; });
+    await app.wheel(200, 400);
+    await page.waitForTimeout(300);
+    await expect(app.sheetsInSight).toHaveText('1/5');
+    await app.wheel(120);
+    await expect(app.sheetsInSight).toHaveText('2–3/5');
+});
+
+test.describe('on a phone', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    for (const bound of ['left', 'right']) {
+        test(`a book bound on the ${bound} is read through by swiping up alone`, async ({ app, page }) => {
+            await page.addInitScript(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
+            await app.openWith(...manga);
+            if (bound === 'right') await app.tool('Bind on the right');
+            await app.tool('Present');
+            for (let place = 1; place <= 5; place += 1) {
+                await expect(app.sheetsInSight).toHaveText(`${place}/5`);
+                await app.swipe(0, -300);
+            }
+            await expect(app.sheetsInSight).toHaveText('5/5');
+            await app.swipe(0, 300);
+            await expect(app.sheetsInSight).toHaveText('4/5');
+        });
+    }
+
+    test('a page drawn larger is moved by a finger on a shape, and not turned till it is at its edge', async ({ app, page }) => {
+        await page.addInitScript(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
+        await app.openWith(...manga);
+        await app.tool('Present');
+        await page.keyboard.down('Control');
+        await app.wheel(-400);
+        await page.keyboard.up('Control');
+        await app.canvas.evaluate((each) => { each.scrollTop = 20; });
+        await app.swipe(0, -300);
+        await expect.poll(() => app.canvas.evaluate((each) => each.scrollTop)).toBeGreaterThan(100);
+        await expect(app.sheetsInSight).toHaveText('1/5');
+        await app.canvas.evaluate((each) => { each.scrollTop = each.scrollHeight; });
+        await app.swipe(0, -300);
+        await expect(app.sheetsInSight).toHaveText('2/5');
+    });
+});
