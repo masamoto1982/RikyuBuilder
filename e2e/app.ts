@@ -168,8 +168,8 @@ export class App {
     projects(): Locator { return this.panel.locator('.project-name'); }
 
     async openProject(name: string): Promise<void> {
-        // By its name alone: a row also says when it was changed, and souko at 14:40 reads `souko14:40`, which holds `souko1`.
-        await this.panel.locator('.project-open').filter({ has: this.page.locator('.project-name', { hasText: new RegExp(`^${name}$`) }) }).click();
+        // By its name alone: the time beside it runs on from it, so `souko` at 14:05 reads as `souko14:05`.
+        await this.panel.locator('.project-open').filter({ has: this.page.locator('.project-name').getByText(name, { exact: true }) }).click();
     }
 
     /** Uses a button of the Tools, on the panel's back, which is turned up for it. */
