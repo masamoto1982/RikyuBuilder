@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GuestLanguage, GuestValue } from './guest-language';
 import { readWorkbookFile, WORKBOOK_FILE_FORMAT } from './book-store';
+import { readSavedCards } from './card-model';
 import { SheetEngine, type EngineShape } from './sheet-engine';
 import { showRational } from './value-display';
 
@@ -159,4 +160,21 @@ describe('RB-VER-003-A: readWorkbookFile, whether a file is a workbook', () => {
         expect('error' in read ? read.error : null).toBe(error);
     });
     it('text that is not JSON', () => expect(readWorkbookFile('{')).toEqual({ error: 'The file is not JSON.' }));
+});
+
+describe('RB-VER-003-A: a saved shape, whether it places a symbol, and how far turned', () => {
+    //  read as placed = it is not null && an object && its name is a String && not an empty one;
+    //  turned = its turn is a number && a finite one
+    const read = (symbol: unknown): unknown => readSavedCards([{ name: 'p', x: 0, y: 0, rows: 4, columns: 4, symbol }], () => 'id')[0]!.symbol;
+    it.each([
+        ['every condition met', { name: 'nagi', turn: 30, flip: true }, { name: 'nagi', turn: 30, flip: true }],
+        ['null', null, undefined],
+        ['no object', 'nagi', undefined],
+        ['a name that is no String', { name: 5, turn: 30 }, undefined],
+        ['an empty name', { name: '', turn: 30 }, undefined],
+        ['a turn that is no number', { name: 'nagi', turn: '30' }, { name: 'nagi', turn: 0, flip: false }],
+        ['a turn that is not finite', { name: 'nagi', turn: Infinity }, { name: 'nagi', turn: 0, flip: false }]
+    ])('%s', (_case, symbol, placed) => {
+        expect(read(symbol)).toEqual(placed);
+    });
 });
