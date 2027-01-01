@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.2
+
+- **breaking** Dates and times — A day more than 2^53 - 1 days from 1970-01-01 has no name, and is shown as the Record it is (`{ date: … }`). It was given a name worked out from a rounded count of days. (2027-01-01)
+
 ## 1.0.0-beta.1
 
 - **breaking** Sheet, Order — Bring forward and Send backward keep the order of the shapes chosen together among themselves. With `b` and `c` chosen, overlapping, and `b` alone overlapping `d`, in the order `b c d` from the back, Bring forward gave `c d b`, putting `b` over `c`; it gives `d b c`. (2027-01-01)

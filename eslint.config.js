@@ -7,6 +7,8 @@ export default [
       'node_modules/**',
       'dist/**', 'coverage/**',
       'src/wasm/generated/**',
+      'src/core/generated/**',
+      'rust/target/**',
       'public/**',
       '**/*.js',
       '**/*.mjs',

@@ -12,7 +12,7 @@ Ajisai と同じ方式である。
 
 起動画面に `1.0.0-beta.1 · build 202701010930 · Ajisai …` の形で出る。二つの版は別々に進む。
 
-実装の版は次の場所に書かれ、`npm run check:version-sync` が一致を確かめる：`package.json`、`package-lock.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src-tauri/tauri.conf.json`、`README.md`。Windows のインストーラー（MSI）は `beta` を含む版を受け付けないので、`src-tauri/tauri.conf.json` の `bundle.windows.wix.version` に `1.0.0.N` と書く。
+実装の版は次の場所に書かれ、`npm run check:version-sync` が一致を確かめる：`package.json`、`package-lock.json`、`rust/Cargo.toml`、`rust/Cargo.lock`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src-tauri/tauri.conf.json`、`README.md`。Windows のインストーラー（MSI）は `beta` を含む版を受け付けないので、`src-tauri/tauri.conf.json` の `bundle.windows.wix.version` に `1.0.0.N` と書く。
 
 仕様の版を上げる手順：
 
@@ -25,7 +25,7 @@ Ajisai と同じ方式である。
 
 - [ ] 実装の版を上げ、`npm run check:version-sync` が通る。
 - [ ] 仕様の変更が `spec/CHANGELOG.md` に書かれ、`npm run check:spec-version` が通る。
-- [ ] リリースするコミットで、CI の Quality Gate と Formal Verification が両方とも通っている。
+- [ ] リリースするコミットで、CI の Quality Gate、Rust Core、二つの Formal Verification がすべて通っている。
 - [ ] `docs/quality/TRACEABILITY_MATRIX.md` の「既知の不足」を読み、このリリースで受け入れられると判断した。
 - [ ] 自動テストのない画面（RB-REQ-016）を手で確かめた：シェイプを置く、式を書く、動かす、重ね順を変える、元に戻す、保存して開き直す。
 - [ ] リファレンスのサンプルを一つ「Rikyu Builderで開く」で開いた。

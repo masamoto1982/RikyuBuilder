@@ -1,10 +1,11 @@
 // Rikyu Builder's entry module: index.html imports this file, and it boots
 // the app once the document is ready. It is the one place the app and its
-// languages are put together: Ajisai's interpreter (the WebAssembly build
+// languages are put together: the Rust core, Ajisai's interpreter (the WebAssembly build
 // vendored in src/wasm/generated, see AJISAI_UPSTREAM.md), and Lua and Scheme,
 // each fetched only when a sheet is written in it.
 
 import { createRikyuBuilder } from '../rikyu-builder/app';
+import { startCore } from '../rikyu-builder/core';
 import { readSampleHash, RIKYU_SAMPLE_HASH_MARKER } from '../rikyu-builder/sample-link';
 import type { GuestCatalog, GuestLanguage } from '../rikyu-builder/guest-language';
 import { ajisaiGuest } from '../guests/ajisai/ajisai-guest';
@@ -121,7 +122,7 @@ const createExclusiveRunner = (): (<T>(task: () => Promise<T>) => Promise<T>) =>
 };
 
 async function initializeApplication(): Promise<void> {
-    const wasm = await loadAjisai();
+    const [wasm] = await Promise.all([loadAjisai(), startCore()]);
     const interpreter = new wasm.AjisaiInterpreter();
     const ajisai = ajisaiGuest(interpreter, wasm.agent_check);
 

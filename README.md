@@ -18,7 +18,7 @@ same for every language.
 | 項目 | 値 |
 | --- | --- |
 | 実装の版 | 1.0.0-beta.1 |
-| 仕様の版 | 1.0.0-beta.1 (各版の変更は [`spec/CHANGELOG.md`](spec/CHANGELOG.md)) |
+| 仕様の版 | 1.0.0-beta.2 (各版の変更は [`spec/CHANGELOG.md`](spec/CHANGELOG.md)) |
 | ビルド番号 | ビルドした日時 `YYYYMMDDHHMM`。起動画面に `版 · build 番号 · Ajisai の版` と出る |
 
 版の上げ方と品質保証の仕組みは [`docs/quality/`](docs/quality/QUALITY_POLICY.md) にあります。
@@ -34,6 +34,24 @@ npm test           # Vitest
 npm run check:file-size
 npm run prove      # the exhaustive proofs (docs/quality/FORMAL_VERIFICATION.md)
 npm run build      # dist/, deployed to GitHub Pages from main
+```
+
+## The Rust core
+
+The rules whose failure would show a wrong value as a right one, or lose what
+a person did, are Rust (`rust/`), proved with
+[Kani](https://github.com/model-checking/kani) and built to WebAssembly: how
+numbers, dates and JSON are read and written, an input's range, the order
+shapes are worked out in, how they lie over one another, and undo. The screen
+and the formula languages' adapters are TypeScript, and call the core through
+`src/rikyu-builder/core.ts` alone. The build is committed
+(`src/core/generated/`), so work on the screen needs no Rust; changing
+`rust/` does:
+
+```sh
+npm run build:core   # rebuild src/core/generated/ (needs rustup)
+npm run test:core    # cargo test
+npm run prove:kani   # cargo kani, after: cargo install --locked kani-verifier --version 0.68.0 && cargo kani setup
 ```
 
 ## Desktop app

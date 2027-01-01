@@ -29,7 +29,8 @@ Rikyu Builder は [Ajisai](https://github.com/masamoto1982/ajisai) から生ま�
 | Ajisai の仕組み | Rikyu Builder での形 |
 |---|---|
 | 要件とテストの ID、トレーサビリティ表 | `RB-REQ-` と `RB-VER-`。`npm run check:traceability` が両端を照合する |
-| Kani による形式的検証 | 出荷するコードの全数検査。`npm run prove`（[違いの説明](FORMAL_VERIFICATION.md)） |
+| Rust の中核と TypeScript の画面 | 同じ。中核は `rust/`、窓口は `src/rikyu-builder/core.ts` |
+| Kani による形式的検証 | 同じ。`npm run prove:kani`。TypeScript に残る部分は全数検査（`npm run prove`）。[詳しく](FORMAL_VERIFICATION.md) |
 | MC/DC のテスト | `src/rikyu-builder/decisions.mcdc.test.ts` |
 | 種を固定した性質テスト | `src/guests/large-values.property.test.ts` |
 | カバレッジの下限 | `npm run check:coverage-ratchet` |
@@ -38,7 +39,7 @@ Rikyu Builder は [Ajisai](https://github.com/masamoto1982/ajisai) から生ま�
 | 文書と実装の一致 | `src/documents.test.ts` |
 | 版の一致とビルド番号 | `npm run check:version-sync`、起動画面の表示 |
 
-Ajisai の言語そのものの検査（ワードの登録、計算コスト、Rust の検査など）は持ち込まない。それらは Ajisai のリポジトリが受け持ち、Rikyu Builder は取り込んだものが Ajisai のコミットと一致することを確かめる（`npm run check:ajisai`）。
+Ajisai の言語そのものの検査（ワードの登録、計算コストなど）は持ち込まない。それらは Ajisai のリポジトリが受け持ち、Rikyu Builder は取り込んだものが Ajisai のコミットと一致することを確かめる（`npm run check:ajisai`）。
 
 ## 効かせ方
 

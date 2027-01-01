@@ -8,6 +8,7 @@
 // text, or the date, time or time zone it names (`time-values.ts`) or the
 // JSON object or array it is (`json-values.ts`), and an empty shape is NIL.
 
+import { workOrder } from './core';
 import { isGuestError, type FormulaRead, type GuestError, type GuestLanguage, type GuestValue } from './guest-language';
 import { jsonLiteral } from './json-values';
 import { sameValue } from './same-value';
@@ -236,19 +237,10 @@ export class SheetEngine {
             if (!before || before.cell !== cellOf(shape) || !samePlan(before.plan, shapePlan)) stale.add(shape.id);
         }
 
-        // Kahn's order over the references: a shape runs once every shape it reads has.
-        const waiting = new Map<string, number>();
-        const readers = new Map<string, string[]>();
-        for (const shape of shapes) {
-            const sources = new Set(plans.get(shape.id)!.reads.map(([, source]) => source));
-            waiting.set(shape.id, sources.size);
-            for (const source of sources) {
-                const list = readers.get(source);
-                if (list) list.push(shape.id);
-                else readers.set(source, [shape.id]);
-            }
-        }
-        const ready = shapes.filter((shape) => waiting.get(shape.id) === 0).map((shape) => shape.id);
+        // A shape runs once every shape it reads has; one never reached is in a circular reference (rust/src/order.rs).
+        const places = new Map(shapes.map((shape, at) => [shape.id, at]));
+        const reads = shapes.flatMap((shape, reader) =>
+            [...new Set(plans.get(shape.id)!.reads.map(([, source]) => source))].flatMap((source) => [reader, places.get(source)!]));
         const results = new Map<string, ShapeResult>();
         const changed = new Set<string>();
         const settle = (id: string, result: ShapeResult): void => {
@@ -260,8 +252,8 @@ export class SheetEngine {
                 changed.add(id);
             }
         };
-        for (let next = 0; next < ready.length; next += 1) {
-            const id = ready[next]!;
+        for (const at of workOrder(shapes.length, reads)) {
+            const { id } = shapes[at]!;
             const shapePlan = plans.get(id)!;
             const before = this.kept.get(id)?.result;
             const again = !before || stale.has(id) || shapePlan.reads.some(([, source]) => changed.has(source));
@@ -269,11 +261,6 @@ export class SheetEngine {
                 settle(id, workOut(byId.get(id)!, shapePlan, byId, results, guestOf(byId.get(id)!)));
             } else {
                 results.set(id, before);
-            }
-            for (const reader of readers.get(id) ?? []) {
-                const left = waiting.get(reader)! - 1;
-                waiting.set(reader, left);
-                if (left === 0) ready.push(reader);
             }
         }
         for (const shape of shapes) {

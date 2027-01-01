@@ -11,6 +11,19 @@ Build-time-only tools that are **not** redistributed are listed at the end.
 
 ## Formula languages and libraries (shipped in the web bundle and `public/vendor/`)
 
+### The Rust core: num-bigint, num-integer, num-traits, wasm-bindgen — MIT OR Apache-2.0
+
+Rikyu Builder's own core (`rust/`, MIT as the rest) is built to WebAssembly at
+[`src/core/generated/`](src/core/generated/) and carries these crates and the
+Rust standard library, each dual-licensed MIT OR Apache-2.0 and used under the
+MIT License, whose text is the same as KaTeX's above but for the copyright line:
+
+| Component | Copyright |
+| --- | --- |
+| num-bigint, num-integer, num-traits | Copyright (c) 2014 The Rust Project Developers |
+| wasm-bindgen | Copyright (c) 2014 Alex Crichton |
+| Rust standard library | Copyright (c) The Rust Project Contributors |
+
 ### Ajisai guest: Ajisai — MIT License
 
 Ajisai's interpreter, built to WebAssembly in the Ajisai repository
@@ -128,6 +141,7 @@ any shipped artifact. Listed here for completeness only.
 | Vitest, `@vitest/coverage-istanbul` | MIT |
 | fast-check | MIT |
 | linkedom | ISC |
+| Kani | MIT OR Apache-2.0 |
 | TypeScript | Apache-2.0 |
 | ESLint, `@typescript-eslint/*` | MIT |
 | `@tauri-apps/cli` | MIT OR Apache-2.0 |

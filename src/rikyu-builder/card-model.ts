@@ -14,6 +14,7 @@ import type { GuestValue, Notation } from './guest-language';
 import type { EngineShape } from './sheet-engine';
 import { effectExtra, readEffects, saveEffects, type Effect, type SavedEffect } from './effects';
 import type { CardLine, Ring } from './drawing';
+import * as core from './core';
 import { defaultNotch } from './range-input';
 import { tableView, type TableGrid } from './table-values';
 
@@ -111,37 +112,14 @@ export const withDescendants = (chosen: readonly Card[], cards: readonly Card[])
  * inside the shape itself) is dropped.
  */
 export const treeOrder = (cards: Card[]): Card[] => {
-    const byId = new Map(cards.map((card) => [card.id, card]));
-    for (const card of cards) {
-        if (card.parent !== undefined && (!byId.has(card.parent) || card.line || card.parent === card.id)) delete card.parent;
-    }
-    // A loop of shapes each inside the next is broken where it is found.
-    for (const card of cards) {
-        const seen = new Set<string>([card.id]);
-        let at = card.parent === undefined ? undefined : byId.get(card.parent);
-        while (at) {
-            if (seen.has(at.id)) {
-                delete card.parent;
-                break;
-            }
-            seen.add(at.id);
-            at = at.parent === undefined ? undefined : byId.get(at.parent);
-        }
-    }
-    const kids = new Map<string, Card[]>();
-    for (const card of cards) {
-        if (card.parent === undefined) continue;
-        if (!kids.has(card.parent)) kids.set(card.parent, []);
-        kids.get(card.parent)!.push(card);
-    }
-    if (kids.size === 0) return cards;
-    const ordered: Card[] = [];
-    const visit = (card: Card): void => {
-        ordered.push(card);
-        for (const kid of kids.get(card.id) ?? []) visit(kid);
-    };
-    for (const card of cards) if (card.parent === undefined) visit(card);
-    return ordered;
+    if (cards.every((card) => card.parent === undefined)) return cards;
+    const places = new Map(cards.map((card, at) => [card.id, at]));
+    const { order, parents } = core.treeOrder(cards.map((card) =>
+        card.parent === undefined || card.line || card.parent === card.id ? -1 : places.get(card.parent) ?? -1));
+    cards.forEach((card, at) => {
+        if (parents[at] === -1) delete card.parent;
+    });
+    return Array.from(order, (at) => cards[at]!);
 };
 
 /** The box `card` is seen within: its page, cut by every shape it is inside; null when it lies inside none. */
@@ -1318,34 +1296,13 @@ export type Restack = 'forward' | 'backward' | 'front' | 'back';
  * changed.
  */
 export const restackCards = (cards: Card[], chosen: readonly Card[], how: Restack): boolean => {
-    const before = [...cards];
-    const isChosen = (card: Card): boolean => chosen.includes(card);
-    if (how === 'front' || how === 'back') {
-        const moving = cards.filter(isChosen);
-        const staying = cards.filter((card) => !isChosen(card));
-        cards.splice(0, cards.length, ...(how === 'front' ? [...staying, ...moving] : [...moving, ...staying]));
-    } else {
-        const touches = (a: Card, b: Card): boolean => rectsOverlap(cardRect(a), cardRect(b));
-        // Forward, the frontmost chosen card moves first, so one chosen card
-        // never has to pass another; backward, the backmost.
-        const order = cards.filter(isChosen);
-        if (how === 'forward') order.reverse();
-        for (const card of order) {
-            const at = cards.indexOf(card);
-            const passes = (other: Card): boolean => !isChosen(other) && touches(card, other);
-            const past = how === 'forward'
-                ? cards.findIndex((other, index) => index > at && passes(other))
-                : cards.reduce((found, other, index) => (index < at && passes(other) ? index : found), -1);
-            if (past < 0) continue;
-            // The chosen cards on the way go with it, so that none of them passes another.
-            const from = Math.min(at, past);
-            const way = cards.slice(from, Math.max(at, past) + 1);
-            const moving = way.filter(isChosen);
-            const passed = way.filter((other) => !isChosen(other));
-            cards.splice(from, way.length, ...(how === 'forward' ? [...passed, ...moving] : [...moving, ...passed]));
-        }
-    }
-    return cards.some((card, index) => card !== before[index]);
+    const boxes = cards.flatMap((card) => {
+        const { x, y, width, height } = cardRect(card);
+        return [x, y, x + width, y + height];
+    });
+    const order = core.restack(boxes, cards.map((card) => chosen.includes(card)), how);
+    cards.splice(0, cards.length, ...Array.from(order, (at) => cards[at]!));
+    return order.some((from, at) => from !== at);
 };
 
 /** Whether `card` at `rows` × `columns` would lie over another of `cards`. */
