@@ -44,7 +44,7 @@ export interface Drawing {
 
 const KINDS = ['rect', 'oval', 'path', 'text', 'use'] as const;
 /** Every key an item is read by; any other is said, and the rest drawn. */
-const KEYS: readonly string[] = [...KINDS, 'view', 'at', 'fill', 'line', 'width', 'size', 'align', 'clip', 'turn', 'flip'];
+const KEYS: readonly string[] = [...KINDS, 'view', 'at', 'fill', 'line', 'width', 'size', 'align', 'clip', 'turn', 'flip', 'across'];
 
 /** The value of the entry `key` of a Record, ignoring case. */
 const field = (value: GuestValue, key: string): GuestValue | undefined =>
@@ -86,6 +86,13 @@ export const readDrawing = (value: GuestValue, show: (value: GuestValue) => stri
         if (problem) problems.push(`Item ${index + 1}: ${problem}`);
     });
     return { items, view, problems };
+};
+
+/** How high `art` is drawn to be `size` high, or `across` wide before it is turned; given both, as large as fits in both; given neither, its own height. */
+const heightWithin = (art: SymbolArt, size: number | null, across: number | null): number => {
+    if (across === null) return size ?? art.ink.height;
+    const wide = (across * art.ink.height) / art.ink.width;
+    return size === null ? wide : Math.min(size, wide);
 };
 
 /** One value or, given a List, one per element: what a place in an item holds, broadcast. */
@@ -153,6 +160,7 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
     const widthPlace = add(style.width);
     const sizePlace = add(style.size);
     const alignPlace = add(style.align);
+    const acrossPlace = kind === 'use' ? add(field(item, 'across')) : -1;
     const turnPlace = kind === 'use' ? add(field(item, 'turn')) : -1;
     const flipPlace = kind === 'use' ? add(field(item, 'flip')) : -1;
     const lengths = new Set(places.flatMap((place) => ('many' in place ? [place.many.length] : [])));
@@ -203,11 +211,13 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
                 if (flip && flip.t !== 'bool' && flip.t !== 'nil') throw new Error(`flip is TRUE or FALSE, not ${show(flip)}`);
                 const size = sizePlace < 0 ? null : number(sizePlace, index, 'size');
                 if (size !== null && size < 0) throw new Error('size is how high the symbol is drawn, not below 0');
+                const across = acrossPlace < 0 ? null : number(acrossPlace, index, 'across');
+                if (across !== null && across < 0) throw new Error('across is how wide the symbol is drawn, not below 0');
                 const art = symbolOf(name.v);
                 if (art && 'problem' in art) throw new Error(art.problem);
                 const [x, y] = [number(coordinates[0]!, index, 'x'), number(coordinates[1]!, index, 'y')];
                 const turn = turnPlace < 0 ? 0 : number(turnPlace, index, 'turn');
-                if (art) drawn.push(clipped({ kind, art, x, y, size: size ?? art.ink.height, turn, flip: flip?.t === 'bool' && flip.v }));
+                if (art) drawn.push(clipped({ kind, art, x, y, size: heightWithin(art, size, across), turn, flip: flip?.t === 'bool' && flip.v }));
                 continue;
             }
             if (kind === 'text') {
