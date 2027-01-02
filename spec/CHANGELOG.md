@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.23
+
+- **breaking** Sheet, symbols — A symbol that stands on the ground, copied or cut without its shape and pasted on the sheet where that shape still is, stays in it, as a duplicate does: where it stood if that is clear, else beside it. It was laid on the sheet outside and stood no more. (2027-01-02)
+
 ## 1.0.0-beta.22
 
 - **breaking** Sheet, symbols — A symbol that stands on the ground, duplicated without its shape, stays in it: its copy stands beside it, as large as it is there, where it was laid on the sheet outside and stood no more. (2027-01-02)

@@ -110,3 +110,20 @@ test('a figure standing is duplicated in its frame, standing as large beside it'
     await expect(app.shape('hito1')).toHaveCount(0);
     expect(await app.box('hito')).toEqual(was);
 });
+
+test('a figure standing is pasted into its frame, where it stood if it was cut', async ({ app, page }) => {
+    await open(app, figure('hito', 320, 224));
+    await app.choose('hito');
+    await app.tool('Stands on the ground');
+    const was = await app.box('hito');
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    await expect(app.toolButton('Stands on the ground')).toHaveAttribute('aria-pressed', 'true');
+    expect(await app.box('hito1')).toEqual({ ...was, x: was.x + was.columns });
+    await app.choose('hito');
+    await page.keyboard.press('Control+x');
+    await expect(app.shape('hito')).toHaveCount(0);
+    await page.keyboard.press('Control+v');
+    await expect(app.toolButton('Stands on the ground')).toHaveAttribute('aria-pressed', 'true');
+    expect(await app.box('hito')).toEqual(was);
+});
