@@ -1,6 +1,6 @@
 // The dialogs of the workbook's symbols (SPECIFICATION.md, Sheet): the one
 // that registers the chosen shapes under a name, and the list a symbol is
-// placed from, edited, renamed and deleted in. What a symbol is and may be is
+// placed from, found by its name, edited, renamed and deleted in. What a symbol is and may be is
 // symbols.ts's; what each press does is the workspace's, which opens them
 // from its menus.
 
@@ -10,6 +10,7 @@ import { tr } from './menu-text';
 import type { SideMenu } from './popup-menu';
 import { artOf, paintSymbol, type PictureOf } from './symbol-art';
 import { DEFAULT_BASE, type CardSymbol } from './symbols';
+import { nameHolds, SEARCHED_FROM } from './symbol-search';
 
 type Base = readonly [number, number];
 /** The nine base points offered, over the picture: its corners, the middles of its edges and its middle. */
@@ -110,34 +111,54 @@ export interface SymbolListHost {
     readonly remove: (symbol: CardSymbol) => void;
 }
 
-const thumb = (symbol: CardSymbol, pictureOf: PictureOf): HTMLCanvasElement => {
-    const canvas = el('canvas', 'canvas-symbol-thumb');
+const paintThumb = (canvas: HTMLCanvasElement, symbol: CardSymbol, pictureOf: PictureOf): void => {
     const fine = window.devicePixelRatio || 1;
     canvas.width = Math.round(THUMB * fine);
     canvas.height = Math.round(THUMB * fine);
     const art = artOf(symbol.cards, symbol.base);
     const context = canvas.getContext('2d');
-    if (!art || !context) return canvas;
+    if (!art || !context) return;
     const room = THUMB - 4;
     const scale = Math.min(room / art.ink.width, room / art.ink.height);
     context.setTransform(fine, 0, 0, fine, 0, 0);
     paintSymbol(context, art, { x: THUMB / 2, y: THUMB / 2, anchor: [art.ink.x + art.ink.width / 2, art.ink.y + art.ink.height / 2], scale, turn: 0, flip: false }, pictureOf);
-    return canvas;
 };
 
-/** The symbols by picture and name: one pressed is placed; beside each, what else is done with it. */
+/** The small pictures of a list that scrolls in `list`, each drawn only as it comes in sight: a pattern in one takes a while, and there may be hundreds. */
+const thumbsIn = (list: HTMLElement, pictureOf: PictureOf): ((symbol: CardSymbol) => HTMLCanvasElement) => {
+    const waiting = new WeakMap<Element, CardSymbol>();
+    const seen = new IntersectionObserver((entries) => {
+        for (const { target, isIntersecting } of entries) {
+            const symbol = waiting.get(target);
+            if (!isIntersecting || !symbol) continue;
+            seen.unobserve(target);
+            paintThumb(target as HTMLCanvasElement, symbol, pictureOf);
+        }
+    }, { root: list });
+    return (symbol) => {
+        const canvas = el('canvas', 'canvas-symbol-thumb');
+        waiting.set(canvas, symbol);
+        seen.observe(canvas);
+        return canvas;
+    };
+};
+
+/** The symbols by picture and name, found by typing some of it where there are many: one pressed is placed; beside each, what else is done with it. */
 export const symbolListDialog = (host: SymbolListHost): SideMenu => (close) => {
     const dialog = dialogNamed(tr('Symbols'));
+    const thumb = thumbsIn(dialog, host.pictureOf);
+    let typed = '';
+    const placed = (symbol: CardSymbol): void => {
+        close();
+        host.place(symbol);
+    };
     const row = (symbol: CardSymbol): HTMLElement => {
         const element = el('div', 'canvas-symbol-row');
         element.setAttribute('role', 'group');
         element.setAttribute('aria-label', symbol.name);
-        const place = button('', () => {
-            close();
-            host.place(symbol);
-        }, 'canvas-symbol-place');
+        const place = button('', () => placed(symbol), 'canvas-symbol-place');
         place.title = tr('Places {name}', { name: symbol.name });
-        place.append(thumb(symbol, host.pictureOf), el('span', undefined, symbol.name));
+        place.append(thumb(symbol), el('span', undefined, symbol.name));
         const tool = (label: string, title: string, icon: string, run: () => void): HTMLButtonElement => {
             const made = button('', run, 'canvas-symbol-tool');
             made.title = title;
@@ -165,10 +186,10 @@ export const symbolListDialog = (host: SymbolListHost): SideMenu => (close) => {
         keepInWindow(dialog);
     };
     const removing = (element: HTMLElement, symbol: CardSymbol): void => {
-        const { placed, formulas } = host.uses(symbol);
+        const { placed: places, formulas } = host.uses(symbol);
         const asked = el('div', 'canvas-symbol-asked');
         asked.append(el('p', 'canvas-rules-note', [
-            placed === 0 && formulas === 0 ? tr('{name} is used nowhere.', { name: symbol.name }) : tr('{name} is placed in {n} places, which become shapes of their own.', { name: symbol.name, n: placed }),
+            places === 0 && formulas === 0 ? tr('{name} is used nowhere.', { name: symbol.name }) : tr('{name} is placed in {n} places, which become shapes of their own.', { name: symbol.name, n: places }),
             ...(formulas > 0 ? [tr('{n} formulas name it, and will draw nothing there.', { n: formulas })] : [])
         ].join(' ')), button(tr('Delete the symbol'), () => {
             host.remove(symbol);
@@ -178,9 +199,50 @@ export const symbolListDialog = (host: SymbolListHost): SideMenu => (close) => {
         asked.querySelector('button')?.focus();
         keepInWindow(dialog);
     };
+    /** The field that leaves of `rows`, one for each of `symbols`, those whose names hold what is typed; Enter places the only one left. */
+    const finding = (symbols: readonly CardSymbol[], rows: readonly HTMLElement[]): HTMLElement => {
+        const element = el('div', 'canvas-symbol-find');
+        const input = el('input', 'canvas-rule-when');
+        input.type = 'text';
+        input.spellcheck = false;
+        input.autocomplete = 'off';
+        input.value = typed;
+        input.placeholder = tr('Find by name');
+        input.setAttribute('aria-label', tr('Find by name'));
+        const status = el('div', 'canvas-rule-status');
+        status.setAttribute('role', 'status');
+        const found = (): CardSymbol[] => symbols.filter(({ name }) => nameHolds(name, typed));
+        const narrow = (): void => {
+            const left = new Set(found());
+            symbols.forEach((symbol, index) => { rows[index]!.hidden = !left.has(symbol); });
+            status.textContent = left.size === 0 ? tr('No symbol has that in its name') : '';
+        };
+        input.addEventListener('input', () => {
+            // The dialog stays as large as it opened, so the field does not move from under what is typed.
+            dialog.style.minHeight ||= `${dialog.offsetHeight}px`;
+            typed = input.value;
+            narrow();
+        });
+        input.addEventListener('keydown', (event) => {
+            if (composing(event)) return;
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const [only, ...others] = found();
+                if (only && others.length === 0) placed(only);
+            }
+            if (event.key !== 'Escape') event.stopPropagation();
+        });
+        narrow();
+        element.append(input, status);
+        return element;
+    };
     const show = (): void => {
         const symbols = host.symbols();
-        dialog.replaceChildren(...(symbols.length === 0 ? [el('p', 'canvas-rules-note', tr('No symbol yet: choose shapes, then Register as symbol… in their menu'))] : symbols.map(row)));
+        const rows = symbols.map(row);
+        const many = symbols.length >= SEARCHED_FROM;
+        dialog.classList.toggle('is-many', many);
+        if (!many) typed = '';
+        dialog.replaceChildren(...(many ? [finding(symbols, rows)] : []), ...(symbols.length === 0 ? [el('p', 'canvas-rules-note', tr('No symbol yet: choose shapes, then Register as symbol… in their menu'))] : rows));
     };
     show();
     return dialog;

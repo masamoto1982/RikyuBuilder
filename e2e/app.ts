@@ -37,6 +37,12 @@ export const shape = (name: string, x: number, y: number, text?: string, more: P
 export const connector = (from: string, to: string): Shape =>
     ({ name: '', x: 0, y: 0, style: { fill: 'none', line: 'grey-2' }, line: { points: [[0, 0], [1, 1]], arrows: 'none', from, to } });
 
+/** A symbol `name` as a workbook saves it: lines drawn by hand, each through points in hundredths of its box of 12 by 12 squares. */
+export const symbolOf = (name: string, lines: readonly (readonly (readonly [number, number])[])[]): unknown => ({
+    name, base: [0.5, 1],
+    children: lines.map((points) => ({ name: '', x: 80, y: 80, rows: 12, columns: 12, corners: 4, cell: null, style: { fill: 'none', line: 'black' }, line: { points: points.map(([x, y]) => [x / 100, y / 100]), arrows: 'none', free: true } }))
+});
+
 /** A workbook file of `sheets`, the first of them shown. */
 export const workbookFile = (sheets: readonly SheetOf[], symbols: readonly unknown[] = []): unknown => ({
     format: 'rikyu-builder-workbook',
@@ -239,6 +245,19 @@ export class App {
         await this.page.getByRole('textbox', { name: 'Symbol name' }).fill(name);
         await this.page.keyboard.press('Enter');
     }
+    get symbolList(): Locator { return this.page.getByRole('dialog', { name: 'Symbols' }); }
+    /** The names of the symbols the list shows. */
+    async symbolsListed(): Promise<string[]> {
+        return this.symbolList.getByRole('group').evaluateAll((rows) => rows.filter((row) => row.checkVisibility()).map((row) => row.getAttribute('aria-label')!));
+    }
+    /** Whether the small picture of the symbol `name` in the list is drawn. */
+    async symbolDrawn(name: string): Promise<boolean> {
+        return this.symbolRow(name).locator('canvas').evaluate((canvas) => {
+            const { width, height } = canvas as HTMLCanvasElement;
+            return (canvas as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height).data.some((value) => value !== 0);
+        });
+    }
+    get findSymbol(): Locator { return this.symbolList.getByRole('textbox', { name: 'Find by name' }); }
     async placeSymbol(name: string): Promise<void> {
         await this.tool('Place a symbol');
         await this.symbolRow(name).getByTitle(`Places ${name}`).click();
