@@ -5,7 +5,7 @@
 // changed, and all five with it; kept, undone, printed; and its link broken,
 // its name changed, itself deleted and carried to another project.
 
-import { expect, shape, test, type App, type Shape } from './app';
+import { expect, shape, symbolOf, test, type App, type Shape } from './app';
 
 const board = (name: string, x: number, y: number, text: string): Shape =>
     shape(name, x, y, undefined, { rows: 30, columns: 50, cell: { kind: 'board', drawing: true, text } });
@@ -146,4 +146,54 @@ test('a symbol placed and pasted into another project brings its original along'
     expect(await app.picture('nagi1')).toBe(here);
     await app.tool('Place a symbol');
     await expect(app.symbolRow('nagi')).toBeVisible();
+});
+
+/** `count` symbols named kata000, kata001 and on, each of its own wavy lines. */
+const many = (count: number): unknown[] => Array.from({ length: count }, (_, n) => symbolOf(`kata${String(n).padStart(3, '0')}`,
+    Array.from({ length: 4 }, (_line, k) => Array.from({ length: 16 }, (_point, i) => [(i * 100) / 15, 10 + k * 25 + 10 * Math.sin(i + n)].map(Math.round) as [number, number]))));
+const EMPTY = { name: 'Sheet1', shapes: [] };
+
+test('of two hundred symbols, one is found by three letters of its name and placed by Enter', async ({ app, page }) => {
+    await app.openWithSymbols(many(200), EMPTY);
+    await app.tool('Place a symbol');
+    await expect(app.findSymbol).toBeFocused();
+    expect(await app.symbolsListed()).toHaveLength(200);
+    // Side by side, on a window with room.
+    const [first, second] = [await app.symbolRow('kata000').boundingBox(), await app.symbolRow('kata001').boundingBox()];
+    expect(second!.y).toBe(first!.y);
+    // Only the pictures in sight are drawn, the rest as they come to be.
+    await expect.poll(() => app.symbolDrawn('kata001')).toBe(true);
+    expect(await app.symbolDrawn('kata137')).toBe(false);
+    await page.keyboard.type('13');
+    expect(await app.symbolsListed()).toEqual(['kata013', 'kata113', ...Array.from({ length: 10 }, (_, n) => `kata13${n}`)]);
+    // While several are left, or one is being composed, Enter places none.
+    await page.keyboard.press('Enter');
+    await expect(app.symbolList).toBeVisible();
+    await page.keyboard.type('7');
+    expect(await app.symbolsListed()).toEqual(['kata137']);
+    await expect.poll(() => app.symbolDrawn('kata137')).toBe(true);
+    await app.findSymbol.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await expect(app.symbolList).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(app.symbolList).toHaveCount(0);
+    await expect(app.shape('kata1')).toHaveCount(1);
+});
+
+test('the list keeps what was typed as a symbol is deleted, and says where no name has it', async ({ app, page }) => {
+    await app.openWithSymbols(many(10), EMPTY);
+    await app.tool('Place a symbol');
+    await app.findSymbol.fill('KATA00');
+    await app.symbolRow('kata003').getByRole('button', { name: 'Delete…' }).click();
+    await page.getByRole('button', { name: 'Delete the symbol' }).click();
+    await expect(app.findSymbol).toHaveValue('KATA00');
+    expect(await app.symbolsListed()).toHaveLength(9);
+    await app.findSymbol.fill('zz');
+    expect(await app.symbolsListed()).toEqual([]);
+    await expect(app.symbolList.getByRole('status')).toHaveText('No symbol has that in its name');
+    // With eight left there is no field to find them by, and all are listed.
+    await app.findSymbol.fill('5');
+    await app.symbolRow('kata005').getByRole('button', { name: 'Delete…' }).click();
+    await page.getByRole('button', { name: 'Delete the symbol' }).click();
+    await expect(app.findSymbol).toHaveCount(0);
+    expect(await app.symbolsListed()).toHaveLength(8);
 });

@@ -3980,6 +3980,32 @@ html:has(.workspace.is-using) {
     > .canvas-symbol-fields { flex: 1; border-block-start: 0; }
 }
 
+/* Many symbols: beside each other where the window has room, under the field
+   that finds one by its name, which stays in sight as they scroll. */
+.canvas-choices.is-symbols.is-many {
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    align-content: start;
+    width: min(54rem, calc(100vw - 8px));
+
+    .canvas-symbol-find {
+        position: sticky;
+        inset-block-start: -8px;
+        z-index: 1;
+        grid-column: 1 / -1;
+        margin: -8px;
+        padding: 8px;
+        background: var(--color-white);
+
+        > input { width: 100%; }
+    }
+    .canvas-symbol-row {
+        padding-block-end: 8px;
+        border-block-end: 1px solid var(--color-medium);
+
+        &[hidden] { display: none; }
+    }
+}
+
 .canvas-symbol-place {
     flex: 1;
     display: flex;

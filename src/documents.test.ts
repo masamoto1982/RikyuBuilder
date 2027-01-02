@@ -23,6 +23,7 @@ import { SMALL_SCREEN } from './rikyu-builder/presenting';
 import { DEFAULT_RANGE, MAX_STEPS } from './rikyu-builder/range-input';
 import { MAX_LINE } from './rikyu-builder/serial-ports';
 import { CLOSE_REACH, TREMOR } from './rikyu-builder/stroke';
+import { SEARCHED_FROM } from './rikyu-builder/symbol-search';
 import { MAX_SYMBOL_NAME } from './rikyu-builder/symbols';
 import { LIMITS, PATTERNS } from './rikyu-builder/tones';
 
@@ -59,6 +60,7 @@ describe('RB-VER-014-B: numbers stated in the documents are the code\'s', () => 
         `a line cut at ${MAX_LINE} characters`,
         `within ${CLOSE_REACH} pixels of the screen of its start`,
         `within ${TREMOR} pixels of the run`,
+        `With ${SEARCHED_FROM} symbols or more the list has a field`,
         `one whose shorter side is ${SMALL_SCREEN} pixels or less`,
         `at most ${MAX_SYMBOL_NAME} characters, one name in any case for one symbol`,
         `${LIMITS.density[0]} to ${LIMITS.density[1]}, ${PATTERNS.dots.density} unless told`,
@@ -84,6 +86,7 @@ describe('RB-VER-014-B: numbers stated in the documents are the code\'s', () => 
         `0より大きく${MAX_RATE}以下です(空なら${DEFAULT_RATE})`,
         `(0〜${greatestSeed}、既定は${DEFAULT_SEED})`,
         `空なら${DEFAULT_BAUD}`,
+        `シンボルが${SEARCHED_FROM}個以上あると`,
         `短い側が${SMALL_SCREEN}ピクセル以下の画面`,
         `式が空なら${DEFAULT_RANGE.min}〜${DEFAULT_RANGE.max}を${DEFAULT_RANGE.step}刻み`
     ])('the Reference says: %s', (stated) => {
