@@ -34,6 +34,9 @@ import { readPerspective, type Perspective } from './perspective';
 /** Where a sheet is presented, other than on any screen: only on one lying wide, only on one standing high, or on none. */
 export const PRESENT_ON = ['wide', 'high', 'never'] as const;
 export type PresentOn = (typeof PRESENT_ON)[number];
+/** How large a screen a sheet is presented on, other than on one of any size. */
+export const PRESENT_SIZES = ['large', 'small'] as const;
+export type PresentSize = (typeof PRESENT_SIZES)[number];
 
 export type CellKind = 'formula' | 'text' | 'string' | 'checkbox' | 'dropdown' | 'board' | 'state' | 'button' | 'clock' | 'keys' | 'slider' | 'knob' | 'pad' | 'table' | 'serial';
 
@@ -280,6 +283,8 @@ export interface Card {
     parent?: string;
     /** A sheet's: which screens it is presented on (presenting.ts); any without it. */
     presentOn?: PresentOn;
+    /** A sheet's: how large a screen it is presented on; any without it. */
+    presentSize?: PresentSize;
     /** The language its formulas, and its children's, are written in, by its name; without one, its parent's. */
     language?: string;
 }
@@ -1527,6 +1532,7 @@ export interface SavedCard {
     readonly smooth?: number;
     readonly language?: string;
     readonly presentOn?: PresentOn;
+    readonly presentSize?: PresentSize;
     /** The shapes inside it, saved as it is. */
     readonly children?: readonly SavedCard[];
 }
@@ -1595,6 +1601,7 @@ export const saveCards = (
         ...(card.smooth ? { smooth: card.smooth } : {}),
         ...(card.language === undefined ? {} : { language: card.language }),
         ...(card.presentOn === undefined ? {} : { presentOn: card.presentOn }),
+        ...(card.presentSize === undefined ? {} : { presentSize: card.presentSize }),
         // A sheet's shapes are a flat list of their own; any other shape's are those that name it as `parent`.
         ...(card.children ? { children: saveCards(card.children, keep, nameOf) } : {}),
         ...(!card.children && all.some((each) => each.parent === card.id)
@@ -2459,6 +2466,8 @@ export const readSavedBook = (
             if (typeof fields.language === 'string') sheet.language = fields.language;
             const presentOn = PRESENT_ON.find((each) => each === fields.presentOn);
             if (presentOn) sheet.presentOn = presentOn;
+            const presentSize = PRESENT_SIZES.find((each) => each === fields.presentSize);
+            if (presentSize) sheet.presentSize = presentSize;
             sheets.push(sheet);
             if (mended.size > 0) shapesMended.set(sheet, mended);
         }

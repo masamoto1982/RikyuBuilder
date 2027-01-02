@@ -19,6 +19,7 @@ import { ELLIPSE_POINTS } from './rikyu-builder/drawing';
 import { MAX_SEND } from './rikyu-builder/effects';
 import { hasJapanese, setMenuLanguage, tr } from './rikyu-builder/menu-text';
 import { SHEET_GAP } from './rikyu-builder/page-turning';
+import { SMALL_SCREEN } from './rikyu-builder/presenting';
 import { DEFAULT_RANGE, MAX_STEPS } from './rikyu-builder/range-input';
 import { MAX_LINE } from './rikyu-builder/serial-ports';
 import { CLOSE_REACH, TREMOR } from './rikyu-builder/stroke';
@@ -58,6 +59,7 @@ describe('RB-VER-014-B: numbers stated in the documents are the code\'s', () => 
         `a line cut at ${MAX_LINE} characters`,
         `within ${CLOSE_REACH} pixels of the screen of its start`,
         `within ${TREMOR} pixels of the run`,
+        `one whose shorter side is ${SMALL_SCREEN} pixels or less`,
         `at most ${MAX_SYMBOL_NAME} characters, one name in any case for one symbol`,
         `${LIMITS.density[0]} to ${LIMITS.density[1]}, ${PATTERNS.dots.density} unless told`,
         `${LIMITS.pitch[0]} to ${LIMITS.pitch[1]} pixels of the page, ${PATTERNS.dots.pitch} unless told) and angle (${PATTERNS.dots.angle} unless told)`,
@@ -82,6 +84,7 @@ describe('RB-VER-014-B: numbers stated in the documents are the code\'s', () => 
         `0より大きく${MAX_RATE}以下です(空なら${DEFAULT_RATE})`,
         `(0〜${greatestSeed}、既定は${DEFAULT_SEED})`,
         `空なら${DEFAULT_BAUD}`,
+        `短い側が${SMALL_SCREEN}ピクセル以下の画面`,
         `式が空なら${DEFAULT_RANGE.min}〜${DEFAULT_RANGE.max}を${DEFAULT_RANGE.step}刻み`
     ])('the Reference says: %s', (stated) => {
         expect(reference).toContain(stated);

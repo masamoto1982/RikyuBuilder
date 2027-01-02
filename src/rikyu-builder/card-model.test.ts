@@ -1582,6 +1582,20 @@ describe('which screens a sheet is presented on', () => {
     });
 });
 
+describe('how large a screen a sheet is presented on', () => {
+    it('is kept with the workbook, and anything else read as any size, the rest of the sheet kept', () => {
+        const sheets = [makeSheet('a', 'A', 'portrait', []), makeSheet('b', 'B', 'portrait', [])];
+        Object.assign(sheets[0]!, { presentOn: 'high', presentSize: 'small' });
+        const saved = JSON.parse(JSON.stringify(saveBook(sheets, 0)));
+        expect(saved.book.children.map((each: object) => 'presentSize' in each)).toEqual([true, false]);
+        let made = 0;
+        const read = (): (string | undefined)[][] => readSavedBook(saved, () => `id${made++}`).sheets.map((each) => [each.presentOn, each.presentSize]);
+        expect(read()).toEqual([['high', 'small'], [undefined, undefined]]);
+        saved.book.children[0].presentSize = 7;
+        expect(read()).toEqual([['high', undefined], [undefined, undefined]]);
+    });
+});
+
 describe('offering names while a formula is typed', () => {
     it('takes names in formulas, not in text or labels', () => {
         const card = (cell: Card['cell']): Card => {

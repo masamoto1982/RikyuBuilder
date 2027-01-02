@@ -3,12 +3,31 @@
 // are shown, the screen and the keys; they are turned as page-turning.ts says,
 // and the workspace draws them.
 
-import type { PresentOn } from './card-model';
+import type { PresentOn, PresentSize } from './card-model';
 
-/** The places of the sheets presented on a screen standing `high` or lying wide, from what each is presented on (any screen where undefined); every sheet, where that leaves none. */
-export const presentedSheets = (on: readonly (PresentOn | undefined)[], high: boolean): number[] => {
-    const shown = on.flatMap((each, index) => (each === undefined || each === (high ? 'high' : 'wide') ? [index] : []));
-    return shown.length > 0 ? shown : on.map((_, index) => index);
+/** The longest the shorter side of a small screen is, in pixels: a phone's, however it is held, and no tablet's. */
+export const SMALL_SCREEN = 600;
+
+/** A screen the sheets are presented on: whether it stands high, and whether it is small. */
+export interface Screen {
+    readonly high: boolean;
+    readonly small: boolean;
+}
+
+/** The screen two facing sheets are counted on while they are worked on: a computer's. */
+export const WIDE_SCREEN: Screen = { high: false, small: false };
+
+export const screenOf = (width: number, height: number): Screen => ({ high: height > width, small: Math.min(width, height) <= SMALL_SCREEN });
+
+/** What a sheet is presented on: any screen where nothing is said. */
+export type PresentedOn = { readonly presentOn?: PresentOn; readonly presentSize?: PresentSize };
+
+/** The places of the sheets presented on `screen`: those for its way up and its size; where there are none, those for its way up; and where there are none of those, every sheet. */
+export const presentedSheets = (sheets: readonly PresentedOn[], { high, small }: Screen): number[] => {
+    const every = sheets.map((_, index) => index);
+    const upright = every.filter((index) => [undefined, high ? 'high' : 'wide'].includes(sheets[index]!.presentOn));
+    const fitting = upright.filter((index) => [undefined, small ? 'small' : 'large'].includes(sheets[index]!.presentSize));
+    return [fitting, upright].find((each) => each.length > 0) ?? every;
 };
 
 /**
