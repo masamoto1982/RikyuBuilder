@@ -15,6 +15,13 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.25
+
+- **breaking** Sheet, drawing by hand — A line whose ends cross closes into the shape they go round, what runs past the crossing cut off; it stayed a line. A finger closes a line within 20 pixels of its start. (2027-01-02)
+- **breaking** Sheet, touch — A finger moves only a shape chosen already; over any other it scrolls, and a tap chooses. With several chosen a tap adds or takes out. While lines are drawn a tap chooses too. (2027-01-02)
+- **breaking** The app, touch — Two fingers move the page, while lines are drawn too; a pinch makes the chosen shapes larger or smaller, or, with none chosen, the page. A tap of two fingers undoes and of three redoes. (2027-01-02)
+- **breaking** The app, touch — No tooltip opens under a finger, a menu opens with no item marked, and a toast on a narrow screen is one line with a button for the rest. (2027-01-02)
+
 ## 1.0.0-beta.24
 
 - **breaking** The app, panel — The panel's front is the project list alone again. What was the paper's there is set on a back: a sheet's has Underlay and Pages, a shape's Perspective; the right-click menus offer them as before. (2027-01-02)

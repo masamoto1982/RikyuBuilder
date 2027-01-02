@@ -6,6 +6,7 @@
 
 import { createRikyuBuilder } from '../rikyu-builder/app';
 import { startCore } from '../rikyu-builder/core';
+import { watchFingers } from '../rikyu-builder/finger';
 import { readSampleHash, RIKYU_SAMPLE_HASH_MARKER } from '../rikyu-builder/sample-link';
 import type { GuestCatalog, GuestLanguage } from '../rikyu-builder/guest-language';
 import { ajisaiGuest } from '../guests/ajisai/ajisai-guest';
@@ -185,6 +186,7 @@ async function initializeApplication(): Promise<void> {
 
 getPlatform().runtime.onReady(() => {
     setFooterYear();
+    watchFingers();
     initSplashScreen();
     initializeApplication().catch((error: unknown) => {
         console.error('[Rikyu Builder] Failed to start:', error);

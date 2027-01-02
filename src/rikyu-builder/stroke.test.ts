@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ALIGN, DEFAULT_STYLE, duplicateCards, makeSheet, readSavedCards, saveCards, treeOrder, type Card } from './card-model';
 import { dropLooseLines, isConnector, joinsTwo, routeLine, routeLines, turnCards, type Point } from './drawing';
-import { clickStroke, closesRound, simplifyStroke, strokeFigure, withinRoom } from './stroke';
+import { clickStroke, closesRound, crossedRing, simplifyStroke, strokeFigure, withinRoom } from './stroke';
 
 const card = (id: string, x: number, y: number, more: Partial<Card> = {}): Card =>
     ({ id, name: id, x, y, rows: 4, columns: 4, corners: 4, align: DEFAULT_ALIGN, style: DEFAULT_STYLE, cell: null, ...more });
@@ -44,6 +44,37 @@ describe('a stroke', () => {
         expect(closesRound([[0, 0], [60, 0], [2, 0]])).toBe(false);
         expect(closesRound([[0, 0], [3, 0], [3, 3], [0, 3]])).toBe(false);
         expect(closesRound([[0, 0], [60, 60]])).toBe(false);
+    });
+
+    it('whose ends cross is the shape they go round, what runs past cut off', () => {
+        // As drawn on a phone: begun over the top, round, and ended past where it began.
+        const crossed: Point[] = [[200, 40], [220, 120], [210, 250], [160, 290], [100, 200], [60, 110], [140, 80], [340, 85]];
+        const figure = strokeFigure(crossed, { grid, room })!;
+        expect(figure.closed).toBe(true);
+        const points = onPage(figure);
+        expect(points).toHaveLength(7);
+        expect(Math.max(...points.map(([x]) => x))).toBeCloseTo(220, 2);
+        expect(Math.min(...points.map(([, y]) => y))).toBeGreaterThan(78);
+    });
+
+    it('with a curl in it stays a line, and an 8 keeps both its rounds', () => {
+        const curl: Point[] = [[0, 100], [200, 100], [240, 60], [200, 20], [160, 60], [200, 110], [400, 110]];
+        expect(crossedRing(curl)).toBeNull();
+        expect(strokeFigure(curl, { grid, room })!.closed).toBe(false);
+        const eight: Point[] = [[100, 40], [140, 80], [60, 200], [100, 260], [140, 200], [60, 80], [98, 42]];
+        expect(crossedRing(eight)).toBeNull();
+        expect(strokeFigure(eight, { grid, room })!.closed).toBe(true);
+        expect(onPage(strokeFigure(eight, { grid, room })!)).toHaveLength(6);
+    });
+
+    it('whose ends cross near its start loses the overshoot, cutting the least it can', () => {
+        const over: Point[] = [[100, 92], [100, 200], [200, 200], [200, 100], [94, 100]];
+        expect(crossedRing(over)).toEqual([[100, 100], [100, 200], [200, 200], [200, 100]]);
+        // Crossing at a corner of its own, it has that corner once.
+        expect(crossedRing([[100, 92], [100, 200], [200, 200], [200, 100], [100, 100], [94, 100]])).toEqual([[100, 100], [100, 200], [200, 200], [200, 100]]);
+        // Too small to be round anything, or only touching along itself, it is not cut.
+        expect(crossedRing([[0, 0], [5, 0], [5, 5], [2, 5], [2, -3]])).toBeNull();
+        expect(crossedRing([[0, 0], [100, 0], [40, 0]])).toBeNull();
     });
 
     it('makes a shape closed, its box on the grid and its start given once', () => {
