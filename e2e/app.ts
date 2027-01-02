@@ -378,6 +378,9 @@ export class App {
         if (await turn.isVisible()) await turn.click();
         await this.toolButton(name).click();
     }
+    /** Starts the ops mode by the header's button, and ends it by the one over the sheets. */
+    async startUsing(): Promise<void> { await this.page.getByRole('banner').getByRole('button', { name: 'Ops mode' }).click(); }
+    async endUsing(): Promise<void> { await this.page.getByRole('main').getByRole('button', { name: 'Dev mode' }).click(); }
     toolButton(name: string): Locator { return this.panel.getByRole('group', { name: 'Tools' }).getByRole('button', { name, exact: true }); }
 
     /** Turns the panel back to its list of projects. */

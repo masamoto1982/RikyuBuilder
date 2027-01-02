@@ -15,9 +15,13 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
-## 1.0.0-beta.22
+## 1.0.0-beta.21
 
 - **breaking** Sheet, symbols — A symbol that stands on the ground, duplicated without its shape, stays in it: its copy stands beside it, as large as it is there, where it was laid on the sheet outside and stood no more. (2027-01-02)
+
+## 1.0.0-beta.20
+
+- **breaking** The app, modes — The ops mode and Present are one: the ops mode shows the sheets alone on the screen, as Present did, and Present is no more. It is not kept with the workbook, which always opens in the dev mode, one saved in the ops mode too. (2027-01-02)
 
 ## 1.0.0-beta.19
 

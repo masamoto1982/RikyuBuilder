@@ -4,11 +4,11 @@
     "src/entry/main.ts": {
       "branches": {
         "covered": 0,
-        "count": 34
+        "count": 30
       },
       "lines": {
         "covered": 0,
-        "count": 94
+        "count": 91
       }
     },
     "src/guests/ajisai/ajisai-guest.ts": {
@@ -128,7 +128,7 @@
       },
       "lines": {
         "covered": 12,
-        "count": 156
+        "count": 155
       }
     },
     "src/rikyu-builder/book-saver.ts": {
@@ -674,11 +674,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4667
+        "count": 4648
       },
       "lines": {
         "covered": 11,
-        "count": 5491
+        "count": 5474
       }
     },
     "src/wasm-interpreter-types.ts": {
