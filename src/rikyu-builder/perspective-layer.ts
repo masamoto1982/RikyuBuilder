@@ -1,16 +1,18 @@
 // The perspective layer (SPECIFICATION.md, Sheet): the lines to the shapes'
 // vanishing points, over the shapes and the canvas round the page, and, for
-// the shape chosen, its horizon and the points to drag. It lies on the
+// the shape chosen, its horizon and the points to drag. The lines are all
+// of one faint strength, in the shape and out of it, so the shape chosen is
+// brought out instead by the others' blurring. It lies on the
 // canvas, not on the page, so a point off the sheet is shown where it is,
 // one out of sight by a mark at the canvas's edge, pointing to it and
 // dragged as it is, and none of it is ever printed. Only the points take a
 // press: everything else on the layer lets it through to what is under it.
 
-import { cardRect, enclosingRect, SQUARE, type Card, type Rect } from './card-model';
+import { cardRect, descendantsOf, enclosingRect, SQUARE, type Card, type Rect } from './card-model';
 import { SVG_NS } from './dom';
 import { formRings, ringsPath, type Point } from './drawing';
 import { tr } from './menu-text';
-import { cornersOf, edgeLines, fanLines, hasEdges, horizonOf, vanishingPoints, type Segment } from './perspective';
+import { edgeLines, fanLines, hasEdges, horizonOf, lineOver, offHorizon, vanishingPoints, type Segment } from './perspective';
 import { dragEdge, dragPoint, heldPerspectives, perspectiveAt, placedPerspective } from './perspective-placing';
 
 export interface PerspectiveHost {
@@ -23,8 +25,10 @@ export interface PerspectiveHost {
     readonly zoom: () => number;
     /** The shapes of the page shown, or null while no perspective is to be seen. */
     readonly cards: () => readonly Card[] | null;
-    /** The shape worked on, whose points are dragged; null while none is, or a line is being drawn. */
+    /** The shape worked on, whose points are dragged; null while none is. */
     readonly chosen: () => Card | null;
+    /** While a line is drawn: what the pen finds, by id, so what it has drawn since is known; no point is then in its way. */
+    readonly drawing: () => ReadonlySet<string> | null;
     /** A point is taken hold of. */
     readonly taken: () => void;
     /** A point was dragged and let go: a change to keep. */
@@ -100,10 +104,29 @@ export const perspectiveLayer = (host: PerspectiveHost): PerspectiveLayer => {
         window.addEventListener('pointercancel', onUp);
     };
 
+    /** Blurs every shape of the page but `card`, what is in it, the lines drawn free on it, and what the pen has drawn; or, given none, no shape. */
+    const bringOut = (card: Card | null | undefined, cards: readonly Card[]): void => {
+        if (!card) {
+            host.surface.classList.remove('has-perspective');
+            host.surface.querySelectorAll('.card.is-brought-out').forEach((each) => each.classList.remove('is-brought-out'));
+            return;
+        }
+        host.surface.classList.add('has-perspective');
+        const found = host.drawing();
+        const box = cardRect(card);
+        const drawnOn = (each: Card): boolean => {
+            const own = cardRect(each);
+            return !!each.line?.free && own.x >= box.x && own.y >= box.y && own.x + own.width <= box.x + box.width && own.y + own.height <= box.y + box.height;
+        };
+        const sharp = new Set([card, ...descendantsOf(card, cards), ...cards.filter((each) => drawnOn(each) || (found && !found.has(each.id)))].map((each) => each.id));
+        host.surface.querySelectorAll<HTMLElement>('.card').forEach((each) => each.classList.toggle('is-brought-out', sharp.has(each.dataset.card ?? '')));
+    };
+
     const paint = (moving?: ReadonlyMap<string, Card>, stays = false): void => {
         const given = host.cards();
         if (!given?.some((card) => card.perspective)) {
             layer.replaceChildren();
+            bringOut(null, []);
             return;
         }
         const cards = moving ? given.map((card) => ({ ...(moving.get(card.id) ?? card) })) : given;
@@ -117,6 +140,7 @@ export const perspectiveLayer = (host: PerspectiveHost): PerspectiveLayer => {
         const chosen = host.chosen();
         const now = chosen && cards.find((card) => card.id === chosen.id);
         const held = now && perspectiveAt(now, cards);
+        bringOut(held && now, cards);
         const clips: SVGElement[] = [];
         const clip = (shape: SVGElement): string => {
             clips.push(svgEl('clipPath', { id: `perspective-${clips.length}` }, shape));
@@ -130,18 +154,27 @@ export const perspectiveLayer = (host: PerspectiveHost): PerspectiveLayer => {
             if (!placed) continue;
             const box = cardRect(card);
             const from = vanishingPoints(placed);
-            const lines = hasEdges(placed)
-                ? edgeLines(placed, box).map((each, at) => line(each, `perspective-line is-first${at % placed.lines === 0 ? ' is-edge' : ''}`))
-                : from.flatMap((point, at) => fanLines(point, box, placed.lines, placed.tilt).map((each) => line(each, `perspective-line ${ORDER[at]}`)));
-            // Seen within the shape's outline, and within what the shape lies in.
-            const outline = svgEl('path', { d: ringsPath(formRings(card), box.width, box.height), 'clip-rule': 'evenodd', transform: `translate(${left + box.x * zoom} ${top + box.y * zoom}) scale(${zoom})` });
-            const inside = svgEl('g', { 'clip-path': clip(outline) }, ...lines);
-            const around = enclosingRect(card, cards);
-            drawn.push(around
-                ? svgEl('g', { 'clip-path': clip(svgEl('rect', { x: left + around.x * zoom, y: top + around.y * zoom, width: around.width * zoom, height: around.height * zoom })) }, inside)
-                : inside);
-            if (card !== held) continue;
-            from.forEach((point, at) => drawn.push(...cornersOf(box).map((corner) => line([point, corner], `perspective-way ${ORDER[at]}`))));
+            const lines: (readonly [Segment, string])[] = hasEdges(placed)
+                ? edgeLines(placed, box).map((each) => [each, ORDER[0]])
+                : from.flatMap((point, at) => fanLines(point, box, placed.lines, placed.tilt).map((each) => [each, ORDER[at]!] as const));
+            if (card !== held) {
+                // Seen within the shape's outline, and within what the shape lies in.
+                const outline = svgEl('path', { d: ringsPath(formRings(card), box.width, box.height), 'clip-rule': 'evenodd', transform: `translate(${left + box.x * zoom} ${top + box.y * zoom}) scale(${zoom})` });
+                const inside = svgEl('g', { 'clip-path': clip(outline) }, ...lines.map(([each, order]) => line(each, `perspective-line ${order}`)));
+                const around = enclosingRect(card, cards);
+                drawn.push(around
+                    ? svgEl('g', { 'clip-path': clip(svgEl('rect', { x: left + around.x * zoom, y: top + around.y * zoom, width: around.width * zoom, height: around.height * zoom })) }, inside)
+                    : inside);
+                continue;
+            }
+            // The chosen shape's run on to their vanishing point, wherever it lies.
+            const horizon = hasEdges(placed) ? null : horizonOf(placed);
+            for (const [each, order] of lines) {
+                // The horizon is drawn once, by itself: lines lying over one another would show stronger.
+                if (horizon && Math.hypot(...offHorizon(horizon, each[0])) + Math.hypot(...offHorizon(horizon, each[1])) < 1e-3) continue;
+                const whole = lineOver(each, box, hasEdges(placed) ? [...placed.edges, ...from] : [each[0]]);
+                if (whole) drawn.push(line(whole, `perspective-line ${order}`));
+            }
             if (hasEdges(placed)) {
                 const [a, b, c, d] = placed.edges;
                 drawn.push(line([a, c], 'perspective-upright'), line([b, d], 'perspective-upright'));
@@ -154,7 +187,7 @@ export const perspectiveLayer = (host: PerspectiveHost): PerspectiveLayer => {
             }
             from.forEach((point, at) => handles.push(pointHandle(card, at, point, onCanvas(point), view, zoom, !hasEdges(placed))));
         }
-        layer.replaceChildren(svgEl('defs', {}, ...clips), svgEl('g', { 'clip-path': seen }, ...drawn, ...handles));
+        layer.replaceChildren(svgEl('defs', {}, ...clips), svgEl('g', { 'clip-path': seen }, ...drawn, ...(host.drawing() ? [] : handles)));
     };
 
     /** An end of an edge line, to drag. */

@@ -314,11 +314,11 @@
     "src/rikyu-builder/perspective-layer.ts": {
       "branches": {
         "covered": 0,
-        "count": 63
+        "count": 87
       },
       "lines": {
         "covered": 5,
-        "count": 115
+        "count": 135
       }
     },
     "src/rikyu-builder/perspective-menu.ts": {
@@ -343,12 +343,12 @@
     },
     "src/rikyu-builder/perspective.ts": {
       "branches": {
-        "covered": 99,
-        "count": 106
+        "covered": 111,
+        "count": 118
       },
       "lines": {
-        "covered": 116,
-        "count": 117
+        "covered": 130,
+        "count": 131
       }
     },
     "src/rikyu-builder/picture-canvases.ts": {
@@ -594,11 +594,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4623
+        "count": 4636
       },
       "lines": {
         "covered": 11,
-        "count": 5473
+        "count": 5483
       }
     },
     "src/wasm-interpreter-types.ts": {

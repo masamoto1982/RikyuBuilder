@@ -2,7 +2,8 @@
 //
 // Vanishing points on the screen: given to a shape, dragged off the sheet and
 // out of sight, moved with the frame and not within it, on one horizon; edge
-// lines; the layers shown and hidden; undone, kept, and never printed.
+// lines; the lines all alike faint, and the shapes but the one chosen blurred
+// for them; the layers shown and hidden; undone, kept, and never printed.
 
 import { expect, shape, test, type App } from './app';
 
@@ -14,10 +15,15 @@ test('two vanishing points lie off the sheet, are dragged out of sight and back,
     await app.openWith(SHEET);
     await expect(app.toolButton('Show perspective')).toHaveCount(0);
     await chooseFrame(app);
+    const bare = await app.ink('koma', [5, 5, 30, 40]);
     await app.perspective('2 vanishing points');
     await expect(app.vanishingPoints).toHaveCount(2);
-    // Drawn on the shape, where nothing else is.
-    expect(await app.ink('koma', [5, 5, 30, 40])).toBeGreaterThan(0.8);
+    // Drawn on the shape, where nothing else is, chosen or not.
+    expect(await app.ink('koma', [5, 5, 30, 40])).toBeGreaterThan(bare + 0.1);
+    await page.mouse.click(...await app.at(60, 60));
+    await expect(app.vanishingPoints).toHaveCount(0);
+    expect(await app.ink('koma', [5, 5, 30, 40])).toBeGreaterThan(bare + 0.1);
+    await chooseFrame(app);
     const [left, level] = await app.pointAt(app.vanishingPoints.first());
     expect(left).toBeLessThan(0);
 
@@ -98,6 +104,45 @@ test('two edge lines give the point they meet in, and only the ends take a press
     await chooseFrame(app);
     await app.perspective('None');
     await expect(app.perspectiveLines).toHaveCount(0);
+});
+
+test('its lines are faint alike in the shape and out of it, and the other shapes blur', async ({ app, page }) => {
+    const [koma] = SHEET.shapes;
+    await app.openWith({ name: 'Sheet1', shapes: [
+        { ...koma!, children: [shape('hako', 400, 320, undefined, { rows: 12, columns: 20 }), shape('mado', 640, 320)] },
+        shape('soto', 168, 660, '2'), shape('yomi', 400, 660, 'soto 1 +')
+    ] });
+    // With no perspective, only what is not connected blurs.
+    await app.choose('hako');
+    expect(await app.blurred()).toEqual([]);
+    await chooseFrame(app);
+    await app.perspective('2 vanishing points');
+    await expect.poll(() => app.blurred()).toEqual(['soto', 'yomi']);
+    const strengths = await app.perspectiveStrengths();
+    expect(strengths).toHaveLength(1);
+    expect(strengths[0]).toBeLessThan(0.3);
+    await app.choose('hako');
+    await expect.poll(() => app.blurred()).toEqual(['koma', 'mado', 'soto', 'yomi']);
+    // A shape drawn in no perspective is as before: what it is connected with stays sharp.
+    await app.choose('soto');
+    await expect.poll(() => app.blurred()).toEqual(['koma', 'hako', 'mado']);
+
+    // Drawn with the frame chosen, the lines stay by it and what is drawn stays sharp.
+    await chooseFrame(app);
+    await app.tool('Draw a line');
+    await expect(app.vanishingPoints).toHaveCount(0);
+    await expect.poll(() => app.blurred()).toEqual(['soto', 'yomi']);
+    await app.stroke([[300, 300], [500, 340]]);
+    await expect(app.freeLines).toHaveCount(1);
+    await expect.poll(() => app.blurred()).toEqual([]);
+    await chooseFrame(app);
+    await expect.poll(() => app.blurred()).toEqual(['soto', 'yomi']);
+    await app.choose('hako');
+    await expect.poll(() => app.blurred()).toEqual(['koma', 'mado', 'soto', 'yomi', 'line']);
+    await chooseFrame(app);
+    await app.tool('Show perspective');
+    await expect.poll(() => app.blurred()).toEqual([]);
+    await page.keyboard.press('Escape');
 });
 
 test('the layers are shown and hidden, and a line is drawn with the perspective in sight', async ({ app, page }) => {
