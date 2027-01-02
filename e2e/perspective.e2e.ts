@@ -13,7 +13,6 @@ const chooseFrame = async (app: App): Promise<void> => { await app.page.mouse.cl
 
 test('two vanishing points lie off the sheet, are dragged out of sight and back, and are undone and kept', async ({ app, page }) => {
     await app.openWith(SHEET);
-    await expect(app.toolButton('Show perspective')).toHaveCount(0);
     await chooseFrame(app);
     const bare = await app.ink('koma', [5, 5, 30, 40]);
     await app.perspective('2 vanishing points');
@@ -157,10 +156,11 @@ test('the layers are shown and hidden, and a line is drawn with the perspective 
     await expect(app.shape('koma')).toBeVisible();
     // Hidden, they can be shown again even with the perspective taken away.
     await app.tool('Show shapes');
-    await app.perspective('None');
+    await page.keyboard.press('Control+z');
+    await expect(app.perspectiveLines).toHaveCount(0);
     await app.tool('Show shapes');
     await expect(app.shape('koma')).toBeVisible();
-    await app.perspective('3 vanishing points');
+    await page.keyboard.press('Control+y');
 
     // Nothing chosen, the lines stay and the points go, so none is in the pen's way.
     await app.startDrawing();
@@ -180,5 +180,24 @@ test('the layers are shown and hidden, and a line is drawn with the perspective 
 
     // In the ops mode the workbook shows none of it.
     await app.tool('Ops mode');
+    await expect(app.perspectiveLines).toHaveCount(0);
+});
+
+test('what is of the paper is set on the backs: the sheet\'s underlay, and a shape\'s perspective', async ({ app, page }) => {
+    await app.openWith(SHEET);
+    await chooseFrame(app);
+    await app.tool('Turn over');
+    await app.backChoice('2 vanishing points').click();
+    await expect(app.backChoice('2 vanishing points')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(app.sheetBack).toHaveCount(0);
+    await expect(app.perspectiveLines).not.toHaveCount(0);
+    await app.tool('Turn sheet over');
+    await expect(app.backChoice('Show perspective')).toHaveAttribute('aria-pressed', 'true');
+    await app.backChoice('Show perspective').click();
+    await app.backChoice('Show grid').click();
+    await expect(app.backChoice('Show grid')).toHaveAttribute('aria-pressed', 'true');
+    await app.sheetBack.click();
+    await expect(app.sheetBack).toHaveCount(0);
     await expect(app.perspectiveLines).toHaveCount(0);
 });

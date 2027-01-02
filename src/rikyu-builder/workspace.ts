@@ -207,6 +207,7 @@ import {
     type Arrows, type Point, type Turn
 } from './drawing';
 import { strokeTool } from './stroke-tool';
+import { BINDING, entryButtons, UNDERLAY } from './back-rows';
 import { drawsByStylus, penTools } from './pen-tools';
 import { penLook } from './pen-look';
 import { smoothingEntry } from './smoothing-menu';
@@ -8109,6 +8110,16 @@ export const createWorkspace = (
         // Shared code, for a language that keeps it with the workbook:
         // definitions every formula may use, which read no shape.
         const shared = guest().setLibrary ? sharedCode() : null;
+        // What it is as paper: a sheet, what lies under the work and how the book is bound; a shape, the lines to draw by.
+        const row = (label: string, buttons: HTMLElement[]): HTMLElement[] => (buttons.length > 0 ? [setting(tr(label), ...buttons)] : []);
+        const ofBook = isSheet ? canvasMenuEntries({ x: -1, y: -1 }) : [];
+        const drawnBy = isSheet ? 'separator' as const
+            : perspectiveEntry({ card: shown, cards: () => home.children, changed: () => { showPerspective = true; draw(); onChanged(); } });
+        const paper = [
+            ...row('Underlay', entryButtons(ofBook, UNDERLAY)),
+            ...row('Pages', entryButtons(ofBook, BINDING)),
+            ...row('Perspective', drawnBy !== 'separator' && Array.isArray(drawnBy.side) ? entryButtons(drawnBy.side as readonly MenuEntry[]) : [])
+        ];
         const actions = el('div', 'sheet-back-row');
         const print = backButton('Print…', ICONS.print, `Print this ${kind}`, '', 'Print');
         print.addEventListener('click', () => {
@@ -8135,7 +8146,7 @@ export const createWorkspace = (
             ? sheets.length > 1 ? holdToDelete() : el('span', 'sheet-back-spacer')
             : holdToDelete(shown));
         const settings = el('div', 'sheet-back-settings');
-        settings.append(name, standing, ...(presented && sized ? [presented, sized] : []), written, ...(shared ? [shared] : []), ...(credit ? [credit] : []), actions);
+        settings.append(name, standing, ...(presented && sized ? [presented, sized] : []), ...paper, written, ...(shared ? [shared] : []), ...(credit ? [credit] : []), actions);
         back.append(bar, settings);
         return back;
     }

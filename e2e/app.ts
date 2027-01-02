@@ -61,6 +61,9 @@ export const workbookFile = (sheets: readonly SheetOf[], symbols: readonly unkno
     }
 });
 
+/** The menus' items the panel leaves to them and to the backs. */
+const PAPER = /^(Show (grid|names|shapes|perspective)|Perspective|Turn sheet over|Go to sheet|Bind on the right|Ops mode|Undo|Redo)$/u;
+
 export class App {
     constructor(readonly page: Page) {}
 
@@ -162,14 +165,17 @@ export class App {
     get freeLines(): Locator { return this.page.locator('.canvas-surface:not(.canvas-neighbour) .card.is-line.is-free'); }
     get connectors(): Locator { return this.page.locator('.canvas-surface:not(.canvas-neighbour) .card.is-line:not(.is-free)'); }
     /** The two buttons over the canvas that say what a press on the page does. */
+    /** Select over the canvas, seen only while lines are drawn. */
     get selectButton(): Locator { return this.page.getByRole('main').locator('.canvas-pen').getByRole('button', { name: 'Select', exact: true }); }
-    get drawButton(): Locator { return this.page.getByRole('main').locator('.canvas-pen').getByRole('button', { name: 'Draw', exact: true }); }
     /** Starts drawing, line after line, by the button in the panel. */
-    async startDrawing(): Promise<void> { await this.tool('Draw'); }
+    async startDrawing(): Promise<void> {
+        await this.tool('Draw');
+        await expect(this.selectButton).toBeVisible();
+    }
     /** Stops drawing with the keyboard, which leaves what was drawn chosen. */
     async stopDrawing(): Promise<void> {
         await this.page.keyboard.press('Escape');
-        await expect(this.drawButton).toHaveAttribute('aria-pressed', 'false');
+        await expect(this.selectButton).toBeHidden();
     }
     /** Draws one line through `points` in one stroke, and stops drawing. */
     async drawLine(points: readonly (readonly [number, number])[]): Promise<void> {
@@ -397,10 +403,27 @@ export class App {
 
     /** Uses a button of the panel, whose face that holds it is turned up for it: the sheets' are on the paper, the rest on the brush. */
     async tool(name: string): Promise<void> {
-        await this.turnPanel(/^(Show (grid|names|shapes|perspective)|Perspective|Turn sheet over|Go to sheet|Bind on the right|Ops mode|Undo|Redo)$/u.test(name) ? 'paper' : 'brush');
+        if (PAPER.test(name)) return this.paper(name);
+        await this.turnPanel('brush');
         await this.toolButton(name).click();
     }
-    async turnPanel(face: 'paper' | 'brush'): Promise<void> {
+    /** What is of the paper, from the right-click menu: of the shape chosen, or beside the page. */
+    async paper(name: string): Promise<void> {
+        // The header's button, as a back has no such menu.
+        if (name === 'Ops mode') return this.page.getByRole('button', { name }).click();
+        if (name === 'Perspective') {
+            const { x, y } = (await this.chosen.first().boundingBox())!;
+            await this.page.mouse.click(x + 6, y + 6, { button: 'right' });
+        } else await this.openCanvasMenu();
+        const item = name === 'Turn sheet over' ? this.page.getByRole('menuitem', { name: /^Turn .+ over$/u }) : this.page.getByRole('menuitem', { name: new RegExp(`^${name}( ✓)?( ?Ctrl\\+.| ?(None|.+ vanishing points?|From two edge lines))?$`, 'u') });
+        await item.click();
+    }
+    /** Opens the empty canvas's menu, beside the page. */
+    async openCanvasMenu(): Promise<void> {
+        const { x, y, height } = (await this.page.locator('.canvas-scroll').boundingBox())!;
+        await this.page.mouse.click(x + 4, y + height / 2, { button: 'right' });
+    }
+    async turnPanel(face: 'projects' | 'brush'): Promise<void> {
         const turn = this.panel.getByRole('button', { name: `Turn over: ${face}` });
         if (await turn.isVisible()) await turn.click();
     }
@@ -417,7 +440,7 @@ export class App {
     toolButton(name: string): Locator { return this.panel.getByRole('group', { name: 'Tools' }).getByRole('button', { name, exact: true }); }
 
     /** Turns the panel back to its list of projects. */
-    async showProjects(): Promise<void> { await this.turnPanel('paper'); }
+    async showProjects(): Promise<void> { await this.turnPanel('projects'); }
     /** Starts a project of its own, beside the one shown. */
     async newProject(): Promise<void> {
         const was = await this.shownProject().textContent();
@@ -438,6 +461,8 @@ export class App {
     get sheetsBeside(): Locator { return this.page.locator('.canvas-neighbour'); }
 
     /** What stands on a sheet's back alone, while it is turned over. */
+    /** A choice on the back of the sheet or of a shape. */
+    backChoice(name: string): Locator { return this.page.locator('.sheet-back').getByRole('button', { name, exact: true }); }
     get sheetBack(): Locator { return this.page.getByRole('button', { name: 'Turn back over', exact: true }).and(this.page.locator('.sheet-back-btn')); }
 
     async turn(way: 'Next sheet' | 'Previous sheet'): Promise<void> {
