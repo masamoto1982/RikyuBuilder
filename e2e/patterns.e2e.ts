@@ -86,13 +86,14 @@ test('a shape moved keeps to the page\'s lattice, and an effect fills another sh
 
 test('a shape drawn by hand and closed takes dots and focus lines, none of them past its outline', async ({ app, page }) => {
     await app.openWith({ name: 'Sheet1', shapes: [shape('kei', 800, 600)] });
-    await app.tool('Draw a line');
+    await app.startDrawing();
     // A triangle, its right angle at the bottom left, drawn in one stroke back to its start.
     const corners = [[200, 160], [440, 400], [200, 400], [200, 160]] as const;
     await app.stroke(corners.slice(0, -1).flatMap(([x, y], side) => {
         const [toX, toY] = corners[side + 1]!;
         return Array.from({ length: 13 }, (_, step) => [x + ((toX - x) * step) / 12, y + ((toY - y) * step) / 12] as const);
     }));
+    await app.stopDrawing();
     const drawn = (await app.order()).find((name) => name !== 'kei')!;
     for (const [pattern, part, value] of [['Dots', 'Density (%)', '90'], ['Focus lines', 'Clear middle (%)', '0']] as const) {
         const menu = await app.openFill(drawn, { x: 30, y: 110 });

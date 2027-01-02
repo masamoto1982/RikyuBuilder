@@ -1768,8 +1768,7 @@ body[data-page="sheet"] .container {
     display: none;
 }
 
-/* The pen, and while it is on the button that holds lines straight, at the
-   canvas's start, on the line the sheet's place stands on. */
+/* Select and Draw, one of them always pressed, at the canvas's start, on the line the sheet's place stands on. */
 .canvas-pen {
     position: absolute;
     top: calc(2 * var(--space-md) - 1.25rem);
@@ -1781,19 +1780,29 @@ body[data-page="sheet"] .container {
     gap: var(--space-xs);
 
     & > button {
-        display: grid;
-        place-items: center;
-        width: calc(4 * var(--square));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-2xs);
+        width: auto;
+        min-width: calc(4 * var(--square));
         height: calc(4 * var(--square));
-        padding: 0;
+        padding: 0 var(--space-xs);
         border: 0;
         border-radius: var(--radius-button);
         background: transparent;
         color: var(--color-text);
+        font: inherit;
+        font-size: 12px;
+        white-space: nowrap;
         cursor: pointer;
 
-        &[hidden] {
-            display: none;
+        @media (width <= 768px) {
+            padding: 0;
+
+            & > .canvas-pen-word {
+                display: none;
+            }
         }
 
         &[aria-pressed='true'], &[aria-pressed='true']:hover {
@@ -1803,7 +1812,7 @@ body[data-page="sheet"] .container {
     }
 }
 
-.workspace:is(.is-using, .shows-back) .canvas-pen {
+.workspace.is-using .canvas-pen {
     display: none;
 }
 
@@ -2431,10 +2440,12 @@ body[data-page="sheet"] .container {
     }
 }
 
-/* The panel's front: the way between projects, the list filling it. */
+/* The panel's front, the paper: the way between projects, at most half of
+   what the panel holds and scrolled within it, over what the sheets are set to. */
 .panel-projects {
-    flex: 1;
+    flex: 0 1 auto;
     min-height: 0;
+    margin-bottom: var(--space-xs);
     display: flex;
     flex-direction: column;
 
@@ -2443,10 +2454,21 @@ body[data-page="sheet"] .container {
     }
 }
 
+.panel-projects-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 calc(var(--inner-trim) - var(--mark-slack)) 0 var(--inner-trim);
+
+    & > .tool-heading {
+        margin: 0;
+    }
+}
+
 /* The projects stand under the heading as its items, set in from it. */
 .project-list {
     flex: 1;
-    min-height: 0;
+    min-height: calc(5 * var(--square));
     overflow-y: auto;
     margin: 0;
     padding: 0 calc(var(--inner-trim) - var(--mark-slack)) var(--space-xs) calc(var(--inner-trim) + var(--space-md));
@@ -2587,10 +2609,10 @@ body[data-page="sheet"] .container {
     }
 }
 
-/* The back: the Sheet's right-click menus laid out as buttons, in sections
+/* The brush, and under the projects the paper: the Sheet's right-click menus laid out as buttons, in sections
    as a drawing program's tool bars are, each under its small heading. */
 .panel-tools {
-    flex: 1;
+    flex: 1 1 50%;
     min-height: 0;
     overflow-y: auto;
     padding: 0 calc(var(--inner-trim) - var(--mark-slack)) var(--space-xs) var(--inner-trim);

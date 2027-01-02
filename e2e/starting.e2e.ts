@@ -31,7 +31,7 @@ test('a sample of the Reference opens as a project, and shows the values the Ref
 
 test('the menus speak Japanese after a reload once it is chosen', async ({ app, page }) => {
     await app.openWith({ name: 'Sheet1', shapes: [] });
-    await app.tool('Menu language');
+    await app.menuLanguage();
     await page.getByRole('menuitemradio', { name: '日本語' }).or(page.getByRole('menuitem', { name: '日本語' })).click();
     await page.reload();
     await expect(app.panel.getByRole('button', { name: '元に戻す' })).toBeVisible();

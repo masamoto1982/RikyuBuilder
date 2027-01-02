@@ -132,7 +132,7 @@ test.describe('on a touch screen', () => {
 
     test('a line drawn far across by a finger turns no sheet', async ({ app }) => {
         await app.openWith(page1, page2);
-        await app.tool('Draw a line');
+        await app.startDrawing();
         await app.swipe(-300, 0);
         await expect(app.freeLines).toHaveCount(1);
         await expect(app.sheetsInSight).toHaveText('1/2');

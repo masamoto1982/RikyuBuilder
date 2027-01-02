@@ -59,7 +59,7 @@ describe('menu language', () => {
     });
 
     it('has Japanese for every word the menus show', () => {
-        const keys = [...writtenKeys('./workspace.ts'), ...writtenKeys('./popup-menu.ts'), ...writtenKeys('./panel-tools.ts'), ...writtenKeys('./perspective-menu.ts'), ...writtenKeys('./perspective-layer.ts'), ...toolKeys(), ...reachedKeys];
+        const keys = [...writtenKeys('./workspace.ts'), ...writtenKeys('./popup-menu.ts'), ...writtenKeys('./panel-tools.ts'), ...writtenKeys('./panel.ts'), ...writtenKeys('./pen-tools.ts'), ...writtenKeys('./perspective-menu.ts'), ...writtenKeys('./perspective-layer.ts'), ...toolKeys(), ...reachedKeys];
         const missing = keys.filter((key) => !hasJapanese(key));
         expect(missing).toEqual([]);
         for (const name of Object.values(IMAGE_FIT_NAMES)) expect(hasJapanese(name, 'image fit')).toBe(true);

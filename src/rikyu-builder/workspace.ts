@@ -2589,14 +2589,16 @@ export const createWorkspace = (
             if (there !== element) page.insertBefore(element, there ?? null);
         });
     };
+    /** The panel follows what the menus would offer, once a frame. */
+    const noteTools = (): void => {
+        if (!callbacks.onToolsChanged || toolsDue !== 0) return;
+        toolsDue = requestAnimationFrame(() => {
+            toolsDue = 0;
+            callbacks.onToolsChanged?.();
+        });
+    };
     const draw = (): void => {
-        // The panel's back follows what the menus would offer, once a frame.
-        if (callbacks.onToolsChanged && toolsDue === 0) {
-            toolsDue = requestAnimationFrame(() => {
-                toolsDue = 0;
-                callbacks.onToolsChanged?.();
-            });
-        }
+        noteTools();
         noteLanguage();
         // The formula bar works on shapes, so it has no work, and is not
         // shown, while a sheet's back is; the back fits the canvas left.
@@ -4622,8 +4624,8 @@ export const createWorkspace = (
             return;
         }
         if (drawMode) {
-            // Escape stops Draw a line; Enter ends the line being drawn, and Backspace takes back its last point.
-            // With the pen on, Escape lets go of a line under way first, and with none the other keys work on what is chosen.
+            // Escape stops drawing; Enter ends the line being drawn, and Backspace takes back its last point.
+            // Escape lets go of a line under way first, and with none the other keys work on what is chosen.
             const idle = penOn && !stroke.active();
             if (event.key === 'Escape') {
                 if (penOn && !idle) stroke.clear();
@@ -4982,7 +4984,7 @@ export const createWorkspace = (
         }
         // A sheet's back holds its own controls, and no shapes to take.
         if (flipped) return;
-        // With the pen on and no line under way, the right button opens its menus as ever.
+        // While drawing, with no line under way, the right button opens its menus as ever.
         if (drawMode && !(penOn && event.button === 2 && !stroke.active())) {
             drawPress(event);
             return;
@@ -5453,49 +5455,57 @@ export const createWorkspace = (
     });
 
     // ── Drawing lines ────────────────────────────────────────────────────────
-    /** Whether a press draws: Draw a line, or the pen. */
+    /** Whether a press draws: Draw is pressed, or a stylus is drawing. */
     let drawMode = false;
-    /** The shape chosen as Draw a line began, whose perspective is drawn by, and the shapes the sheet then had. */
+    /** The shape chosen as drawing began, whose perspective is drawn by, and the shapes the sheet then had. */
     let drawnOver: { readonly card: string | undefined; readonly found: ReadonlySet<string> } | null = null;
     const noteDrawnOver = (): void => {
         drawnOver = { card: (picked.size > 1 ? null : selectedCard() ?? openShape())?.id, found: new Set(sheet().children.map((card) => card.id)) };
     };
-    /** Whether the pen is on: a press draws, line after line, until it is turned off. */
+    /** Whether Draw is pressed: a press draws, line after line, until Select is. */
     let penOn = false;
-    /** What was chosen while the pen is on, to draw with next. */
+    /** What was chosen while Draw is pressed, to draw with next. */
     const penStyle = penLook();
-    const startDrawing = (on = false): void => {
+    const startDrawing = (): void => {
+        if (flipped) flip(false);
+        scroller.focus({ preventScroll: true });
+        // On a phone, pressed in the panel under the canvas, the page to draw on comes back in sight.
+        workspaceAreas.scrollTop = 0;
+        if (penOn) return;
         editor?.blur();
-        if (drawMode) stopDrawing();
         noteDrawnOver();
         if (picked.size > 0 || selection) select(null);
         drawMode = true;
-        penOn = on;
-        pen.show(on);
+        penOn = true;
+        pen.show(true);
+        noteTools();
         root.classList.add('is-drawing');
         perspectives.paint();
-        toast('Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape; ended near a shape, it holds on to it. Shift holds it straight. Escape stops.');
-        scroller.focus({ preventScroll: true });
-        // On a phone, begun from Tools under the canvas, the page to draw on comes back in sight.
-        if (canvasArea.getBoundingClientRect().bottom < workspaceAreas.getBoundingClientRect().top + 8 * SQUARE) workspaceAreas.scrollTop = 0;
+        toast('Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape; ended near a shape, it holds on to it. Shift holds it straight. Select, or Escape, stops.');
     };
     const stopDrawing = (): void => {
         drawMode = false;
         penOn = false;
         penStyle.forget();
         pen.show(false);
+        noteTools();
         root.classList.remove('is-drawing');
         drawnOver = null;
         stroke.clear();
         perspectives.paint();
     };
-    const pen = penTools(() => {
-        if (penOn) stopDrawing();
-        else startDrawing(true);
+    /** Select: from whatever was under way back to where the app starts, on the sheet or the shape opened, with nothing chosen. */
+    const startSelecting = (): void => {
+        editor?.blur();
+        if (flipped) flip(false);
+        if (drawMode) stopDrawing();
+        if (picked.size > 0 || selection) select(null);
+        toast('');
         scroller.focus({ preventScroll: true });
-    });
+    };
+    const pen = penTools(startSelecting, startDrawing);
     canvasArea.append(pen.element);
-    /** A stylus's press draws one line, the pen on or not; one that does not move chooses what is under it, as a mouse's does. */
+    /** A stylus's press draws one line, whether Draw is pressed or not; one that does not move chooses what is under it, as a mouse's does. */
     const drawByStylus = (event: PointerEvent): void => {
         event.preventDefault();
         editor?.blur();
@@ -5522,7 +5532,7 @@ export const createWorkspace = (
     const putDown = (card: Card): void => {
         if (card.line?.free) Object.assign(card, takeEnds(card, joining(parentOf(card, sheet().children))));
     };
-    /** Draw a line's stroke (stroke-tool.ts): ended, it is a shape of its outline, or a line drawn free. */
+    /** The stroke under way (stroke-tool.ts): ended, it is a shape of its outline, or a line drawn free. */
     const stroke = strokeTool({
         surface,
         pointOf: surfacePoint,
@@ -5536,7 +5546,6 @@ export const createWorkspace = (
             const { start, end } = takenEnds(points, joining(openShape()));
             return [start, end].flatMap((each) => (each ? [each.at] : []));
         },
-        straight: () => pen.straight(),
         ended: (figure, at) => {
             if (!penOn) stopDrawing();
             // The rest of a double-click that ended it is not for what came under the pointer.
@@ -6745,13 +6754,13 @@ export const createWorkspace = (
             entries.push({
                 label: tr('Align shapes'),
                 side: [
-                    { label: tr('Left edges'), run: () => align('left') },
-                    { label: tr('Centres'), run: () => align('center') },
-                    { label: tr('Right edges'), run: () => align('right') },
+                    { label: tr('Left edges'), icon: menuIcon(ICONS.alignLeft), run: () => align('left') },
+                    { label: tr('Centres'), icon: menuIcon(ICONS.alignCentre), run: () => align('center') },
+                    { label: tr('Right edges'), icon: menuIcon(ICONS.alignRight), run: () => align('right') },
                     'separator',
-                    { label: tr('Top edges'), run: () => align('top') },
-                    { label: tr('Middles'), run: () => align('middle') },
-                    { label: tr('Bottom edges'), run: () => align('bottom') }
+                    { label: tr('Top edges'), icon: menuIcon(ICONS.alignTop), run: () => align('top') },
+                    { label: tr('Middles'), icon: menuIcon(ICONS.alignMiddle), run: () => align('middle') },
+                    { label: tr('Bottom edges'), icon: menuIcon(ICONS.alignBottom), run: () => align('bottom') }
                 ]
             });
         }
@@ -6759,8 +6768,8 @@ export const createWorkspace = (
             entries.push({
                 label: tr('Space evenly'),
                 side: [
-                    { label: tr('Across'), run: () => distribute('horizontal') },
-                    { label: tr('Down'), run: () => distribute('vertical') }
+                    { label: tr('Across'), icon: menuIcon(ICONS.across), run: () => distribute('horizontal') },
+                    { label: tr('Down'), icon: menuIcon(ICONS.down), run: () => distribute('vertical') }
                 ]
             });
         }
@@ -6770,10 +6779,10 @@ export const createWorkspace = (
         return {
             label: tr('Order'),
             side: [
-                { label: tr('Bring to front'), shortcut: 'Ctrl+Shift+]', run: () => restack('front') },
-                { label: tr('Bring forward'), shortcut: 'Ctrl+]', run: () => restack('forward') },
-                { label: tr('Send backward'), shortcut: 'Ctrl+[', run: () => restack('backward') },
-                { label: tr('Send to back'), shortcut: 'Ctrl+Shift+[', run: () => restack('back') }
+                { label: tr('Bring to front'), icon: menuIcon(ICONS.front), shortcut: 'Ctrl+Shift+]', run: () => restack('front') },
+                { label: tr('Bring forward'), icon: menuIcon(ICONS.forward), shortcut: 'Ctrl+]', run: () => restack('forward') },
+                { label: tr('Send backward'), icon: menuIcon(ICONS.backward), shortcut: 'Ctrl+[', run: () => restack('backward') },
+                { label: tr('Send to back'), icon: menuIcon(ICONS.back), shortcut: 'Ctrl+Shift+[', run: () => restack('back') }
             ]
         };
     };
@@ -6904,7 +6913,6 @@ export const createWorkspace = (
             // A shape turns over as a sheet does, to its back: its name, standing, language, Print and Delete.
             ...(count === 1 && selection ? [{ label: tr('Open'), title: tr('Fills the canvas with the shape, as a sheet: only the shapes inside it show, and what you make or paste goes into it'), run: () => { const card = selectedCard(); if (card) openAt(card); } }] : []),
             ...(count === 1 && selection ? [{ label: tr('Turn over'), title: tr('Shows the shape\'s back, as a sheet\'s: its name, which way it stands, its language, Print and Delete'), icon: menuIcon(ICONS.flip), run: () => { const card = selectedCard(); if (card) flip(true, card); } }] : []),
-            { label: all === 1 ? tr('Duplicate shape') : tr('Duplicate {n} shapes', { n: all }), shortcut: 'Ctrl+D', run: duplicate },
             { label: all === 1 ? tr('Delete shape') : tr('Delete {n} shapes', { n: all }), shortcut: 'Del', run: () => deleteCard() }
         );
         return offered(entries);
@@ -6959,8 +6967,7 @@ export const createWorkspace = (
             // Lines drawn free are arranged, turned, grouped and copied as shapes are.
             entries.push(...drawingEntries().filter(arrows), smoothing(), 'separator', ...symbolEntries(), ...alignEntries(), orderEntry(), ...drawingEntries().filter((entry) => !arrows(entry)), 'separator',
                 { label: tr('Cut'), shortcut: 'Ctrl+X', run: () => { cutCards(); } },
-                { label: tr('Copy'), shortcut: 'Ctrl+C', run: () => { copyCards(); } },
-                { label: count === 1 ? tr('Duplicate line') : tr('Duplicate {n} lines', { n: count }), shortcut: 'Ctrl+D', run: duplicate });
+                { label: tr('Copy'), shortcut: 'Ctrl+C', run: () => { copyCards(); } });
         }
         entries.push('separator', { label: count === 1 ? tr('Delete line') : tr('Delete {n} lines', { n: count }), shortcut: 'Del', run: () => deleteCard() });
         return entries;
@@ -6981,7 +6988,7 @@ export const createWorkspace = (
         const onPage = rectHolds(area(), { ...point, width: 0, height: 0 });
         return [
             ...(onPage ? [
-                { label: tr('Draw a line'), icon: menuIcon(ICONS.stroke), title: tr('Drag to draw in one stroke, or click point by point; ended back at its start, it closes into a shape'), run: () => startDrawing() },
+                ...pen.entries(penOn),
                 ...(editing ? [] : [symbols.length > 0 ? { label: tr('Place a symbol'), icon: menuIcon(ICONS.symbol), side: symbolList(point) }
                     : { label: tr('Place a symbol'), icon: menuIcon(ICONS.symbol), disabled: true, title: tr('No symbol yet: choose shapes, then Register as symbol… in their menu') }]),
                 'separator' as const
@@ -7095,7 +7102,7 @@ export const createWorkspace = (
             side: MENU_LANGUAGES.map((language): MenuEntry => ({
                 label: `${MENU_LANGUAGE_NAMES[language]}${language === getMenuLanguage() ? ' ✓' : ''}`,
                 ...(language === getMenuLanguage() ? { current: true } : {}),
-                run: () => setMenuLanguage(language)
+                run: () => { setMenuLanguage(language); draw(); }
             }))
         };
     }
@@ -8619,7 +8626,7 @@ export const createWorkspace = (
         // In the ops mode the panel is put away.
         if (sheets.length === 0 || using) return { state: 'dev', canvas: [], chosen: null };
         if (flipped) {
-            return { state: 'back', canvas: [{ label: tr('Turn back over'), icon: menuIcon(ICONS.flip), run: () => flip(false) }], chosen: null };
+            return { state: 'back', canvas: [...pen.entries(penOn), { label: tr('Turn back over'), icon: menuIcon(ICONS.flip), run: () => flip(false) }, menuLanguageEntry()], chosen: null };
         }
         const view = scroller.getBoundingClientRect();
         const box = surface.getBoundingClientRect();
