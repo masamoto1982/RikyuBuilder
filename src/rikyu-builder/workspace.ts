@@ -218,7 +218,7 @@ import { perspectiveLayer } from './perspective-layer';
 import { shifted, type Perspective } from './perspective';
 import { layerEntry, perspectiveEntry } from './perspective-menu';
 import { heldPerspectives, perspectiveAt, placedPerspective, takenApart } from './perspective-placing';
-import { drivenStanding, movingStanding, setStanding, settleAll, standingOf, stoodAnew, stretchedStanding, turnedStanding } from './standing';
+import { drivenStanding, keepStanding, movingStanding, setStanding, settleAll, standingOf, stoodAnew, stretchedStanding, turnedStanding } from './standing';
 import { seenDrawing } from './drawing-eye';
 import { registerDialog, symbolListDialog } from './symbol-dialogs';
 import { symbolPictures } from './symbol-pictures';
@@ -3428,6 +3428,8 @@ export const createWorkspace = (
         if (into) for (const copy of copies) if (!isConnector(copy) && copy.parent === undefined) copy.parent = into.id;
         sheet().children.push(...copies);
         settle(sheet().children);
+        // A symbol standing on the ground is duplicated where it stands.
+        if (done === 'Duplicated') keepStanding(originals.filter((card) => !card.line), copies.filter((card) => !card.line), sheet().children, symbolArt, roomOf);
         if (copies.length === 1) {
             selection = { cardId: copies[0]!.id };
             picked = new Set();
