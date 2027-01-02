@@ -726,7 +726,8 @@ export const createWorkspace = (
     const perspectives = perspectiveLayer({
         canvas: canvasArea, view: scroller, surface, zoom: () => zoom,
         cards: () => (showPerspective && !using && !flipped && sheets.length > 0 ? sheet().children.filter((card) => inOpened(card) || card === opened) : null),
-        chosen: () => (drawMode || picked.size > 1 ? null : selectedCard() ?? openShape()),
+        chosen: () => (drawMode ? findCard(drawnOver?.card) ?? null : picked.size > 1 ? null : selectedCard() ?? openShape()),
+        drawing: () => (drawMode ? drawnOver?.found ?? new Set() : null),
         taken: () => { editor?.blur(); scroller.focus({ preventScroll: true }); },
         changed: () => onChanged()
     });
@@ -5404,6 +5405,11 @@ export const createWorkspace = (
     /** What a press draws: New line's line between two shapes, Draw a line's stroke by hand, or nothing. */
     let drawMode: 'join' | 'stroke' | false = false;
     let drawing: { readonly preview: SVGSVGElement } | null = null;
+    /** The shape chosen as Draw a line began, whose perspective is drawn by, and the shapes the sheet then had. */
+    let drawnOver: { readonly card: string | undefined; readonly found: ReadonlySet<string> } | null = null;
+    const noteDrawnOver = (): void => {
+        drawnOver = { card: (picked.size > 1 ? null : selectedCard() ?? openShape())?.id, found: new Set(sheet().children.map((card) => card.id)) };
+    };
     /** The shape a new line starts from, once pressed. */
     let lineFrom: Card | null = null;
     /** Whether the pen is on: a press draws, line after line, until it is turned off. */
@@ -5411,11 +5417,13 @@ export const createWorkspace = (
     const startDrawing = (mode: 'join' | 'stroke', on = false): void => {
         editor?.blur();
         if (drawMode) stopDrawing();
+        if (mode === 'stroke') noteDrawnOver();
         if (picked.size > 0 || selection) select(null);
         drawMode = mode;
         penOn = on;
         pen.show(on);
         root.classList.add('is-drawing');
+        perspectives.paint();
         toast(mode === 'stroke'
             ? 'Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape. Shift holds it straight. Escape stops.'
             : 'Press the shape the line starts from, then the shape it goes to (or drag from one to the other). Escape stops.');
@@ -5431,7 +5439,9 @@ export const createWorkspace = (
         drawing?.preview.remove();
         drawing = null;
         lineFrom = null;
+        drawnOver = null;
         stroke.clear();
+        perspectives.paint();
     };
     const pen = penTools(() => {
         if (penOn) stopDrawing();
@@ -5443,7 +5453,9 @@ export const createWorkspace = (
     const drawByStylus = (event: PointerEvent): void => {
         event.preventDefault();
         editor?.blur();
+        noteDrawnOver();
         drawMode = 'stroke';
+        perspectives.paint();
         stroke.press(event, (last) => {
             stopDrawing();
             const as = (type: string, at: PointerEvent): PointerEvent =>
@@ -8529,7 +8541,7 @@ export const createWorkspace = (
         copy.querySelectorAll('.card-handle, .canvas-band, .canvas-stroke, .card-language').forEach((each) => each.remove());
         copy.querySelectorAll('.is-active').forEach((each) => each.classList.remove('is-active'));
         // A shape's connections are shown on screen only.
-        copy.classList.remove('has-links');
+        copy.classList.remove('has-links', 'has-perspective');
         copy.querySelector('.canvas-links')?.remove();
         if (back) {
             flipped = true;

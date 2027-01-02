@@ -164,6 +164,29 @@ export const edgeLines = ({ edges: [a, b, c, d], lines }: EdgesPerspective, box:
     });
 };
 
+/**
+ * `segment`'s line, run without a break over the part of `box` the segment
+ * crosses and every one of `points`, which lie on or near it; null where
+ * there is nothing to run over. So a line to a vanishing point is one line
+ * from the point through the shape, and ends with the shape.
+ */
+export const lineOver = ([[x1, y1], [x2, y2]]: Segment, box: Rect, points: readonly Point[]): Segment | null => {
+    const [dx, dy] = [x2 - x1, y2 - y1];
+    const along = points.map(([x, y]) => ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1));
+    let [enter, leave] = [0, 1];
+    for (const [start, step, low, high] of [[x1, dx, box.x, box.x + box.width], [y1, dy, box.y, box.y + box.height]] as const) {
+        if (Math.abs(step) > 1e-9) {
+            const sides = [(low - start) / step, (high - start) / step];
+            enter = Math.max(enter, Math.min(...sides));
+            leave = Math.min(leave, Math.max(...sides));
+        } else if (start < low || start > high) leave = -1;
+    }
+    if (enter <= leave) along.push(enter, leave);
+    if (along.length < 2) return null;
+    const at = (part: number): Point => [x1 + dx * part, y1 + dy * part];
+    return [at(Math.min(...along)), at(Math.max(...along))];
+};
+
 const apart = ([a, b]: Segment): boolean => Math.hypot(a[0] - b[0], a[1] - b[1]) >= LEAST_APART;
 
 /**

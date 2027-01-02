@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { cardRect, duplicateCards, newCard, pageRect, readSavedCards, saveCards, type Card } from './card-model';
 import { turnCards, type Point } from './drawing';
 import {
-    draggedEdge, edgeLines, FARTHEST, fanLines, freshPerspective, hasEdges, horizonOf, offHorizon, readPerspective, turnedPerspective, vanishingPoints,
+    draggedEdge, edgeLines, FARTHEST, fanLines, freshPerspective, hasEdges, horizonOf, lineOver, offHorizon, readPerspective, turnedPerspective, vanishingPoints,
     type Edges, type PointsPerspective, type Segment
 } from './perspective';
 import { setPerspective } from './perspective-menu';
@@ -57,6 +57,26 @@ describe('the lines to a vanishing point', () => {
         const lines = fanLines([500, 400], BOX, 12, 7);
         const tilt = (7 * Math.PI) / 180;
         expect(lines.some((line) => off(line, [500 + 100 * Math.cos(tilt), 400 + 100 * Math.sin(tilt)]) < 1e-6)).toBe(true);
+    });
+});
+
+describe('a line drawn whole', () => {
+    it('runs from the vanishing point through the shape without a break, and ends with it', () => {
+        const through = (from: Point, to: Point): void => near(lineOver([from, [from[0] + 9000, from[1]]], BOX, [from]) ?? [], [from, to]);
+        through([-3000, 400], [900, 400]);
+        // From a point in the shape, each line goes its own way alone.
+        through([500, 400], [900, 400]);
+        near(lineOver([[500, -400], [500, 9000]], BOX, [[500, -400]])!, [[500, -400], [500, 600]]);
+    });
+
+    it('takes in every end it is to reach, and is none with nothing to run over', () => {
+        near(lineOver([[-5000, 300], [5000, 300]], BOX, [[40, 300], [1200, 300]])!, [[40, 300], [1200, 300]]);
+        // Beside the shape, only the ends are left; with none, no line.
+        near(lineOver([[-5000, 700], [5000, 700]], BOX, [[40, 700], [90, 700]])!, [[40, 700], [90, 700]]);
+        expect(lineOver([[-5000, 700], [5000, 700]], BOX, [])).toBeNull();
+        expect(lineOver([[0, 700], [1000, 1700]], BOX, [[0, 700]])).toBeNull();
+        // A line with no length is never a point nowhere.
+        near(lineOver([[500, 400], [500, 400]], BOX, [[500, 400]])!, [[500, 400], [500, 400]]);
     });
 });
 

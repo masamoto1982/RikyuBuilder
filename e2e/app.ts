@@ -240,6 +240,16 @@ export class App {
     get vanishingPoints(): Locator { return this.page.locator('.perspective-point'); }
     get edgeEnds(): Locator { return this.page.locator('.perspective-end'); }
     get perspectiveLines(): Locator { return this.page.locator('.perspective-line'); }
+    /** How strong each line of the perspective layer is drawn, the strengths that differ alone. */
+    async perspectiveStrengths(): Promise<number[]> {
+        return this.page.locator('.canvas-perspective line').evaluateAll((lines) => [...new Set(lines.map((line) => Number(getComputedStyle(line).opacity) * parseFloat(getComputedStyle(line).strokeWidth)))]);
+    }
+    /** The names of the shapes blurred, a line drawn free as `line`. */
+    async blurred(): Promise<string[]> {
+        return this.page.locator('section.canvas-surface .card').evaluateAll((cards) => cards
+            .filter((card) => [...card.children].some((part) => getComputedStyle(part).filter.includes('blur')))
+            .map((card) => (card.classList.contains('is-free') ? 'line' : card.querySelector('.card-name-tag')?.textContent ?? '')));
+    }
     /** Where a vanishing point or an end of an edge line is, in pixels of the sheet. */
     async pointAt(point: Locator): Promise<[number, number]> {
         const box = (await point.locator('.perspective-reach').boundingBox())!;
