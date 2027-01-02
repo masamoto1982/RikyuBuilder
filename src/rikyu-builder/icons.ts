@@ -30,7 +30,6 @@ export const ICONS = {
     straight: '<path d="M4 20V4M4 20h16M4 20L18 6"/>',
     symbol: '<circle cx="8" cy="6.5" r="3"/><path d="M3 20v-3a5 5 0 0 1 10 0v3"/><path d="M14.5 4.5a3 3 0 0 1 0 5M16 12.5a5 5 0 0 1 5 4.5v3" stroke-dasharray="2 2"/>',
     perspective: '<path d="M12 9L3 20M12 9l9 11M12 9v11M12 9L3 13M12 9l9 4M3 9h18"/>',
-    drawLine: '<path d="M4 20c3-8 6-2 9-9s5-5 7-7"/>',
     // A sheet's back: its page standing wide or high, and what is done to it.
     landscape: '<rect x="3" y="6.5" width="18" height="11" rx="1"/>',
     portrait: '<rect x="6.5" y="3" width="11" height="18" rx="1"/>',

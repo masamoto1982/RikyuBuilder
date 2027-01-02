@@ -231,7 +231,8 @@ export const ARROW_NAMES: Readonly<Record<Arrows, string>> = { none: 'None', sta
  * A line: its points within its box, start first, and its arrowheads. A
  * connector starts and ends on a shape (`from`, `to`, by the shape's id), and
  * each end stays on the shape's outline wherever the shape goes. A free line
- * (`free`), drawn by hand, is on no shape: it stays where it is put.
+ * (`free`), drawn by hand, runs where it was drawn; an end of it near a
+ * shape's outline is held by it (`on`, line-ends.ts).
  */
 export interface CardLine {
     readonly points: Ring;
@@ -239,6 +240,16 @@ export interface CardLine {
     readonly from?: string;
     readonly to?: string;
     readonly free?: true;
+    readonly on?: LineHolds;
+}
+/** A free line's end on a shape: the shape's id, and the place on it, as fractions of its box. */
+export interface LineHold {
+    readonly shape: string;
+    readonly at: Point;
+}
+export interface LineHolds {
+    readonly start?: LineHold;
+    readonly end?: LineHold;
 }
 
 /** Whether `card` is a line that joins two shapes, not one drawn free: it lies where they put it, and is not moved, turned or copied by itself. */
@@ -624,20 +635,6 @@ export const ungroupCards = (chosen: readonly Card[]): boolean => {
         else delete card.groups;
     }
     return changed;
-};
-
-/** Whether `point` lies inside `rings` or within `reach` pixels of their edge, as a line's end drawn onto a shape's edge does. */
-export const onRings = (point: Point, rings: readonly Ring[], reach: number): boolean => {
-    if (insideRings(point, rings)) return true;
-    const [px, py] = point;
-    return rings.some((ring) => ring.some(([x0, y0], i) => {
-        const [x1, y1] = ring[(i + 1) % ring.length]!;
-        const ex = x1 - x0;
-        const ey = y1 - y0;
-        const run = ex * ex + ey * ey;
-        const t = run === 0 ? 0 : Math.max(0, Math.min(1, ((px - x0) * ex + (py - y0) * ey) / run));
-        return Math.hypot(px - (x0 + t * ex), py - (y0 + t * ey)) <= reach;
-    }));
 };
 
 /**

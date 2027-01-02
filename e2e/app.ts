@@ -32,6 +32,10 @@ const formulas = (text: string): Shape['cell'] => ({ kind: 'formula', text });
 export const shape = (name: string, x: number, y: number, text?: string, more: Partial<Shape> = {}): Shape =>
     ({ name, x, y, ...(text === undefined ? {} : { cell: formulas(text) }), ...more });
 
+/** A line between the shapes `from` and `to`, as workbooks made before all lines were drawn by hand hold it. */
+export const connector = (from: string, to: string): Shape =>
+    ({ name: '', x: 0, y: 0, style: { fill: 'none', line: 'grey-2' }, line: { points: [[0, 0], [1, 1]], arrows: 'none', from, to } });
+
 /** A workbook file of `sheets`, the first of them shown. */
 export const workbookFile = (sheets: readonly SheetOf[]): unknown => ({
     format: 'rikyu-builder-workbook',
@@ -180,6 +184,29 @@ export class App {
         for (const point of rest) await this.page.mouse.move(...await this.at(...point));
         if (!hold) await this.page.mouse.up();
     }
+
+    /** Draws a rectangle of `columns` by `rows` squares in one stroke held straight. */
+    async drawBox(x: number, y: number, columns: number, rows: number): Promise<void> {
+        const [right, foot] = [x + columns * SQUARE, y + rows * SQUARE];
+        await this.tool('Draw a line');
+        await this.page.keyboard.down('Shift');
+        await this.stroke([[x, y], [right, y], [right, foot], [x, foot], [x, y]]);
+        await this.page.keyboard.up('Shift');
+    }
+
+    /** Where the ends of the lines drawn by hand are, in pixels of the sheet. */
+    lineEnds(): Promise<(readonly [number, number])[][]> {
+        return this.freeLines.evaluateAll((lines) => lines.map((line) => {
+            const { left, top } = (line as HTMLElement).style;
+            const path = line.querySelector<SVGPathElement>('.card-hit')!;
+            return [0, path.getTotalLength()].map((at) => {
+                const { x, y } = path.getPointAtLength(at);
+                return [Math.round(parseFloat(left) + x), Math.round(parseFloat(top) + y)] as const;
+            });
+        }));
+    }
+    /** The marks where a shape would hold an end of the line being drawn. */
+    get joinMarks(): Locator { return this.page.locator('.canvas-stroke g circle'); }
 
     /** Clicks each of `points` of the sheet in turn. */
     async clickPoints(points: readonly (readonly [number, number])[]): Promise<void> {

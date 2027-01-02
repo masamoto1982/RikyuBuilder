@@ -12,7 +12,7 @@ type Point = readonly [number, number];
 type Ring = readonly Point[];
 
 /** How long the flow runs, in square pixels, to round a square corner by a radius of one: an arc's corner lies as far back. */
-const PACE = 0.165;
+export const PACE = 0.165;
 const STEPS = 40;
 /** Of a radius that leaves nothing but a circle, the part past which an outline is led to the ellipse its box holds. */
 const LEADING = 0.7;

@@ -47,7 +47,6 @@ import {
     arrangeOnPage,
     bookCards,
     CORNER_CHOICES,
-    NEW_SHAPE_CORNERS,
     ELLIPSE,
     cardRect,
     freshCardName,
@@ -203,12 +202,14 @@ import { parseDelimited, pasteInto, rowsInSight, setSquare, TABLE_ROW_PX, tableB
 import { notTimeReason } from './time-values';
 import {
     ARROWS, ARROW_NAMES, arrowHead, lineWithHeads, linkCurve, groupCards, isConnector, cutOutline, outerGroup, placeOfText,
-    onRings, pixelRings, ringsClipPath, ringsPath, routeLine, routeLines, dropLooseLines, sameRings, outlineRings, toPixels, turnCards, ungroupCards, withGroups,
+    ringsClipPath, ringsPath, routeLine, routeLines, dropLooseLines, sameRings, outlineRings, toPixels, turnCards, ungroupCards, withGroups,
     type Arrows, type Point, type Turn
 } from './drawing';
 import { strokeTool } from './stroke-tool';
 import { drawsByStylus, penTools } from './pen-tools';
 import { smoothingEntry } from './smoothing-menu';
+import { seenLine } from './smooth-line';
+import { betweenShapes, followed, followShapes, letGo, movedOff, shapesOfLine, takeEnds, takenEnds, turnsHolds, type Joining } from './line-ends';
 import { sheetGrids } from './sheet-grid';
 import { perspectiveLayer } from './perspective-layer';
 import { layerEntry, perspectiveEntry } from './perspective-menu';
@@ -272,7 +273,7 @@ export interface WorkspaceCallbacks {
 
 /**
  * What the right-click menus offer now, laid out on the project list's
- * back: the empty canvas's items (a new shape made in the middle of the
+ * back: the empty canvas's items (a symbol placed in the middle of the
  * page in sight), and the chosen shapes' or lines', null while none is
  * chosen.
  */
@@ -337,7 +338,7 @@ const PAD_DOT = 14;
 
 
 /** How Decimal places names a choice. */
-/** How Outline and New shape name an outline, by its count of corners: `4 corners`. */
+/** How Outline names an outline, by its count of corners: `4 corners`. */
 const cornersName = (corners: number): string => (corners === 1 ? tr('1 corner') : tr('{n} corners', { n: corners }));
 
 /** How Decimal places names a choice. */
@@ -588,7 +589,7 @@ export const createWorkspace = (
     const onChanged = (moves = false): void => {
         linked = null;
         // A line only joins two shapes: one whose shape is gone goes with it.
-        // Its ends follow the shapes they are on, wherever those went.
+        // Its ends, and the held ends of one drawn by hand, follow their shapes, wherever those went.
         let rerouted = false;
         for (const each of editing ? [...sheets, editing.page] : sheets) {
             const kept = dropLooseLines(each.children);
@@ -597,6 +598,7 @@ export const createWorkspace = (
                 if (each === sheet()) rerouted = true;
             }
             if (routeLines(each.children) && each === sheet()) rerouted = true;
+            if (followShapes(each.children) && each === sheet()) rerouted = true;
             // A shape inside another is drawn in front of it, and goes where it goes in the stack.
             const ordered = treeOrder(each.children);
             if (ordered.some((card, index) => card !== each.children[index])) {
@@ -2311,7 +2313,7 @@ export const createWorkspace = (
         svg.setAttribute('class', 'card-line');
         svg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
         svg.setAttribute('aria-hidden', 'true');
-        const points = toPixels([own.points], { x: 0, y: 0, width: rect.width, height: rect.height })[0]!;
+        const points = seenLine(card);
         const { run: drawn, heads } = lineWithHeads(points, own.arrows, width);
         const d = `M${drawn.map(([x, y]) => `${x} ${y}`).join(' L')}`;
         const chosen = selection?.cardId === card.id || picked.has(card.id);
@@ -2889,9 +2891,9 @@ export const createWorkspace = (
             scroller.focus({ preventScroll: true });
         }
     });
-    /** Smooths the chosen shapes by `squares`, or leaves them as they were made (0); `settled` once it is a change to keep. */
+    /** Smooths the chosen shapes and lines by `squares`, or leaves them as they were made (0); `settled` once it is a change to keep. */
     const smooth = (squares: number, settled: boolean): void => {
-        for (const card of chosenShapes().filter(canSmooth)) {
+        for (const card of chosenCards().filter(canSmooth)) {
             if (squares > 0) card.smooth = squares;
             else delete card.smooth;
         }
@@ -2909,22 +2911,25 @@ export const createWorkspace = (
     const deleteCard = (cut = false): void => {
         const chosen = chosenCards();
         // A shape goes with every shape inside it.
-        const gone = withDescendants(chosen, sheet().children);
-        if (gone.length === 0) return;
+        const taken = withDescendants(chosen, sheet().children);
+        if (taken.length === 0) return;
+        // A line between two of them goes with them, as it is copied with them.
+        const ids = new Set(taken.map((card) => card.id));
+        const gone = [...taken, ...sheet().children.filter((card) => !ids.has(card.id) && betweenShapes(card, ids))];
         sheet().children = sheet().children.filter((other) => !gone.includes(other));
         const shapes = gone.filter((card) => !card.line);
         for (const card of shapes) deleted.set(card.name.toUpperCase(), 'shape');
         selection = null;
         picked = new Set();
         const names = shapes.map((card) => card.name).join(', ');
-        // A line on a deleted shape goes with it (onChanged drops it).
+        // A line that joined a deleted shape goes with it; one drawn by hand is let go of (onChanged).
         if (cut && shapes.length === 0) {
             toast(`Cut ${gone.length === 1 ? 'the line' : `${gone.length} lines`}. Paste (Ctrl+V) lays ${gone.length === 1 ? 'it' : 'them'} on any sheet.`);
         } else if (cut) {
             toast(`Cut ${names}. Paste (Ctrl+V) lays ${shapes.length === 1 ? 'it' : 'them'} on any sheet; till then, a formula that read ${shapes.length === 1 ? 'it' : 'them'} says so.`);
         } else {
             toast(shapes.length === 0 ? (gone.length === 1 ? 'Deleted the line.' : `Deleted ${gone.length} lines.`)
-                : `Deleted ${names}, and any line on ${shapes.length === 1 ? 'it' : 'them'}; a formula that read ${shapes.length === 1 ? 'it' : 'them'} now says so.`);
+                : `Deleted ${names}; a formula that read ${shapes.length === 1 ? 'it' : 'them'} now says so.`);
         }
         draw();
         changed();
@@ -3427,12 +3432,11 @@ export const createWorkspace = (
         if (apart.length > 0) window.setTimeout(() => toast(`${apart.join(', ')} here is another drawing than where these came from: their formulas show the one here.`), 0);
         return cards;
     };
-    /** `chosen` with every connector of the sheet between two of its shapes: it goes with its shapes, and only with both. */
+    /** `chosen` with every line of the sheet between two of its shapes: it goes with its shapes, and a connector only with both. */
     const withLines = (chosen: readonly Card[]): Card[] => {
         // A shape takes every shape inside it along.
         const ids = new Set(withDescendants(chosen.filter((card) => !isConnector(card)), sheet().children).map((card) => card.id));
-        const joins = (card: Card): boolean => ids.has(card.line?.from ?? '') && ids.has(card.line?.to ?? '');
-        return sheet().children.filter((card) => isConnector(card) ? joins(card) : ids.has(card.id));
+        return sheet().children.filter((card) => betweenShapes(card, ids) || (!isConnector(card) && ids.has(card.id)));
     };
     const LINE_ALONE = 'A line is not copied alone: it only joins two shapes. Choose both shapes, and it is copied with them.';
     /** Duplicates the chosen shapes (Ctrl+D). */
@@ -3576,7 +3580,7 @@ export const createWorkspace = (
         const ids = new Set(chosen.map((card) => card.id));
         const links = connections();
         const tied = chosen.find((card) => [...(links.get(card.id)?.readBy ?? []), ...(links.get(card.id)?.drivenBy ?? [])].some((id) => !ids.has(id)) ||
-            sheet().children.some((line) => isConnector(line) && !ids.has(line.id) && (line.line!.from === card.id || line.line!.to === card.id)));
+            sheet().children.some((line) => !ids.has(line.id) && shapesOfLine(line).includes(card.id)));
         if (!tied) {
             const boxes = chosen.map(cardRect);
             const placed: Card = {
@@ -4563,6 +4567,7 @@ export const createWorkspace = (
         });
         if (outcome === 'outside') toast('Shapes stay within the room at the edge of what they lie in: that would take one into it.');
         if (outcome !== 'moved') return;
+        movedOff(withDescendants(cards, sheet().children)).forEach(letGo);
         toast('');
         draw();
         onChanged();
@@ -4574,15 +4579,15 @@ export const createWorkspace = (
             return;
         }
         if (drawMode) {
-            // Escape stops New line and Draw a line; Enter ends the line being drawn, and Backspace takes back its last point.
+            // Escape stops Draw a line; Enter ends the line being drawn, and Backspace takes back its last point.
             // With the pen on, Escape lets go of a line under way first, and with none the other keys work on what is chosen.
             const idle = penOn && !stroke.active();
             if (event.key === 'Escape') {
                 if (penOn && !idle) stroke.clear();
                 else stopDrawing();
                 toast('');
-            } else if (drawMode === 'stroke' && !idle && event.key === 'Enter') stroke.finish(event.timeStamp);
-            else if (drawMode === 'stroke' && !idle && event.key === 'Backspace') stroke.back();
+            } else if (!idle && event.key === 'Enter') stroke.finish(event.timeStamp);
+            else if (!idle && event.key === 'Backspace') stroke.back();
             else if (!idle) return;
             if (!idle || event.key === 'Escape') {
                 event.preventDefault();
@@ -4757,7 +4762,7 @@ export const createWorkspace = (
         }
         const hit = touchHit !== undefined ? touchHit : cellUnder(x, y);
         if (!hit) {
-            openNewShapeMenu({ x, y });
+            openCanvasMenu({ x, y });
             return;
         }
         // A shape not chosen is selected, as a click selects it, so the name
@@ -5242,6 +5247,7 @@ export const createWorkspace = (
         if (shapes.length === 0) return;
         const from = surfacePoint(event);
         for (const shape of shapes) shape.element.classList.add('is-resizing');
+        const loose = new Set(movedOff(shapes.map((shape) => shape.card)));
         follow(event, (move) => {
             const to = surfacePoint(move);
             // Every shape's edges move by the same whole number of squares.
@@ -5317,7 +5323,7 @@ export const createWorkspace = (
                 shape.element = element;
             }
             followLines(new Map(shapes.map(({ card: each, shaped }) =>
-                [each.id, { ...each, x: shaped.x, y: shaped.y, rows: shaped.height / SQUARE, columns: shaped.width / SQUARE }])), true);
+                [each.id, { ...each, ...(loose.has(each) ? { line: { ...each.line!, on: undefined } } : {}), x: shaped.x, y: shaped.y, rows: shaped.height / SQUARE, columns: shaped.width / SQUARE }])), true);
         }, () => {
             for (const shape of shapes) shape.element.classList.remove('is-resizing');
             if (cramped !== null) toast(`${cramped} stays large enough to read what it holds, with the room at its edges`);
@@ -5330,6 +5336,8 @@ export const createWorkspace = (
                 shape.card.y = shape.shaped.y;
                 resizeCard(shape.card, shape.shaped.height / SQUARE, shape.shaped.width / SQUARE);
             }
+            loose.forEach(letGo);
+            if (shapes.length === 1) putDown(shapes[0]!.card);
             settle(all);
             draw();
             onChanged();
@@ -5397,36 +5405,26 @@ export const createWorkspace = (
     });
 
     // ── Drawing lines ────────────────────────────────────────────────────────
-    // New line takes two shapes, one press on each (or a drag from one to
-    // the other), and joins them with a line, as a line only joins two
-    // shapes, and two shapes are joined by one line at most.
-    /** The radius of the mark on the shape a new line starts from. */
-    const LINE_MARK = 5;
-    /** What a press draws: New line's line between two shapes, Draw a line's stroke by hand, or nothing. */
-    let drawMode: 'join' | 'stroke' | false = false;
-    let drawing: { readonly preview: SVGSVGElement } | null = null;
+    /** Whether a press draws: Draw a line, or the pen. */
+    let drawMode = false;
     /** The shape chosen as Draw a line began, whose perspective is drawn by, and the shapes the sheet then had. */
     let drawnOver: { readonly card: string | undefined; readonly found: ReadonlySet<string> } | null = null;
     const noteDrawnOver = (): void => {
         drawnOver = { card: (picked.size > 1 ? null : selectedCard() ?? openShape())?.id, found: new Set(sheet().children.map((card) => card.id)) };
     };
-    /** The shape a new line starts from, once pressed. */
-    let lineFrom: Card | null = null;
     /** Whether the pen is on: a press draws, line after line, until it is turned off. */
     let penOn = false;
-    const startDrawing = (mode: 'join' | 'stroke', on = false): void => {
+    const startDrawing = (on = false): void => {
         editor?.blur();
         if (drawMode) stopDrawing();
-        if (mode === 'stroke') noteDrawnOver();
+        noteDrawnOver();
         if (picked.size > 0 || selection) select(null);
-        drawMode = mode;
+        drawMode = true;
         penOn = on;
         pen.show(on);
         root.classList.add('is-drawing');
         perspectives.paint();
-        toast(mode === 'stroke'
-            ? 'Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape. Shift holds it straight. Escape stops.'
-            : 'Press the shape the line starts from, then the shape it goes to (or drag from one to the other). Escape stops.');
+        toast('Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape; ended near a shape, it holds on to it. Shift holds it straight. Escape stops.');
         scroller.focus({ preventScroll: true });
         // On a phone, begun from Tools under the canvas, the page to draw on comes back in sight.
         if (canvasArea.getBoundingClientRect().bottom < workspaceAreas.getBoundingClientRect().top + 8 * SQUARE) workspaceAreas.scrollTop = 0;
@@ -5436,16 +5434,13 @@ export const createWorkspace = (
         penOn = false;
         pen.show(false);
         root.classList.remove('is-drawing');
-        drawing?.preview.remove();
-        drawing = null;
-        lineFrom = null;
         drawnOver = null;
         stroke.clear();
         perspectives.paint();
     };
     const pen = penTools(() => {
         if (penOn) stopDrawing();
-        else startDrawing('stroke', true);
+        else startDrawing(true);
         scroller.focus({ preventScroll: true });
     });
     canvasArea.append(pen.element);
@@ -5454,7 +5449,7 @@ export const createWorkspace = (
         event.preventDefault();
         editor?.blur();
         noteDrawnOver();
-        drawMode = 'stroke';
+        drawMode = true;
         perspectives.paint();
         stroke.press(event, (last) => {
             stopDrawing();
@@ -5463,6 +5458,18 @@ export const createWorkspace = (
             event.target?.dispatchEvent(as('pointerdown', event));
             window.dispatchEvent(as('pointerup', last));
         });
+    };
+    /** The shapes that may hold an end of a line in `into`, or on the sheet itself: those seen there, but what it lies in. */
+    const joining = (into: Card | null | undefined): Joining => {
+        const around = into ? [into, ...ancestorsOf(into, sheet().children)] : [];
+        // One an effect has moved is seen elsewhere than it lies, where a line on it would go.
+        const lies = ({ x, y, rows, columns }: Card): string => `${x} ${y} ${rows} ${columns}`;
+        const seen = new Map(showShapes ? shownCards().map((card) => [card.id, lies(card)]) : []);
+        return { shapes: sheet().children.filter((card) => !card.line && !around.includes(card) && seen.get(card.id) === lies(card)), room: into ? innerTrim(cardRect(into)) : area(), grid: gridAt(), scale: 1 / zoom };
+    };
+    /** A line drawn by hand, let go of by itself: each end near a shape is held by it. */
+    const putDown = (card: Card): void => {
+        if (card.line?.free) Object.assign(card, takeEnds(card, joining(parentOf(card, sheet().children))));
     };
     /** Draw a line's stroke (stroke-tool.ts): ended, it is a shape of its outline, or a line drawn free. */
     const stroke = strokeTool({
@@ -5474,6 +5481,10 @@ export const createWorkspace = (
         },
         grid: gridAt,
         zoom: () => zoom,
+        joins: (points) => {
+            const { start, end } = takenEnds(points, joining(openShape()));
+            return [start, end].flatMap((each) => (each ? [each.at] : []));
+        },
         straight: () => pen.straight(),
         ended: (figure, at) => {
             if (!penOn) stopDrawing();
@@ -5492,126 +5503,23 @@ export const createWorkspace = (
                 ...(closed ? { style: DEFAULT_STYLE, ...(sameRings([points], outlineRings({ corners: 4 })) ? {} : { path: [points] }) } : { style: { ...DEFAULT_STYLE, fill: 'none', line: 'black' }, line: { points, arrows: 'none', free: true } }),
                 ...(into ? { parent: into.id } : {})
             };
+            if (!closed) Object.assign(card, takeEnds(card, joining(into)));
             placeNew(card);
         }
     });
-    /** A point on the page: a point beside it is taken to its edge. */
-    const onPagePoint = ({ x, y }: { x: number; y: number }): Point => {
-        const { width, height } = page();
-        return [Math.min(Math.max(0, x), width), Math.min(Math.max(0, y), height)];
-    };
-    /** The middle of `card`'s box, where a new line's preview starts. */
-    const cardMiddle = (card: Card): Point => {
-        const box = cardRect(card);
-        return [box.x + box.width / 2, box.y + box.height / 2];
-    };
-    /** Shows the line from the shape it starts from to `pointer`, its end filled over a shape it may join. */
-    const paintLinePreview = (pointer: Point): void => {
-        if (!lineFrom) return;
-        if (!drawing) {
-            const preview = document.createElementNS(SVG_NS, 'svg');
-            preview.setAttribute('class', 'canvas-stroke');
-            preview.setAttribute('aria-hidden', 'true');
-            drawing = { preview };
-        }
-        const { width, height } = page();
-        drawing.preview.setAttribute('width', String(width));
-        drawing.preview.setAttribute('height', String(height));
-        const [x, y] = cardMiddle(lineFrom);
-        const under = shapeAt(pointer);
-        drawing.preview.classList.toggle('is-closing', !!under && under !== lineFrom);
-        drawing.preview.innerHTML = `<polyline points="${x},${y} ${pointer[0]},${pointer[1]}"/><circle cx="${x}" cy="${y}" r="${LINE_MARK}"/>`;
-        if (!drawing.preview.isConnected) surface.append(drawing.preview);
-    };
-    /** A press while a line is drawn: for New line, the first shape pressed starts the line, the second ends it. */
+    /** A press while a line is drawn. */
     const drawPress = (event: PointerEvent): void => {
         event.preventDefault();
         scroller.focus({ preventScroll: true });
-        if (drawMode === 'stroke') {
-            stroke.press(event);
-            return;
-        }
-        if (event.button === 2) {
-            follow(event, () => {}, () => {
-                stopDrawing();
-                toast('');
-            });
-            return;
-        }
-        const at = onPagePoint(surfacePoint(event));
-        const shape = shapeAt(at);
-        if (!lineFrom) {
-            if (!shape) {
-                toast('Press a shape: a line only joins two shapes. Escape stops.');
-                return;
-            }
-            lineFrom = shape;
-            paintLinePreview(at);
-            toast(`From ${shape.name}: now press the shape the line goes to. Escape stops.`);
-        }
-        const from = lineFrom;
-        follow(event, (move) => {
-            if (lineFrom === from) paintLinePreview(onPagePoint(surfacePoint(move)));
-        }, (travelled, last) => {
-            if (lineFrom !== from) return;
-            // Let go on the shape it was pressed on, the line waits for its second shape.
-            const to = shapeAt(onPagePoint(surfacePoint(travelled ? last : event)));
-            if (!to || to === from) {
-                if (shape && shape !== from) return;
-                if (travelled && !to) toast(`A line only joins two shapes: press the shape it goes to from ${from.name}. Escape stops.`);
-                return;
-            }
-            stopDrawing();
-            const line = joinWithLine(from, to);
-            if (!line) return;
-            toast(`Joined ${from.name} and ${to.name} with a line. ${LINE_ONLY}`);
-            select({ cardId: line.id });
-        });
+        stroke.press(event);
     };
     scroller.addEventListener('pointermove', (event) => {
-        if (drawMode === 'stroke') stroke.hover(event);
-        else if (drawMode && lineFrom && event.buttons === 0) paintLinePreview(onPagePoint(surfacePoint(event)));
+        if (drawMode) stroke.hover(event);
     });
-    /** The shape in front at `point` on the canvas, lines aside, its edge taken a few pixels wide. */
-    const shapeAt = (point: Point): Card | undefined =>
-        [...shownCards()].reverse().find((card) => !card.line && onRings(point, pixelRings(card), 6));
-    /**
-     * Joins the shapes `from` and `to` with a new line, laid between them,
-     * unless a line already joins them, as two shapes are joined by one
-     * line at most; answers the line, or null.
-     */
-    const joinWithLine = (from: Card, to: Card): Card | null => {
-        const joined = sheet().children.some((card) => card.line &&
-            ((card.line.from === from.id && card.line.to === to.id) || (card.line.from === to.id && card.line.to === from.id)));
-        if (joined) {
-            toast(`${from.name} and ${to.name} are already joined by a line: two shapes are joined by one line at most.`);
-            return null;
-        }
-        const line: Card = {
-            id: makeId(), name: '', x: from.x, y: from.y, rows: 1, columns: 1, corners: 4, align: DEFAULT_ALIGN, cell: null,
-            style: { ...DEFAULT_STYLE, fill: 'none', line: 'grey-2' },
-            line: { points: [[0, 0], [1, 1]], arrows: 'none', from: from.id, to: to.id }
-        };
-        routeLine(line, [...sheet().children, line]);
-        // A line lies behind every shape, as it only shows how they stand.
-        sheet().children = [line, ...sheet().children];
-        draw();
-        onChanged();
-        return line;
-    };
-    /** Joins the two chosen shapes with a line. */
-    const joinChosen = (): void => {
-        const shapes = chosenCards().filter((card) => !card.line);
-        if (shapes.length !== 2) {
-            toast('Choose two shapes to join them with a line.');
-            return;
-        }
-        if (joinWithLine(shapes[0]!, shapes[1]!)) toast(`Joined ${shapes[0]!.name} and ${shapes[1]!.name} with a line. ${LINE_ONLY}`);
-    };
 
     // ── Moving cards ─────────────────────────────────────────────────────────
     /** Why a line is not moved, turned or arranged as a shape is. */
-    const LINE_STAYS = 'A line between two shapes is not moved: it is drawn between the two shapes it joins, and follows them. To join other shapes, delete it and make a new line.';
+    const LINE_STAYS = 'A line between two shapes is not moved: it is drawn between the two shapes it joins, and follows them. To join other shapes, delete it and draw a line between them.';
     /**
      * Lays again, and draws again, every line on a shape of `standIns` (each
      * a shape as it is while being moved or stretched), so a line follows
@@ -5625,6 +5533,21 @@ export const createWorkspace = (
         if (linkRuns.length > 0) paintLinks(standIns);
         for (const line of sheet().children) {
             const own = line.line;
+            if (own?.on) {
+                // Drawn by hand, and held: it is itself changed only once the shapes are put down.
+                const now = followed(standIns.get(line.id) ?? line, cards);
+                const key = drawnKey(now);
+                const shown = surface.querySelector<HTMLElement>(`.card[data-card="${line.id}"]`);
+                if (!now.line?.on || !shown) continue;
+                if (drawn.get(line.id)?.key === key) {
+                    placeElement(shown, cardRect(now));
+                    continue;
+                }
+                const element = cardElement(now);
+                shown.replaceWith(element);
+                drawn.set(line.id, { element, key });
+                continue;
+            }
             if (!own || standIns.has(line.id)) continue;
             if (!(own.from && standIns.has(own.from)) && !(own.to && standIns.has(own.to))) continue;
             if (!routeLine(line, cards)) continue;
@@ -5646,6 +5569,8 @@ export const createWorkspace = (
         // A shape carries every shape inside it; one inside a chosen shape is not moved twice.
         const cards = withDescendants(chosen.filter((card) => !ancestorsOf(card, sheet().children).some((above) => chosen.includes(above))), sheet().children).filter((card) => !isConnector(card));
         const origins = cards.map((card) => ({ x: card.x, y: card.y }));
+        // A line moved without the shapes that hold it is let go of.
+        const loose = new Set(movedOff(cards));
         const elements = cards.map((card) => surface.querySelector<HTMLElement>(`.card[data-card="${card.id}"]`));
         for (const element of elements) element?.classList.add('is-moving');
         // No card goes past the inner trim of what it lies in, the page or the shape it is inside (one past it already may stay, or come back in).
@@ -5672,7 +5597,7 @@ export const createWorkspace = (
                     if (!element) return;
                     placeElement(element, { ...cardRect(cards[index]!), x: origins[index]!.x + shift.x, y: origins[index]!.y + shift.y });
                 });
-                followLines(new Map(cards.map((card, index) => [card.id, { ...card, x: origins[index]!.x + shift.x, y: origins[index]!.y + shift.y }])));
+                followLines(new Map(cards.map((card, index) => [card.id, { ...card, ...(loose.has(card) ? { line: { ...card.line!, on: undefined } } : {}), x: origins[index]!.x + shift.x, y: origins[index]!.y + shift.y }])));
                 return;
             }
             for (const element of elements) element?.classList.remove('is-moving');
@@ -5681,6 +5606,11 @@ export const createWorkspace = (
                 card.x = origins[index]!.x + shift.x;
                 card.y = origins[index]!.y + shift.y;
             });
+            loose.forEach(letGo);
+            if (cards.length === 1 && cards[0]!.line) {
+                putDown(cards[0]!);
+                draw();
+            }
             sizeSurface();
             paintOverlaps();
             onChanged();
@@ -5690,7 +5620,9 @@ export const createWorkspace = (
     // ── Arranging cards ──────────────────────────────────────────────────────
     /** Arranges the chosen cards; they may come to lie over others. */
     const arranged = (arrange: () => boolean): void => {
+        const was = new Map(sheet().children.map((card) => [card.id, `${card.x} ${card.y}`]));
         if (arrangeOnPage(sheet().children, arrange) === 'unchanged') return;
+        movedOff(sheet().children.filter((card) => was.get(card.id) !== `${card.x} ${card.y}`)).forEach(letGo);
         toast('');
         draw();
         onChanged();
@@ -5829,6 +5761,7 @@ export const createWorkspace = (
         if (cards.length === 0) return;
         const before = cards.map((card) => ({ x: card.x, y: card.y, rows: card.rows, columns: card.columns, path: card.path, line: card.line, symbol: card.symbol }));
         const settle = heldPerspectives(sheet().children, { cards, how });
+        const holds = turnsHolds(sheet().children, cards, how);
         if (!turnCards(cards, how, turnPlaced)) return;
         if (!cards.every((card) => rectHolds(roomOf(card), cardRect(card)))) {
             cards.forEach((card, index) => {
@@ -5842,6 +5775,8 @@ export const createWorkspace = (
             toast('Shapes stay on the page: turned, one would run past its edge.');
             return;
         }
+        holds();
+        movedOff(cards).forEach(letGo);
         settle(sheet().children);
         if (cards.length === chosen.length) toast('');
         draw();
@@ -6775,7 +6710,6 @@ export const createWorkspace = (
         const count = chosenShapes().length;
         const all = chosenMovable().length;
         const entries: MenuEntry[] = [...styleEntries(), 'separator', ...symbolEntries()];
-        if (count === 2) entries.push({ label: tr('New line'), icon: menuIcon(ICONS.drawLine), title: tr('A line between the two shapes, that shows how they stand and follows them'), run: joinChosen });
         entries.push(...alignEntries());
         // What the shapes are to the person using them: a value, or an input.
         const kinds = new Set(chosenShapes().map(inputKind));
@@ -6887,7 +6821,7 @@ export const createWorkspace = (
                     ...CORNER_CHOICES.map((corners): MenuEntry => ({ label: mark(corners, cornersName(corners)), icon: outlineIcon(corners), run: () => reshape(corners) }))
                 ]
             },
-            smoothingEntry({ shapes: () => chosenShapes().filter(canSmooth), smooth }),
+            smoothing(),
             'separator',
             { label: tr('Cut'), shortcut: 'Ctrl+X', run: () => { cutCards(); } },
             { label: tr('Copy'), shortcut: 'Ctrl+C', run: () => { copyCards(); } },
@@ -6905,7 +6839,7 @@ export const createWorkspace = (
     };
     /** What of the shape menu is not for a symbol's own shapes, which nothing is worked out in, nor a symbol placed, whose picture is its own. */
     const WORKED_OUT = /^(Conditional style|Show when|Effects|Validation|Kind|Background image|Turn over|Copy exact value|Clear contents)$/u;
-    const OWN_PICTURE = /^(Fill|Line colour|Line width|Line style|Text colour|Text size|Font|Text position|Decimal places|Digit grouping|Kind|Background image|Outline|Smoothing|Cut from the back one|Clear contents|Copy exact value|Open|New line)$/u;
+    const OWN_PICTURE = /^(Fill|Line colour|Line width|Line style|Text colour|Text size|Font|Text position|Decimal places|Digit grouping|Kind|Background image|Outline|Smoothing|Cut from the back one|Clear contents|Copy exact value|Open)$/u;
     const offered = (entries: MenuEntry[]): MenuEntry[] => {
         const placed = chosenCards().some((card) => card.symbol);
         const out = [...(editing ? [WORKED_OUT] : []), ...(placed ? [OWN_PICTURE] : [])];
@@ -6935,6 +6869,7 @@ export const createWorkspace = (
      * turned and copied by too.
      */
     const openLineMenu = (at: { x: number; y: number }): void => showPopupMenu(at, tr('Line'), lineMenuEntries(), scroller);
+    const smoothing = (): MenuEntry => smoothingEntry({ shapes: () => chosenCards().filter(canSmooth), smooth });
     const lineMenuEntries = (): MenuEntry[] => {
         const count = chosenCards().length;
         const lineStyle = new Set([tr('Line colour'), tr('Line width'), tr('Line style')]);
@@ -6944,7 +6879,7 @@ export const createWorkspace = (
         if (free < count) entries.push(...drawingEntries().filter(arrows));
         else {
             // Lines drawn free are arranged, turned, grouped and copied as shapes are.
-            entries.push(...drawingEntries().filter(arrows), 'separator', ...symbolEntries(), ...alignEntries(), orderEntry(), ...drawingEntries().filter((entry) => !arrows(entry)), 'separator',
+            entries.push(...drawingEntries().filter(arrows), smoothing(), 'separator', ...symbolEntries(), ...alignEntries(), orderEntry(), ...drawingEntries().filter((entry) => !arrows(entry)), 'separator',
                 { label: tr('Cut'), shortcut: 'Ctrl+X', run: () => { cutCards(); } },
                 { label: tr('Copy'), shortcut: 'Ctrl+C', run: () => { copyCards(); } },
                 { label: count === 1 ? tr('Duplicate line') : tr('Duplicate {n} lines', { n: count }), shortcut: 'Ctrl+D', run: duplicate });
@@ -6954,34 +6889,21 @@ export const createWorkspace = (
     };
 
     /**
-     * The right-click menu of the empty canvas: undo and redo, then a new
-     * shape of each outline, made where the menu was opened, as a drawing
-     * program's tools make one where they are used.
+     * The right-click menu of the empty canvas: what is made
+     * there, by a line drawn or a symbol placed, what the sheet shows, and
+     * undo and redo.
      */
-    const openNewShapeMenu = (at: { x: number; y: number }): void => {
+    const openCanvasMenu = (at: { x: number; y: number }): void => {
         const box = surface.getBoundingClientRect();
-        showPopupMenu(at, tr('New shape'), canvasMenuEntries({ x: (at.x - box.left) / zoom, y: (at.y - box.top) / zoom }), scroller);
+        showPopupMenu(at, tr('Canvas'), canvasMenuEntries({ x: (at.x - box.left) / zoom, y: (at.y - box.top) / zoom }), scroller);
     };
-    /** The empty canvas's menu items, a new shape made at `point` (on the canvas, unzoomed). */
+    /** The empty canvas's menu items, a symbol placed at `point` (on the canvas, unzoomed). */
     const canvasMenuEntries = (point: { x: number; y: number }): MenuEntry[] => {
-        const make = (corners: number): void => {
-            const card = newCardAt(sheet().children, makeId(), point, corners, bookCards(sheets), sheetNames(sheets), Math.random, (name) => rules.reserved(name, sheet()), gridAt());
-            if (!card) return;
-            const into = openShape();
-            if (!rectHolds(into ? innerTrim(cardRect(into)) : area(), cardRect(card))) {
-                toast(into ? `There is no room for a new shape there: it would run past ${into.name}'s edge.` : 'There is no room for a new shape there: it would run past the page\'s edge.');
-                return;
-            }
-            if (into) card.parent = into.id;
-            placeNew(card);
-        };
-        // Beside the page, on the canvas, no shape can be made: only undo and redo.
+        // Beside the page, on the canvas, nothing can be made: only undo and redo.
         const onPage = rectHolds(area(), { ...point, width: 0, height: 0 });
         return [
-            ...(onPage ? newShapeEntries(make) : []),
             ...(onPage ? [
-                { label: tr('New line'), icon: menuIcon(ICONS.drawLine), title: tr('Press one shape, then another: a line joins them'), run: () => startDrawing('join') },
-                { label: tr('Draw a line'), icon: menuIcon(ICONS.stroke), title: tr('Drag to draw in one stroke, or click point by point; ended back at its start, it closes into a shape'), run: () => startDrawing('stroke') },
+                { label: tr('Draw a line'), icon: menuIcon(ICONS.stroke), title: tr('Drag to draw in one stroke, or click point by point; ended back at its start, it closes into a shape'), run: () => startDrawing() },
                 ...(editing ? [] : [symbols.length > 0 ? { label: tr('Place a symbol'), icon: menuIcon(ICONS.symbol), side: symbolList(point) }
                     : { label: tr('Place a symbol'), icon: menuIcon(ICONS.symbol), disabled: true, title: tr('No symbol yet: choose shapes, then Register as symbol… in their menu') }]),
                 'separator' as const
@@ -7019,7 +6941,7 @@ export const createWorkspace = (
     }
     /**
      * Switches between the dev mode and the ops mode (U-03): what is chosen
-     * together is let go and New line stops, and the workbook keeps the mode
+     * together is let go and Draw a line stops, and the workbook keeps the mode
      * it was left in, so a finished workbook opens ready to use.
      */
     function setUsing(on: boolean): void {
@@ -7138,15 +7060,6 @@ export const createWorkspace = (
         draw();
         saveSession();
     };
-    /**
-     * The one way a shape is made: New shape, then a circle, a triangle or
-     * a rectangle, from which every other form is made: its count of corners
-     * and how smooth they are changed in the shape menu, or drawn by hand.
-     */
-    const newShapeEntries = (make: (corners: number) => void): MenuEntry[] => [
-        { label: tr('New shape'), side: NEW_SHAPE_CORNERS.map((corners): MenuEntry => ({ label: cornersName(corners), icon: outlineIcon(corners), run: () => make(corners) })) }
-    ];
-
     // ── Undo and redo ────────────────────────────────────────────────────────
     /**
      * Puts the workbook back as `state` holds it, showing the first sheet the
@@ -8383,8 +8296,7 @@ export const createWorkspace = (
      * as far as the page allows.
      */
     const placeTable = (rows: string[][], point: { x: number; y: number }, filename: string): void => {
-        const card = newCardAt([], makeId(), point, 4, bookCards(sheets), sheetNames(sheets), Math.random, (name) => rules.reserved(name, sheet()), gridAt());
-        if (!card) return;
+        const card = newCardAt(makeId(), point, bookCards(sheets), sheetNames(sheets), Math.random, (name) => rules.reserved(name, sheet()), gridAt());
         const { across, down } = tableFit(card, rows);
         if (across < 1 || down < 1) {
             toast('There is no room for the table there: it would run past the page\'s edge.');
@@ -8402,8 +8314,7 @@ export const createWorkspace = (
      * proportions, unless it would run past the page.
      */
     const placeImage = (image: Omit<CardImage, 'fit'>, point: { x: number; y: number } | null): void => {
-        const card = newCardAt([], makeId(), point ?? { x: SQUARE * 2, y: SQUARE * 2 }, 4, bookCards(sheets), sheetNames(sheets), Math.random, (name) => rules.reserved(name, sheet()), gridAt());
-        if (!card) return;
+        const card = newCardAt(makeId(), point ?? { x: SQUARE * 2, y: SQUARE * 2 }, bookCards(sheets), sheetNames(sheets), Math.random, (name) => rules.reserved(name, sheet()), gridAt());
         Object.assign(card, imageCardSize(image.width, image.height));
         card.image = { ...image, fit: 'stretch' };
         if (!rectHolds(area(), cardRect(card))) {

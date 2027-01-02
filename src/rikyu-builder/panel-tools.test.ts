@@ -7,8 +7,7 @@ import { laySections, spreadItems } from './panel-tools';
 
 const run = (): void => {};
 const canvas: MenuEntry[] = [
-    { label: 'New shape', side: [{ label: '1 corner', run }, { label: '3 corners', run }, { label: '4 corners', run }] },
-    { label: 'New line', run },
+    { label: 'Draw a line', run },
     'separator',
     { label: 'Turn Sheet1 over', run },
     { label: 'Show names ✓', run },
@@ -23,7 +22,8 @@ const canvas: MenuEntry[] = [
 
 describe('the panel\'s back', () => {
     it('lays a short side menu of commands out item by item', () => {
-        expect(spreadItems(canvas).map((item) => item.label).slice(0, 4)).toEqual(['1 corner', '3 corners', '4 corners', 'New line']);
+        const order: MenuEntry = { label: 'Order', side: [{ label: 'Bring to front', run }, { label: 'Send to back', run }] };
+        expect(spreadItems([order, ...canvas]).map((item) => item.label).slice(0, 3)).toEqual(['Bring to front', 'Send to back', 'Draw a line']);
     });
 
     it('keeps every slot in the dev mode, greyed where nothing chosen offers it', () => {

@@ -1,13 +1,14 @@
 // Draw a line (SPECIFICATION.md, Sheet): takes the presses that draw a line
 // by hand, a drag in one stroke or a click for each point, and shows it as
-// it is drawn, its start marked where ending it would close it into a shape.
+// it is drawn, its start marked where ending it would close it into a shape,
+// and its ends where a shape would hold them.
 // What a stroke becomes is stroke.ts's to say; what is made of it, the
 // workspace's.
 
-import type { Rect } from './card-model';
+import { snapToGrid, type Rect } from './card-model';
 import type { Point } from './drawing';
 import { straightClick, straightStroke, type StraightOptions, type StraightStroke } from './straight-stroke';
-import { CLOSE_REACH, clickStroke, closesRound, strokeFigure, TREMOR, withinRoom, type StrokeFigure } from './stroke';
+import { CLOSE_REACH, clickStroke, closesRound, simplifyStroke, strokeFigure, TREMOR, withinRoom, type StrokeFigure } from './stroke';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** How far, in pixels of the screen, a press goes before it is a drag. */
@@ -25,6 +26,8 @@ export interface StrokeHost {
     readonly grid: () => { readonly x: number; readonly y: number };
     /** How large the page is drawn: the reach of a close is the screen's, not the page's. */
     readonly zoom: () => number;
+    /** Where the ends of a line through `points` would be taken onto shapes. */
+    readonly joins: (points: readonly Point[]) => readonly Point[];
     /** Whether the stroke is held straight without Shift. */
     readonly straight: () => boolean;
     /** The stroke ended, at `at` in the events' time: what it makes, or null for one too short to see. */
@@ -54,6 +57,9 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
     const held = (event: PointerEvent): boolean => event.shiftKey || host.straight();
     const options = (): StraightOptions => ({ grid: host.grid(), room: host.room(), scale: 1 / host.zoom() });
     const reach = (): number => CLOSE_REACH / host.zoom();
+    const tremor = (): number => TREMOR * Math.min(1, 1 / host.zoom());
+    /** Where a click at `at` lays a point: on the grid. */
+    const laid = ([x, y]: Point): Point => [snapToGrid(x, host.grid().x), snapToGrid(y, host.grid().y)];
     const pointAt = (event: PointerEvent): Point => withinRoom(host.pointOf(event), host.room());
 
     const paint = (pointer?: Point): void => {
@@ -66,7 +72,7 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
             preview = document.createElementNS(SVG_NS, 'svg');
             preview.setAttribute('class', 'canvas-stroke');
             preview.setAttribute('aria-hidden', 'true');
-            preview.append(document.createElementNS(SVG_NS, 'polyline'), document.createElementNS(SVG_NS, 'circle'));
+            preview.append(document.createElementNS(SVG_NS, 'polyline'), document.createElementNS(SVG_NS, 'circle'), document.createElementNS(SVG_NS, 'g'));
         }
         const shown = pointer ? [...points, pointer] : points;
         const [line, mark] = [preview.children[0]!, preview.children[1]!];
@@ -74,7 +80,13 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
         mark.setAttribute('cx', String(start[0]));
         mark.setAttribute('cy', String(start[1]));
         mark.setAttribute('r', String(reach() / 2));
-        preview.classList.toggle('is-closing', closesRound(shown, reach()));
+        const closing = closesRound(shown, reach());
+        preview.classList.toggle('is-closing', closing);
+        preview.children[2]!.replaceChildren(...(closing ? [] : host.joins(simplifyStroke(pointer && !letGo ? [...points, laid(pointer)] : shown, tremor()))).map(([x, y]) => {
+            const join = document.createElementNS(SVG_NS, 'circle');
+            for (const [name, at] of [['cx', x], ['cy', y], ['r', reach() / 2]] as const) join.setAttribute(name, String(at));
+            return join;
+        }));
         if (!preview.isConnected) host.surface.append(preview);
     };
     const clear = (): void => {
@@ -84,7 +96,7 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
         preview?.remove();
     };
     const finish = (at: number): void => {
-        const figure = strokeFigure(points, { grid: host.grid(), room: host.room(), reach: reach(), tolerance: TREMOR * Math.min(1, 1 / host.zoom()) });
+        const figure = strokeFigure(points, { grid: host.grid(), room: host.room(), reach: reach(), tolerance: tremor() });
         clear();
         host.ended(figure, at);
     };

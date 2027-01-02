@@ -68,7 +68,6 @@ const JA: Readonly<Record<string, string>> = {
     Menu: 'メニュー',
     Shape: 'シェイプ',
     Line: '線',
-    'New shape': '新しいシェイプ',
     Ops: '運用',
     Zoom: '表示の大きさ',
     Open: '開く',
@@ -147,7 +146,6 @@ const JA: Readonly<Record<string, string>> = {
     'Bottom right': '右下',
 
     // Arranging.
-    'New line': '新しい線',
     Pen: 'ペン',
     'Draws lines until it is turned off: back at its start, a line closes into a shape': 'オフにするまで線を引けます。始点に戻ると、線が閉じて図形になります',
     'Straight lines': '角度を固定',
@@ -181,7 +179,6 @@ const JA: Readonly<Record<string, string>> = {
     'Symbol {name}': 'シンボル {name}',
     'The original of {name}: what is changed here changes wherever it is placed': '{name} の元の絵です。ここで直すと、置いた先がすべて変わります',
     'Back to the sheet': 'シートに戻る',
-    'A line between the two shapes, that shows how they stand and follows them': '2 つのシェイプを線でつなぎます。線は両者の関係を示し、動けばついていきます',
     'Align shapes': '整列',
     'Left edges': '左揃え',
     Centres: '左右中央揃え',
@@ -220,11 +217,11 @@ const JA: Readonly<Record<string, string>> = {
     Outline: '外形',
     '1 corner': '角 1 個',
     '{n} corners': '角 {n} 個',
-    '3 corners': '角 3 個',
-    '4 corners': '角 4 個',
     Smoothing: '平滑化',
     Circle: '円',
+    Straight: 'まっすぐ',
     'An ellipse is as smooth as a shape can be': '楕円は、これ以上なめらかになりません',
+    'From the line as it was drawn to a straight one; the line is kept, so it can always be taken back': '描いたままの線からまっすぐな線まで。元の線は残るので、いつでも戻せます',
     'From the outline as it was drawn to a circle; the outline is kept, so it can always be taken back': '描いたままの形から円まで。元の形は残るので、いつでも戻せます',
 
     // What a shape does.
@@ -306,7 +303,6 @@ const JA: Readonly<Record<string, string>> = {
     'The List of options is empty': '選択肢のリストが空です',
 
     // The canvas.
-    'Press one shape, then another: a line joins them': 'シェイプを 1 つ押し、続けて別のシェイプを押すと、線でつながります',
     'Turn {name} over': '{name} を裏返す',
     'Show names': '名前を表示',
     'Shows each shape\'s name outside its top-left corner, printed while shown': '各シェイプの名前を左上の角の外に表示します。表示中は印刷にも出ます',
@@ -361,6 +357,7 @@ const JA: Readonly<Record<string, string>> = {
     Arrange: '配置',
     Style: 'スタイル',
     Sheet: 'シート',
+    Canvas: 'キャンバス',
     Duplicate: '複製',
     Delete: '削除',
     'Space across': '左右に等間隔',

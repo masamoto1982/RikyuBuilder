@@ -15,6 +15,12 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.14
+
+- **breaking** Sheet, making and joining — New line and New shape (1, 3 and 4 corners) are gone: shapes are made and joined by lines drawn by hand. Lines between shapes in existing workbooks open and follow their shapes as they did; none is made any more. (2027-01-02)
+- **breaking** Sheet, free lines — An end drawn, or dropped, within 10 pixels of a shape's outline is held by it and follows it, moved, stretched or turned; further off it stays free. A line between two shapes is copied, cut and deleted with both. Lines already drawn are held by none until they are moved. (2027-01-02)
+- **compatible** Sheet, free lines — Smoothing smooths a line, its ends staying where they are, until it is straight. (2027-01-02)
+
 ## 1.0.0-beta.13
 
 - **compatible** Sheet, perspective — The lines to the vanishing points are very faint and of one strength, in the shape and out of it, and the chosen shape's run on to the point. While its perspective is shown, the other shapes blur, as those not connected with a chosen shape do; also while a line is drawn by it. On screen only. (2027-01-02)

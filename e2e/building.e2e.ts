@@ -7,9 +7,9 @@ import { expect, shape, test } from './app';
 
 const PRICES = { name: 'Sheet1', shapes: [shape('kazu', 80, 80, '3'), shape('tanka', 80, 160, '120'), shape('kei', 80, 240, 'kazu tanka MUL')] };
 
-test('a shape made from the Tools takes a value, and a formula reads it', async ({ app }) => {
+test('a shape drawn takes a value, and a formula reads it', async ({ app }) => {
     await app.openWith({ name: 'Sheet1', shapes: [shape('kei', 80, 80)] });
-    await app.tool('4 corners');
+    await app.drawBox(400, 80, 16, 6);
     const made = (await app.order()).find((name) => name !== 'kei')!;
     await app.write(made, '21');
     await expect(app.shown(made)).toHaveText('21');
