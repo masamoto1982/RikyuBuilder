@@ -237,6 +237,8 @@ test.describe('with a finger', () => {
         await app.openWith(BLANK);
         await app.startDrawing();
         const before = await app.at(0, 0);
+        // Draw was pressed in the panel, under the canvas: the page comes back in sight.
+        expect(before[1]).toBeGreaterThan(0);
         const session = await page.context().newCDPSession(page);
         const points: [number, number][] = [];
         for (const [x, y] of round(180, 200, 80, 0.6)) points.push(await app.at(x, y));

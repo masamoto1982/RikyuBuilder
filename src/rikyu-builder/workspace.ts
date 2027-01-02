@@ -5469,6 +5469,8 @@ export const createWorkspace = (
     const startDrawing = (): void => {
         if (flipped) flip(false);
         scroller.focus({ preventScroll: true });
+        // On a phone, pressed in the panel under the canvas, the page to draw on comes back in sight.
+        workspaceAreas.scrollTop = 0;
         if (penOn) return;
         editor?.blur();
         noteDrawnOver();
@@ -5480,8 +5482,6 @@ export const createWorkspace = (
         root.classList.add('is-drawing');
         perspectives.paint();
         toast('Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape; ended near a shape, it holds on to it. Shift holds it straight. Select, or Escape, stops.');
-        // On a phone, begun from the panel under the canvas, the page to draw on comes back in sight.
-        if (canvasArea.getBoundingClientRect().bottom < workspaceAreas.getBoundingClientRect().top + 8 * SQUARE) workspaceAreas.scrollTop = 0;
     };
     const stopDrawing = (): void => {
         drawMode = false;
