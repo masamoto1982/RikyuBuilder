@@ -53,6 +53,45 @@ test('each screen is shown the sheets for it, and turning it keeps the place', a
     await expect(app.sheetsInSight).toHaveText('2–3/3');
 });
 
+test('one workbook holds the pages for a computer and for a phone held either way, each shown its own', async ({ app, page }) => {
+    await page.addInitScript(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    const sheet = (name: string, high: boolean, presentOn: SheetOf['presentOn'], presentSize: SheetOf['presentSize']): SheetOf => ({ name, high, presentOn, presentSize, shapes: [shape(`${name}no`, 80, 80, '1')] });
+    await app.openWith(
+        ...['hon1', 'hon2', 'hon3'].map((name) => sheet(name, true, 'wide', 'large')),
+        ...['tate1', 'tate2'].map((name) => sheet(name, true, 'high', 'small')),
+        ...['yoko1', 'yoko2', 'yoko3', 'yoko4'].map((name) => sheet(name, false, 'wide', 'small'))
+    );
+    await app.tool('Present');
+    await expect(app.sheetShown).toHaveText('hon1');
+    await expect(app.sheetsInSight).toHaveText('1/3');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(app.sheetShown).toHaveText(/tate1$/u);
+    await expect(app.sheetsInSight).toHaveText('1/2');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(app.sheetShown).toHaveText(/yoko1$/u);
+    await expect(app.sheetsInSight).toHaveText('1/4');
+    // Made larger and not turned, it shows those for its size, as far through.
+    for (let n = 0; n < 3; n += 1) await page.keyboard.press('PageDown');
+    await expect(app.sheetsInSight).toHaveText('4/4');
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await expect(app.sheetsInSight).toHaveText('2–3/3');
+});
+
+test('the size of screen a sheet is for is chosen on its back, and the workbook keeps it', async ({ app, page }) => {
+    await app.openWith(...sheets(false));
+    await app.tool('Turn sheet over');
+    const sizes = page.getByRole('group', { name: 'Screen size' });
+    await expect(sizes.getByRole('button', { name: 'Any size' })).toHaveAttribute('aria-pressed', 'true');
+    await sizes.getByRole('button', { name: 'Small' }).click();
+    await expect(sizes.getByRole('button', { name: 'Small' })).toHaveAttribute('aria-pressed', 'true');
+    await app.kept((workbook) => workbook.includes('"presentSize":"small"'));
+    await page.getByRole('button', { name: 'Turn back over' }).click();
+    await app.tool('Present');
+    await expect(app.sheetShown).toHaveText('migi');
+    await expect(app.sheetsInSight).toHaveText('1/2');
+});
+
 test('a sheet kept from being presented on its back is left out, and the workbook keeps it', async ({ app, page }) => {
     await app.openWith(...sheets(false));
     await app.tool('Turn sheet over');

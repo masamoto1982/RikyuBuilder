@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.18
+
+- **compatible** The app, sheets — Screen size, beside Present on, presents a sheet on large screens or small ones alone, small being 600 pixels or less on the shorter side; so one workbook holds the pages for a computer and for a phone held either way. (2027-01-02)
+
 ## 1.0.0-beta.17
 
 - **breaking** Sheet, lines — The line colour, width and style and the fill chosen while the Pen is on are what it draws with next, until it is turned off; each line began again from a new one's. (2027-01-02)

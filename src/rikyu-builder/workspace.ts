@@ -13,7 +13,7 @@
 
 import { isGuestError, type GuestCatalog, type GuestExamples, type GuestLanguage, type GuestValue, type Notation } from './guest-language';
 import { anyFacing, layOut, openingOn, turnView, type Reading, type SheetSpread, type SheetView } from './page-turning';
-import { presentedSheets, presentKey, standInFor, wayToward, wholeScreen } from './presenting';
+import { presentedSheets, presentKey, screenOf, standInFor, wayToward, WIDE_SCREEN, wholeScreen, type Screen } from './presenting';
 import { sheetNeighbours } from './sheet-neighbours';
 import { edgesOf, swiped, wheelTurning, type PageEdges } from './turn-gestures';
 import { composing, el, keepInWindow, readDeviceSetting, SVG_NS, writeDeviceSetting } from './dom';
@@ -60,6 +60,7 @@ import {
     INNER_TRIM,
     type Orientation,
     type PresentOn,
+    type PresentSize,
     cssColor,
     DEFAULT_ALIGN,
     DEFAULT_STYLE,
@@ -2019,16 +2020,16 @@ export const createWorkspace = (
     /** How the sheets are gone through now: every one, or, presented, those presented, two facing each other alike in both. */
     const reading = (): Reading => ({
         order: presenting ? presentedNow() : sheets.map((_, index) => index),
-        book: presentedNow(false),
+        book: presentedNow(WIDE_SCREEN),
         standing: sheets.map(orientationOf),
         alone: showsAlone()
     });
-    /** Whether the canvas, all of the screen while the sheets are presented, stands high. */
-    const screenHigh = (): boolean => scroller.clientHeight > scroller.clientWidth;
+    /** The canvas as a screen, which it is all of while the sheets are presented. */
+    const screenNow = (): Screen => screenOf(scroller.clientWidth, scroller.clientHeight);
     /** The places of the sheets presented on the screen as it stands. */
-    const presentedNow = (high = screenHigh()): number[] => presentedSheets(sheets.map((each) => each.presentOn), high);
+    const presentedNow = (screen = screenNow()): number[] => presentedSheets(sheets, screen);
     /** Whether two sheets are never shown together: on a phone, and, presented, on a screen standing high. */
-    const showsAlone = (): boolean => isNarrow() || (presenting && screenHigh());
+    const showsAlone = (): boolean => isNarrow() || (presenting && screenNow().high);
     const showsNeighbours = (): boolean => !flipped && !editing && !openShape() && !isNarrow();
     const sheetsInSight = (): SheetSpread => {
         const now = reading();
@@ -2078,16 +2079,15 @@ export const createWorkspace = (
         let seenWidth = -1;
         let seenHeight = -1;
         let seenNarrow = showsAlone();
-        let seenHigh = screenHigh();
+        let seenScreen = screenNow();
         new ResizeObserver(() => {
             if ((scroller.clientWidth === seenWidth && scroller.clientHeight === seenHeight) || sheets.length === 0) return;
             seenWidth = scroller.clientWidth;
             seenHeight = scroller.clientHeight;
-            // Turned while the sheets are presented, the screen shows those for it, as far through as it was.
-            if (screenHigh() !== seenHigh) {
-                seenHigh = !seenHigh;
-                if (presenting) showSheetAt(standInFor(active, presentedNow(!seenHigh), presentedNow()));
-            }
+            // Turned, or made larger or smaller, while the sheets are presented, the screen shows those for it, as far through as it was.
+            const was = seenScreen;
+            seenScreen = screenNow();
+            if (presenting && (was.high !== seenScreen.high || was.small !== seenScreen.small)) showSheetAt(standInFor(active, presentedNow(was), presentedNow()));
             // Grown past a phone's width, or shrunk to it, the canvas shows the sheets beside, or no longer does.
             if (showsAlone() !== seenNarrow) {
                 seenNarrow = !seenNarrow;
@@ -7005,7 +7005,7 @@ export const createWorkspace = (
                 layerEntry(tr('Show perspective'), tr('The lines to the shapes\' vanishing points, on screen only, never printed'), showPerspective, (on) => { showPerspective = on; draw(); saveSession(); })
             ] : []),
             // Which side a book is bound on is asked only where two sheets face each other.
-            ...(rightBound || anyFacing(presentedNow(false), sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('Of two sheets facing each other the first is at the right, as in a book written down the page; printed the same'), run: () => setRightBound(!rightBound) }] : []),
+            ...(rightBound || anyFacing(presentedNow(WIDE_SCREEN), sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('Of two sheets facing each other the first is at the right, as in a book written down the page; printed the same'), run: () => setRightBound(!rightBound) }] : []),
             presentEntry(),
             { label: tr('Ops mode'), shortcut: 'Ctrl+E', title: tr('Shapes are used and typed into, never moved, and choosing one blurs nothing'), run: () => setUsing(true) },
             ...(sheets.length > 1 ? [{ label: tr('Go to sheet'), side: sheetEntries() } as MenuEntry] : []),
@@ -8050,6 +8050,15 @@ export const createWorkspace = (
         });
         const presented = isSheet && sheets.length > 1
             ? setting('Present on', presentOn('Any', undefined), presentOn('Wide', 'wide'), presentOn('High', 'high'), presentOn('Never', 'never')) : null;
+        const presentSize = (label: string, size: PresentSize | undefined): HTMLButtonElement => choice(label, shown.presentSize === size, () => {
+            if (shown.presentSize === size) return;
+            if (size) shown.presentSize = size;
+            else delete shown.presentSize;
+            draw();
+            onChanged();
+        });
+        const sized = presented ? setting('Screen size', presentSize('Any size', undefined), presentSize('Large', 'large'), presentSize('Small', 'small')) : null;
+        if (sized) sized.title = 'How large a screen Present shows this sheet on: a computer\'s or a tablet\'s, a phone\'s however it is held, or any';
         if (presented) presented.title = 'Which screens Present shows this sheet on: one lying wide, as a computer\'s, one standing high, as a phone\'s, any or none';
         // Each sheet's own language, chosen on its back: sheets of one workbook may be written in different ones.
         const tongues: HTMLButtonElement[] = [];
@@ -8141,7 +8150,7 @@ export const createWorkspace = (
             ? sheets.length > 1 ? holdToDelete() : el('span', 'sheet-back-spacer')
             : holdToDelete(shown));
         const settings = el('div', 'sheet-back-settings');
-        settings.append(name, standing, ...(presented ? [presented] : []), written, ...(shared ? [shared] : []), ...(credit ? [credit] : []), actions);
+        settings.append(name, standing, ...(presented && sized ? [presented, sized] : []), written, ...(shared ? [shared] : []), ...(credit ? [credit] : []), actions);
         back.append(bar, settings);
         return back;
     }

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { openingOn, turnView } from './page-turning';
-import { presentedSheets, presentKey, standInFor, wayToward } from './presenting';
+import { presentedSheets, presentKey, screenOf, standInFor, wayToward, WIDE_SCREEN, type PresentedOn } from './presenting';
 
 describe('presenting the sheets', () => {
     it('reads its keys, and no other', () => {
@@ -21,15 +21,38 @@ describe('presenting the sheets', () => {
 
 describe('which sheets are presented', () => {
     // A script, a book of three pages for a wide screen, and two for a phone.
-    const on = ['never', 'wide', 'wide', 'wide', 'high', 'high', undefined] as const;
+    const on = (['never', 'wide', 'wide', 'wide', 'high', 'high', undefined] as const).map((presentOn): PresentedOn => (presentOn ? { presentOn } : {}));
+    const HIGH = { high: true, small: false };
 
     it('are those for the screen, and those for any', () => {
-        expect(presentedSheets(on, false)).toEqual([1, 2, 3, 6]);
-        expect(presentedSheets(on, true)).toEqual([4, 5, 6]);
+        // Said of no size, they are the same on a large screen and a small one.
+        for (const small of [false, true]) {
+            expect(presentedSheets(on, { high: false, small })).toEqual([1, 2, 3, 6]);
+            expect(presentedSheets(on, { high: true, small })).toEqual([4, 5, 6]);
+        }
     });
 
     it('are every one, where none is for the screen', () => {
-        expect(presentedSheets(['never', 'wide'], true)).toEqual([0, 1]);
+        expect(presentedSheets([{ presentOn: 'never' }, { presentOn: 'wide' }], HIGH)).toEqual([0, 1]);
+    });
+
+    it('are those for its size too: one workbook laid out for a computer, and a phone held either way', () => {
+        const sheets: PresentedOn[] = [{ presentOn: 'wide', presentSize: 'large' }, { presentOn: 'high' }, { presentOn: 'wide', presentSize: 'small' }, { presentSize: 'large' }, {}, { presentOn: 'never', presentSize: 'small' }];
+        expect([[1400, 1000], [390, 844], [844, 390]].map(([width, height]) => presentedSheets(sheets, screenOf(width!, height!)))).toEqual([[0, 3, 4], [1, 4], [2, 4]]);
+    });
+
+    it('are those for its way up, where none is for its size', () => {
+        const sheets: PresentedOn[] = [{ presentOn: 'wide', presentSize: 'large' }, { presentOn: 'high', presentSize: 'large' }, { presentOn: 'never', presentSize: 'small' }];
+        expect(presentedSheets(sheets, screenOf(844, 390))).toEqual([0]);
+        expect(presentedSheets(sheets, screenOf(390, 844))).toEqual([1]);
+        expect(presentedSheets(sheets.slice(1), WIDE_SCREEN)).toEqual([0, 1]);
+    });
+
+    it('call a screen small by its shorter side, 600 pixels or less', () => {
+        expect(screenOf(600, 900)).toEqual({ high: true, small: true });
+        expect(screenOf(900, 600)).toEqual({ high: false, small: true });
+        expect(screenOf(601, 900)).toEqual({ high: true, small: false });
+        expect(screenOf(900, 900)).toEqual(WIDE_SCREEN);
     });
 
     it('are bound as a book of their own, whatever stands high before them', () => {

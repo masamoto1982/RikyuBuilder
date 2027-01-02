@@ -24,6 +24,7 @@ export interface SheetOf {
     /** Whether its page stands high rather than wide. */
     readonly high?: boolean;
     readonly presentOn?: 'wide' | 'high' | 'never';
+    readonly presentSize?: 'large' | 'small';
     readonly shapes: readonly Shape[];
 }
 
@@ -45,8 +46,8 @@ export const workbookFile = (sheets: readonly SheetOf[], symbols: readonly unkno
         grid: SQUARE,
         book: {
             ...(symbols.length > 0 ? { symbols } : {}),
-            children: sheets.map(({ name, language, high, presentOn, shapes }) => ({
-                name, rows: high ? 138 : 98, columns: high ? 98 : 138, ...(language ? { language } : {}), ...(presentOn ? { presentOn } : {}),
+            children: sheets.map(({ name, language, high, presentOn, presentSize, shapes }) => ({
+                name, rows: high ? 138 : 98, columns: high ? 98 : 138, ...(language ? { language } : {}), ...(presentOn ? { presentOn } : {}), ...(presentSize ? { presentSize } : {}),
                 children: shapes.map((each) => ({ rows: 6, columns: 16, corners: 4, cell: null, ...each }))
             }))
         },
