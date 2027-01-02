@@ -1,6 +1,6 @@
 # Rikyu Builder specification
 
-Specification version: **1.0.0-beta.16** (what changed in each version is in
+Specification version: **1.0.0-beta.17** (what changed in each version is in
 `spec/CHANGELOG.md`).
 
 Status: canonical for Rikyu Builder, the app of placeable formulas. Rikyu
