@@ -92,6 +92,14 @@ test('a press held, then moved, chooses several, and taps add and take out', asy
     await expect(app.chosen).toHaveCount(2);
 });
 
+test('Draw pressed with a finger lays no note over the page', async ({ app, page }) => {
+    await app.openWith(SHEET);
+    await page.getByRole('button', { name: /^Turn over: brush/u }).tap();
+    await page.getByRole('button', { name: /^Draw/u }).tap();
+    await expect(app.selectButton).toBeVisible();
+    await expect(app.toast).toBeEmpty();
+});
+
 test('no tooltip opens under a finger, no item of a menu looks chosen, and a toast is one line', async ({ app, page }) => {
     await app.openWith(SHEET);
     await expect(app.toast).not.toBeEmpty();
