@@ -1768,7 +1768,7 @@ body[data-page="sheet"] .container {
     display: none;
 }
 
-/* Select and Draw, one of them always pressed, at the canvas's start, on the line the sheet's place stands on. */
+/* Select, seen while lines are drawn, at the canvas's start, on the line the sheet's place stands on. */
 .canvas-pen {
     position: absolute;
     top: calc(2 * var(--space-md) - 1.25rem);
@@ -1804,15 +1804,10 @@ body[data-page="sheet"] .container {
                 display: none;
             }
         }
-
-        &[aria-pressed='true'], &[aria-pressed='true']:hover {
-            background: var(--color-primary);
-            color: var(--color-white);
-        }
     }
 }
 
-.workspace.is-using .canvas-pen {
+.canvas-pen[hidden], .workspace.is-using .canvas-pen {
     display: none;
 }
 
@@ -2440,12 +2435,10 @@ body[data-page="sheet"] .container {
     }
 }
 
-/* The panel's front, the paper: the way between projects, at most half of
-   what the panel holds and scrolled within it, over what the sheets are set to. */
+/* The panel's front: the way between projects, the list filling it. */
 .panel-projects {
-    flex: 0 1 auto;
+    flex: 1;
     min-height: 0;
-    margin-bottom: var(--space-xs);
     display: flex;
     flex-direction: column;
 
@@ -2454,21 +2447,10 @@ body[data-page="sheet"] .container {
     }
 }
 
-.panel-projects-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 calc(var(--inner-trim) - var(--mark-slack)) 0 var(--inner-trim);
-
-    & > .tool-heading {
-        margin: 0;
-    }
-}
-
 /* The projects stand under the heading as its items, set in from it. */
 .project-list {
     flex: 1;
-    min-height: calc(5 * var(--square));
+    min-height: 0;
     overflow-y: auto;
     margin: 0;
     padding: 0 calc(var(--inner-trim) - var(--mark-slack)) var(--space-xs) calc(var(--inner-trim) + var(--space-md));
@@ -2609,10 +2591,10 @@ body[data-page="sheet"] .container {
     }
 }
 
-/* The brush, and under the projects the paper: the Sheet's right-click menus laid out as buttons, in sections
+/* The back, the brush: the Sheet's right-click menus laid out as buttons, in sections
    as a drawing program's tool bars are, each under its small heading. */
 .panel-tools {
-    flex: 1 1 50%;
+    flex: 1;
     min-height: 0;
     overflow-y: auto;
     padding: 0 calc(var(--inner-trim) - var(--mark-slack)) var(--space-xs) var(--inner-trim);

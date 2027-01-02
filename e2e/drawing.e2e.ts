@@ -116,8 +116,8 @@ test('a free line is moved, stretched, turned, copied, grouped and deleted as a 
 test('while drawing, line after line is drawn, over a shape too; stopped, a drag moves it again', async ({ app, page }) => {
     await app.openWith({ name: 'Sheet1', shapes: [shape('koma', 160, 160, undefined, { rows: 40, columns: 60 })] });
     const was = await app.box('koma');
-    await app.drawButton.click();
-    await expect(app.drawButton).toHaveAttribute('aria-pressed', 'true');
+    await app.startDrawing();
+    await expect(app.selectButton).toBeVisible();
     await app.stroke([[200, 200], [300, 240], [400, 200]]);
     await app.stroke([[200, 300], [300, 340], [400, 300]]);
     await expect(app.freeLines).toHaveCount(2);
@@ -127,9 +127,9 @@ test('while drawing, line after line is drawn, over a shape too; stopped, a drag
     await expect(app.freeLines).toHaveCount(1);
     await app.clickPoints([[200, 400], [300, 400]]);
     await page.keyboard.press('Escape');
-    await expect(app.drawButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(app.selectButton).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(app.drawButton).toHaveAttribute('aria-pressed', 'false');
+    await expect(app.selectButton).toBeHidden();
     await expect(app.freeLines).toHaveCount(1);
     await app.drag(app.shape('koma').locator('.card-paper'), 0, 2);
     expect((await app.box('koma')).y).toBe(was.y + 2);
@@ -137,7 +137,7 @@ test('while drawing, line after line is drawn, over a shape too; stopped, a drag
 
 test('a width chosen for the first line the pen draws is the next nine\'s too, until drawing stops', async ({ app, page }) => {
     await app.openWith(BLANK);
-    await app.drawButton.click();
+    await app.startDrawing();
     const line = (n: number): Promise<void> => app.stroke([[100, 60 + n * 40], [200, 70 + n * 40], [300, 60 + n * 40]]);
     await line(0);
     await app.restyle('Line width', '3 px');
@@ -150,18 +150,18 @@ test('a width chosen for the first line the pen draws is the next nine\'s too, u
     await line(9);
     await expect.poll(async () => (await app.lineLooks()).at(-1)).toBe(`${black} 3`);
     // Draw pressed again changes nothing; stopped and started again, it draws as at first.
-    await app.drawButton.click();
+    await app.startDrawing();
     await line(10);
     await expect.poll(async () => (await app.lineLooks()).at(-1)).toBe(`${black} 3`);
     await app.selectButton.click();
-    await app.drawButton.click();
+    await app.startDrawing();
     await line(11);
     await expect.poll(async () => (await app.lineLooks()).at(-1)).toBe(`${black} 1`);
 });
 
 test('Shift holds a stroke level, upright or at 45 degrees: a rectangle and a triangle in one stroke each', async ({ app, page }) => {
     await app.openWith(BLANK);
-    await app.drawButton.click();
+    await app.startDrawing();
     const through = (corners: [number, number][]): [number, number][] => corners.flatMap((to, i) => (i === 0 ? [to]
         : Array.from({ length: 12 }, (_, k): [number, number] => [corners[i - 1]![0] + ((to[0] - corners[i - 1]![0]) * (k + 1)) / 12, corners[i - 1]![1] + ((to[1] - corners[i - 1]![1]) * (k + 1)) / 12])));
     await page.keyboard.down('Shift');
@@ -183,14 +183,13 @@ test('Shift holds a stroke level, upright or at 45 degrees: a rectangle and a tr
 test('Select goes back to the start from whatever is under way: a line half drawn, shapes chosen, a sheet turned over', async ({ app, page }) => {
     await app.openWith(BLANK);
     const atStart = async (): Promise<void> => {
-        await app.selectButton.click();
-        await expect(app.selectButton).toHaveAttribute('aria-pressed', 'true');
-        await expect(app.drawButton).toHaveAttribute('aria-pressed', 'false');
+        await app.tool('Select');
+        await expect(app.selectButton).toBeHidden();
         await expect(app.chosen).toHaveCount(0);
     };
     const was = await app.box('mado');
-    await app.drawButton.click();
-    await expect(app.selectButton).toHaveAttribute('aria-pressed', 'false');
+    await app.startDrawing();
+    await expect(app.selectButton).toBeVisible();
     await app.clickPoints([[200, 400], [300, 400]]);
     await atStart();
     // Nothing of the line is left, and a drag takes hold of a shape again.
@@ -203,11 +202,12 @@ test('Select goes back to the start from whatever is under way: a line half draw
     await expect(app.sheetBack).toBeVisible();
     await atStart();
     await expect(app.sheetBack).toHaveCount(0);
-    // The panel's brush shows the same two, pressed alike.
+    // While lines are drawn Select stands over the canvas too, and does the same.
     await app.tool('Draw');
-    await expect(app.drawButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(app.selectButton).toBeVisible();
     await expect(app.toolButton('Draw')).toHaveAttribute('aria-pressed', 'true');
-    await app.tool('Select');
+    await app.selectButton.click();
+    await expect(app.selectButton).toBeHidden();
     await atStart();
     await page.keyboard.press('Escape');
     await atStart();
@@ -228,7 +228,7 @@ test('a stylus draws while Select is pressed, and a tap with it chooses', async 
     for (let x = 220; x <= 400; x += 20) await pen('mouseMoved', x, 200 + (x % 40));
     await pen('mouseReleased', 400, 200);
     await expect(app.freeLines).toHaveCount(1);
-    await expect(app.drawButton).toHaveAttribute('aria-pressed', 'false');
+    await expect(app.selectButton).toBeHidden();
 });
 
 test.describe('with a finger', () => {

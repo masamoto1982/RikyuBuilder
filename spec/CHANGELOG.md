@@ -15,6 +15,11 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.24
+
+- **breaking** The app, panel — The panel's front is the project list alone again. What was the paper's there is set on a back: a sheet's has Underlay and Pages, a shape's Perspective; the right-click menus offer them as before. (2027-01-02)
+- **breaking** Sheet, drawing by hand — Select and Draw no longer stand over the canvas; while lines are drawn, Select alone does. (2027-01-02)
+
 ## 1.0.0-beta.23
 
 - **breaking** Sheet, symbols — A symbol that stands on the ground, copied or cut without its shape and pasted on the sheet where that shape still is, stays in it, as a duplicate does: where it stood if that is clear, else beside it. It was laid on the sheet outside and stood no more. (2027-01-02)

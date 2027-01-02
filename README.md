@@ -18,7 +18,7 @@ same for every language.
 | 項目 | 値 |
 | --- | --- |
 | 実装の版 | 1.0.0-beta.1 |
-| 仕様の版 | 1.0.0-beta.23 (各版の変更は [`spec/CHANGELOG.md`](spec/CHANGELOG.md)) |
+| 仕様の版 | 1.0.0-beta.24 (各版の変更は [`spec/CHANGELOG.md`](spec/CHANGELOG.md)) |
 | ビルド番号 | ビルドした日時 `YYYYMMDDHHMM`。起動画面に `版 · build 番号 · Ajisai の版` と出る |
 
 版の上げ方と品質保証の仕組みは [`docs/quality/`](docs/quality/QUALITY_POLICY.md) にあります。

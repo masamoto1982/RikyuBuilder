@@ -34,5 +34,5 @@ test('the menus speak Japanese after a reload once it is chosen', async ({ app, 
     await app.menuLanguage();
     await page.getByRole('menuitemradio', { name: '日本語' }).or(page.getByRole('menuitem', { name: '日本語' })).click();
     await page.reload();
-    await expect(app.panel.getByRole('button', { name: '元に戻す' })).toBeVisible();
+    await expect(app.panel.getByRole('button', { name: '裏返す（筆へ）' })).toBeVisible();
 });
