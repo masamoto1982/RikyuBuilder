@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.19</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.20</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -177,7 +177,7 @@
                         <li>空のキャンバスのメニューの「右綴じ」(Bind on the right)をオンにすると、縦書きの本や漫画のように、見開きの前のシートが右に来ます。変わるのは見開きの左右と、横のスワイプ、<code>←</code>・<code>→</code>の向きだけで、次のシートが下にあるのは同じです。この項目は、見開きのあるワークブックにだけ現れます。設定はワークブックに保存されます。</li>
                         <li>シートの位置のボタンを押すとすべてのシートの一覧が出て、どれへでも直接移れます。</li>
                         <li><code>Ctrl+PageUp</code>・<code>Ctrl+PageDown</code>でもめくれます。タッチ画面では、空のキャンバスを横にスワイプしてもめくれます。幅の狭いスマートフォンでは、前後のシートは見えず、1枚ずつめくります。</li>
-                        <li><strong>運用モード</strong>と「作品だけを表示」では、上へのスワイプとホイールの下回しで次へ、下へのスワイプと上回しで前へめくれます。シェイプの上からでもかまいません。ページを拡大しているときは、まずページが動き、端に着いた後の次の操作でめくれます。ホイールは、一回の動きで1回だけめくれます。スライダー、ノブ、XYパッドのドラッグと、表の中の送りでは、めくれません。</li>
+                        <li><strong>運用モード</strong>では、上へのスワイプとホイールの下回しで次へ、下へのスワイプと上回しで前へめくれます。シェイプの上からでもかまいません。ページを拡大しているときは、まずページが動き、端に着いた後の次の操作でめくれます。ホイールは、一回の動きで1回だけめくれます。スライダー、ノブ、XYパッドのドラッグと、表の中の送りでは、めくれません。</li>
                     </ul>
                     <p>新しいシートの名前は、ランダムな小文字5つです。名前に意味を持たせないのは、シートを足したり消したりしても名前が嘘にならないようにするためです。</p>
                     <h3>シートの裏面</h3>
@@ -190,8 +190,8 @@
                             <tr><td>Delete sheet</td><td>長押ししてから確認してシートを削除する。ほかにシートがあるときだけ出る。</td></tr>
                             <tr><td>名前</td><td>シートの名前。ここで書き換えられる。</td></tr>
                             <tr><td>Page</td><td>横置き(Landscape)か縦置き(Portrait)か。</td></tr>
-                            <tr><td>Present on</td><td>「作品だけを表示」で、どの画面に見せるか。Any(どの画面でも)、Wide(横長の画面だけ)、High(縦長の画面だけ)、Never(見せない)。シートが2枚以上あるときだけ出る。</td></tr>
-                            <tr><td>Screen size</td><td>「作品だけを表示」で、どの大きさの画面に見せるか。Any size(どの大きさでも)、Large(パソコンやタブレット)、Small(短い側が600ピクセル以下の画面。スマートフォンは、縦に持っても横に持ってもSmall)。Present onと一緒に出る。</td></tr>
+                            <tr><td>Present on</td><td>運用モードで、どの画面に見せるか。Any(どの画面でも)、Wide(横長の画面だけ)、High(縦長の画面だけ)、Never(見せない)。シートが2枚以上あるときだけ出る。</td></tr>
+                            <tr><td>Screen size</td><td>運用モードで、どの大きさの画面に見せるか。Any size(どの大きさでも)、Large(パソコンやタブレット)、Small(短い側が600ピクセル以下の画面。スマートフォンは、縦に持っても横に持ってもSmall)。Present onと一緒に出る。</td></tr>
                             <tr><td>Language</td><td>このシートの式を書く言語(Ajisai・Lua・Scheme)。</td></tr>
                             <tr><td>Shared code</td><td>その言語の共有コード(<a href="#shared-code">3.4</a>)。「Charts」で図表のコードを足せる。</td></tr>
                             <tr><td>Print / Save workbook… / Open workbook…</td><td>印刷、ファイルへの書き出し、ファイルからの読み込み。</td></tr>
@@ -212,19 +212,19 @@
                         <thead><tr><th>モード</th><th>できること</th></tr></thead>
                         <tbody>
                             <tr><td>開発モード(鉛筆)</td><td>シェイプを作り、動かし、大きさを変え、並べる。本書の<a href="#shapes">2 シェイプ</a>で述べる操作はすべてこのモード。</td></tr>
-                            <tr><td>運用モード(手)</td><td>ワークブックをアプリとして使う。入力部品を操作し、値や表のマスに入力し、シェイプを選んで読む。シェイプを動かしたり、作ったり、消したりはできない。右クリックで出るのは「シートへ移動」「元に戻す」「やり直す」「開発モード」だけ。</td></tr>
+                            <tr><td>運用モード(手)</td><td>シートだけを画面いっぱいに見せ、ワークブックをアプリや本として使う。入力部品を操作し、値や表のマスに入力し、シェイプを選んで読む。シェイプを動かしたり、作ったり、消したりはできない。右クリックで出るのは「シートへ移動」「元に戻す」「やり直す」「メニューの言語」「開発モード」だけ。</td></tr>
                         </tbody>
                     </table>
                     </div>
-                    <p>ヘッダーのモードボタン、<code>Ctrl+E</code>(入力欄の外で)、空のキャンバスのメニューの「運用モード」で切り替えます。ワークブックは最後のモードを覚えているので、仕上げたものは使える状態で開きます。モードの切り替えは、元に戻す対象の変更ではありません。</p>
-                    <h3>作品だけを表示する</h3>
-                    <p>空のキャンバスのメニューかパネルのToolsの「作品だけを表示」(Present)で、シートだけを画面いっぱいに見せます。人に見せるとき、読んでもらうときに使います。</p>
+                    <p>ヘッダーの「Ops mode」、<code>Ctrl+E</code>(入力欄の外で)、空のキャンバスのメニューかパネルのToolsの「運用モード」で始めます。<code>Escape</code>、<code>Ctrl+E</code>、右上の×、右クリックのメニューの「開発モード」で、開発モードに戻ります。ワークブックはいつも開発モードで開きます。モードの切り替えはワークブックの変更ではなく、保存も、元に戻す対象にもなりません。</p>
+                    <h3>運用モードの画面</h3>
+                    <p>運用モードでは、ヘッダー、数式バー、パネル、フッターを片付けて、シートだけを見せます。自分で使うときにも、人に見せるとき、読んでもらうときにも使います。</p>
                     <ul class="ref-list">
                         <li><strong>横置きのシート</strong>は、スライドのように1枚ずつめくれます。<strong>縦置きのシート</strong>は、本のように見開きでめくれます。縦長の画面とスマートフォンでは、どちらも1枚ずつです。</li>
                         <li>シートの裏面のPresent onとScreen sizeで、画面ごとに見せるシートを選べます。パソコン用、縦に持ったスマートフォン用、横に持ったスマートフォン用の配置を1つのワークブックに入れておけば、画面の向きと大きさに合うものだけが見え、計算用のシートは隠せます。大きさの合うシートが1枚もなければ、向きだけで選びます。</li>
                         <li>次のシートは、めくるまで見えません。</li>
                         <li><code>↓</code>か<code>Space</code>で次へ、<code>↑</code>か<code>Shift+Space</code>で前へめくれます。上下のスワイプとホイール、<code>←</code>・<code>→</code>、<code>PageUp</code>・<code>PageDown</code>、シートの脇を押す、画面のボタンでもめくれます。</li>
-                        <li>シェイプは運用モードと同じに使えます。<code>Escape</code>か右上の×で、元のモードに戻ります。</li>
+                        <li>値を入力している間に<code>Escape</code>で全画面が終わっても、入力は消えず、運用モードは窓の中で続きます。</li>
                     </ul>
                 </section>
 
@@ -423,7 +423,7 @@
 
                 <section id="perspective" class="ref-page">
                     <h2><span class="secnum">2.3.2</span> 消失点とパース線</h2>
-                    <p>シェイプに消失点を付けると、そこへ集まるパース線が下描きの案内として出ます。画面にだけ出るもので、印刷、作品の表示(Present)、運用モードには出ません。変わるのは、<a href="#symbols">地面に立たせたシンボル</a>と、手描きの<code>eye</code>で見た絵だけです。</p>
+                    <p>シェイプに消失点を付けると、そこへ集まるパース線が下描きの案内として出ます。画面にだけ出るもので、印刷と運用モードには出ません。変わるのは、<a href="#symbols">地面に立たせたシンボル</a>と、手描きの<code>eye</code>で見た絵だけです。</p>
                     <ul class="ref-list">
                         <li><strong>付ける</strong>: シェイプを1つ選び、メニューの「パース」(Perspective)で「1点」「2点」「3点」「両端の線から」を選びます。「なし」で外します。線の数も同じメニューで変えられます。</li>
                         <li><strong>動かす</strong>: シェイプを選ぶと、消失点が丸で、水平線が破線で出ます。丸をドラッグします。消失点はシェイプの外にも、シートの外にも置けます。見えないほど遠いときは、キャンバスの端の三角が向きと距離を示し、三角をドラッグしても動きます。</li>
@@ -1308,7 +1308,7 @@
                         <thead><tr><th>キー</th><th>働き</th></tr></thead>
                         <tbody>
                             <tr><td><code>Ctrl+Z</code> / <code>Ctrl+Y</code>・<code>Ctrl+Shift+Z</code></td><td>元に戻す / やり直す。</td></tr>
-                            <tr><td><code>↓</code>・<code>↑</code>・<code>Space</code>・<code>Shift+Space</code>・<code>←</code>・<code>→</code>・<code>PageUp</code>・<code>PageDown</code>・<code>Home</code>・<code>End</code></td><td>作品だけを表示しているとき、シートをめくる。</td></tr>
+                            <tr><td><code>↓</code>・<code>↑</code>・<code>Space</code>・<code>Shift+Space</code>・<code>←</code>・<code>→</code>・<code>PageUp</code>・<code>PageDown</code>・<code>Home</code>・<code>End</code></td><td>運用モードで、シートをめくる。</td></tr>
                             <tr><td><code>Ctrl+E</code></td><td>開発モードと運用モードを切り替える。</td></tr>
                             <tr><td><code>Ctrl+X</code> / <code>Ctrl+C</code> / <code>Ctrl+V</code></td><td>シェイプの切り取り / コピー / 貼り付け。</td></tr>
                             <tr><td><code>Delete</code>・<code>Backspace</code></td><td>選んだシェイプや線を削除する(式や文字の入った値のシェイプが1つだけなら中身を空にする)。</td></tr>

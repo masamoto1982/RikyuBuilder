@@ -1,6 +1,6 @@
 // RB-VER-020-B (docs/quality/TRACEABILITY_MATRIX.md)
 //
-// Presenting: the sheets alone on the screen, turned as slides or as a book
+// The ops mode: the sheets alone on the screen, turned as slides or as a book
 // opens, used and not changed.
 
 import { expect, shape, test, type SheetOf } from './app';
@@ -10,7 +10,7 @@ const sheets = (high: boolean): { name: string; high: boolean; shapes: ReturnTyp
 
 test('sheets standing high are presented as a book opens, and Escape goes back to making them', async ({ app, page }) => {
     await app.openWith(...sheets(true));
-    await app.tool('Present');
+    await app.tool('Ops mode');
     await expect(app.panel).toBeHidden();
     await expect(app.sheetsInSight).toHaveText('1/3');
     // What comes next is not seen before it is turned to.
@@ -23,12 +23,11 @@ test('sheets standing high are presented as a book opens, and Escape goes back t
     await expect(app.sheetsInSight).toHaveText('2–3/3');
     await page.keyboard.press('Escape');
     await expect(app.panel).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Dev mode' })).toBeVisible();
 });
 
 test('sheets lying wide are presented one at a time, and no shape of theirs moves', async ({ app, page }) => {
     await app.openWith(...sheets(false));
-    await app.tool('Present');
+    await app.tool('Ops mode');
     await app.drag(app.shape('kazu1').locator('.card-paper'), 10, 10);
     expect(await app.box('kazu1')).toMatchObject({ x: 10, y: 10 });
     await page.keyboard.press('PageDown');
@@ -41,7 +40,7 @@ test('each screen is shown the sheets for it, and turning it keeps the place', a
     await page.addInitScript(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
     const sheet = (name: string, presentOn: SheetOf['presentOn']): SheetOf => ({ name, high: true, presentOn, shapes: [shape(`${name}no`, 80, 80, '1')] });
     await app.openWith(sheet('genkou', 'never'), sheet('hon1', 'wide'), sheet('hon2', 'wide'), sheet('hon3', 'wide'), sheet('tate1', 'high'), sheet('tate2', 'high'));
-    await app.tool('Present');
+    await app.tool('Ops mode');
     await expect(app.sheetShown).toHaveText('hon1');
     await expect(app.sheetsInSight).toHaveText('1/3');
     await page.keyboard.press('PageDown');
@@ -62,7 +61,7 @@ test('one workbook holds the pages for a computer and for a phone held either wa
         ...['tate1', 'tate2'].map((name) => sheet(name, true, 'high', 'small')),
         ...['yoko1', 'yoko2', 'yoko3', 'yoko4'].map((name) => sheet(name, false, 'wide', 'small'))
     );
-    await app.tool('Present');
+    await app.tool('Ops mode');
     await expect(app.sheetShown).toHaveText('hon1');
     await expect(app.sheetsInSight).toHaveText('1/3');
     await page.setViewportSize({ width: 390, height: 844 });
@@ -87,7 +86,7 @@ test('the size of screen a sheet is for is chosen on its back, and the workbook 
     await expect(sizes.getByRole('button', { name: 'Small' })).toHaveAttribute('aria-pressed', 'true');
     await app.kept((workbook) => workbook.includes('"presentSize":"small"'));
     await page.getByRole('button', { name: 'Turn back over' }).click();
-    await app.tool('Present');
+    await app.tool('Ops mode');
     await expect(app.sheetShown).toHaveText('migi');
     await expect(app.sheetsInSight).toHaveText('1/2');
 });
@@ -99,7 +98,7 @@ test('a sheet kept from being presented on its back is left out, and the workboo
     await expect(page.getByRole('group', { name: 'Present on' }).getByRole('button', { name: 'Never' })).toHaveAttribute('aria-pressed', 'true');
     await app.kept((workbook) => workbook.includes('"presentOn":"never"'));
     await page.getByRole('button', { name: 'Turn back over' }).click();
-    await app.tool('Present');
+    await app.tool('Ops mode');
     await expect(app.sheetShown).toHaveText('migi');
     await expect(app.sheetsInSight).toHaveText('1/2');
 });
@@ -110,7 +109,7 @@ const manga = ['a', 'i', 'u', 'e', 'o'].map((name, index): SheetOf => ({ name: `
 test('the arrows down and up and Space turn on and back, whichever side the book is bound on', async ({ app, page }) => {
     await app.openWith(...manga);
     await app.tool('Bind on the right');
-    await app.tool('Present');
+    await app.tool('Ops mode');
     const places: [string, string][] = [
         ['ArrowDown', '2–3/5'], ['Space', '4–5/5'], ['Space', '4–5/5'], ['Shift+Space', '2–3/5'], ['ArrowUp', '1/5'],
         // Across, toward the side the book runs to, as before.
@@ -128,7 +127,7 @@ test('the arrows down and up and Space turn on and back, whichever side the book
 
 test('a page drawn larger is moved first, and turned by the movement after it came to its edge', async ({ app, page }) => {
     await app.openWith(...manga);
-    await app.tool('Present');
+    await app.tool('Ops mode');
     await page.keyboard.down('Control');
     await app.wheel(-300);
     await page.keyboard.up('Control');
@@ -149,7 +148,7 @@ test.describe('on a phone', () => {
             await page.addInitScript(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
             await app.openWith(...manga);
             if (bound === 'right') await app.tool('Bind on the right');
-            await app.tool('Present');
+            await app.tool('Ops mode');
             for (let place = 1; place <= 5; place += 1) {
                 await expect(app.sheetsInSight).toHaveText(`${place}/5`);
                 await app.swipe(0, -300);
@@ -163,7 +162,7 @@ test.describe('on a phone', () => {
     test('a page drawn larger is moved by a finger on a shape, and not turned till it is at its edge', async ({ app, page }) => {
         await page.addInitScript(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
         await app.openWith(...manga);
-        await app.tool('Present');
+        await app.tool('Ops mode');
         await page.keyboard.down('Control');
         await app.wheel(-400);
         await page.keyboard.up('Control');

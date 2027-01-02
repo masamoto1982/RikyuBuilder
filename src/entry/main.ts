@@ -161,14 +161,6 @@ async function initializeApplication(): Promise<void> {
             open: () => fileIO.openJsonFile()
         },
         runExclusive: createExclusiveRunner(),
-        // The header's mode button shows the mode the Sheet is in, and switches it.
-        onMode: (using) => {
-            modeBtn.setAttribute('aria-pressed', String(using));
-            requireElement('#mode-btn-name', HTMLElement).textContent = using ? 'Ops mode' : 'Dev mode';
-            modeBtn.title = using
-                ? 'Ops mode: shapes are used and typed into, never moved, and choosing one blurs nothing. Press (or Ctrl+E) to develop them again'
-                : 'Dev mode: shapes are drawn, moved and arranged. Press (or Ctrl+E) to put them in operation';
-        },
         // The header's editor button is the shown sheet's language's: its
         // shared code in the large editor, the same for every language.
         onLanguageShown: (language) => {
@@ -176,7 +168,7 @@ async function initializeApplication(): Promise<void> {
             editorBtn.title = `Open the ${language} editor: the workbook's shared ${language} code, which every ${language} formula may use, in a large editor`;
         }
     });
-    modeBtn.addEventListener('click', () => rikyuBuilder.canvas.setUsing(!rikyuBuilder.canvas.using()));
+    modeBtn.addEventListener('click', () => rikyuBuilder.canvas.setUsing(true));
     editorBtn.addEventListener('click', () => rikyuBuilder.canvas.openSharedCode());
 
     await rikyuBuilder.open();

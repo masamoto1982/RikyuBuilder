@@ -9,8 +9,8 @@ const input = (name: string, y: number, kind: string, text = ''): ReturnType<typ
 
 test('the ops mode moves and deletes nothing, and values are still typed in', async ({ app, page }) => {
     await app.openWith({ name: 'Sheet1', shapes: [shape('kazu', 80, 80, '3'), shape('bai', 80, 160, 'kazu 2 MUL')] });
-    await page.getByRole('button', { name: 'Dev mode' }).click();
-    await expect(page.getByRole('button', { name: 'Ops mode' })).toBeVisible();
+    await app.startUsing();
+    await expect(app.panel).toBeHidden();
     await app.drag(app.shape('kazu'), 20, 4);
     expect(await app.box('kazu')).toMatchObject({ x: 10, y: 10 });
     await app.choose('bai');
@@ -18,10 +18,43 @@ test('the ops mode moves and deletes nothing, and values are still typed in', as
     await page.keyboard.press('Delete');
     expect(await app.box('bai')).toMatchObject({ x: 10, y: 20 });
     await expect(app.shown('bai')).toHaveText('6');
-    await app.write('kazu', '5');
+    await app.choose('kazu');
+    await page.keyboard.type('5');
+    await page.keyboard.press('Enter');
     await expect(app.shown('bai')).toHaveText('10');
     await page.keyboard.press('Control+e');
-    await expect(page.getByRole('button', { name: 'Dev mode' })).toBeVisible();
+    await expect(app.panel).toBeVisible();
+});
+
+test('the ops mode starts from a sheet\'s back too, ends by its button, and is not kept with the workbook', async ({ app, page }) => {
+    await app.openWith({ name: 'Sheet1', shapes: [shape('kazu', 80, 80, '3')] });
+    await app.tool('Turn sheet over');
+    await expect(page.getByRole('button', { name: 'Turn back over' }).first()).toBeVisible();
+    await app.startUsing();
+    await expect(app.shape('kazu')).toBeVisible();
+    await expect(app.panel).toBeHidden();
+    await app.endUsing();
+    await expect(app.panel).toBeVisible();
+    await app.write('kazu', '4');
+    await app.kept((workbook) => workbook.includes('"4"'));
+    await app.startUsing();
+    await page.reload();
+    await app.ready('shop');
+    await expect(app.panel).toBeVisible();
+});
+
+test('what is being typed outlives the whole screen, given back by the browser', async ({ app, page }) => {
+    await app.openWith({ name: 'Sheet1', shapes: [shape('kazu', 80, 80, '3')] });
+    await app.startUsing();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+    await app.choose('kazu');
+    await page.keyboard.type('12');
+    await page.evaluate(() => document.exitFullscreen());
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await expect(app.panel).toBeHidden();
+    await page.keyboard.type('5');
+    await page.keyboard.press('Enter');
+    await expect(app.shown('kazu')).toHaveText('125');
 });
 
 test('a button, a checkbox and a slider give their values to the formulas that read them', async ({ app, page }) => {

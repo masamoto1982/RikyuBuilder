@@ -270,8 +270,6 @@ export interface WorkspaceCallbacks {
     readonly openAsProject?: (book: unknown, filename: string) => void;
     /** The shown project's name, which Save workbook… names its file by. */
     readonly projectName?: () => string;
-    /** The mode changed, between editing the shapes and using them: the header's mode button follows it. */
-    readonly onMode?: (using: boolean) => void;
     /** What the right-click menus would offer may have changed (a shape chosen, an undo, a mode): the panel's back follows it. */
     readonly onToolsChanged?: () => void;
 }
@@ -283,19 +281,18 @@ export interface WorkspaceCallbacks {
  * chosen.
  */
 export interface CanvasTools {
-    readonly state: 'dev' | 'ops' | 'back';
+    readonly state: 'dev' | 'back';
     readonly canvas: readonly MenuEntry[];
     readonly chosen: readonly MenuEntry[] | null;
 }
 
 export interface Workspace {
     /**
-     * Whether the workbook is in the ops mode (U-03), as an editor such as
-     * Vim has modes: its shapes are used, typed into and read, never moved,
-     * stretched, deleted or made, and choosing one shows no connections;
-     * otherwise, in the dev mode, they are drawn and arranged.
+     * Puts the workbook in the ops mode (U-03), or back in the dev mode, as an
+     * editor such as Vim has modes. In the ops mode the sheets are shown alone
+     * on the screen and their shapes used, typed into and read, never moved,
+     * stretched, deleted or made; in the dev mode they are drawn and arranged.
      */
-    readonly using: () => boolean;
     readonly setUsing: (on: boolean) => void;
     /** Says `text` over the canvas's top for a moment, as the canvas's own notes are said. */
     readonly toast: (text: string) => void;
@@ -470,11 +467,10 @@ export const createWorkspace = (
     let nextId = 0;
     const makeId = (): string => `card-${(nextId += 1)}`;
     let selection: Selection | null = null;
-    /** Whether the shapes are used rather than edited (U-03): see `Workspace.using`. */
+    /** Whether the workbook is in the ops mode, its sheets alone on the screen and its shapes used rather than edited (U-03): see `Workspace.setUsing`. */
     let using = false;
-    /** Whether the sheets are presented, alone on the screen; while they are, the shapes are used, and `keptUsing` is the mode the workbook keeps. */
-    let presenting = false;
-    let keptUsing = false;
+    /** Whether the browser is asking which port to open, for which it may take the whole screen back. */
+    let askingPort = false;
     /** The bytes last written to each serial port shape's port by its Send, as JSON: written again only when they change. */
     const lastSent = new Map<string, string>();
     /** The serial port shapes whose remembered port was looked for already, unasked. */
@@ -725,8 +721,8 @@ export const createWorkspace = (
     errorDetail.setAttribute('role', 'status');
     errorDetail.setAttribute('aria-label', 'Why the selected shape is in error');
     errorDetail.hidden = true;
-    const endBtn = iconButton('End presenting', 'Back to making the workbook (Escape)', ICONS.close);
-    endBtn.classList.add('canvas-turn', 'canvas-present-end');
+    const endBtn = iconButton('Dev mode', 'Back to the dev mode, where shapes are drawn, moved and arranged (Escape, Ctrl+E)', ICONS.close);
+    endBtn.classList.add('canvas-turn', 'canvas-use-end');
     canvasArea.append(scroller, foot, endBtn, toastBox, errorDetail);
     /** Whether the shapes' perspectives are seen, a setting the workbook keeps; and the shapes themselves, which every opening shows again. */
     let showPerspective = true;
@@ -1975,22 +1971,22 @@ export const createWorkspace = (
         const least = beside === 0 ? 0.5 : 0.2;
         // An opened shape is enlarged to fill what shows of the canvas, as a sheet's page does, up to six times its size.
         const at = flipped ? null : openShape();
-        // Across, 32px either side; down, the band above for the sheet's place and 32px below. Presented, the sheets take nearly all of it (.is-presenting).
-        const room = presenting ? 2 * 8 : 2 * 32;
+        // Across, 32px either side; down, the band above for the sheet's place and 32px below. In the ops mode the sheets take nearly all of it (.is-using).
+        const room = using ? 2 * 8 : 2 * 32;
         // With sheets above and below it, a little more is left under the page, where the next one is seen to come (.shows-round).
-        const round = !presenting && sheets.length > 1 && showsNeighbours();
+        const round = !using && sheets.length > 1 && showsNeighbours();
         scroller.classList.toggle('shows-round', round);
-        const roomDown = presenting ? 48 + 8 : CANVAS_HEAD + (round ? 56 : 32);
-        // Presented, a sheet is drawn larger too, until it fills the screen.
-        const mostFit = presenting ? PINCH_MOST : 1;
+        const roomDown = using ? 48 + 8 : CANVAS_HEAD + (round ? 56 : 32);
+        // In the ops mode a sheet is drawn larger too, until it fills the screen.
+        const mostFit = using ? PINCH_MOST : 1;
         // Away from a phone, a page larger than the canvas is drawn smaller
         // until the whole of it shows, never smaller than half; on a phone
         // it keeps its size and the canvas scrolls.
-        const fixed = flipped || (isNarrow() && !presenting) || scroller.clientWidth === 0;
-        const wholeFit = fixed ? 1 : Math.max(presenting ? 0.1 : least, Math.min(mostFit, (scroller.clientWidth - room) / width, (canvasHeight() - roomDown) / height));
+        const fixed = flipped || (isNarrow() && !using) || scroller.clientWidth === 0;
+        const wholeFit = fixed ? 1 : Math.max(using ? 0.1 : least, Math.min(mostFit, (scroller.clientWidth - room) / width, (canvasHeight() - roomDown) / height));
         // Fitted as chosen beside the sheet's place (U-08): whole, as above; the page's width filling the canvas's; or its own size.
         const fit = fixed ? 1
-            : presenting ? wholeFit
+            : using ? wholeFit
             : fitting === 'width' ? Math.max(least, Math.min(PINCH_MOST, (scroller.clientWidth - room) / width))
                 : fitting === 'actual' ? 1 : wholeFit;
         if (at) zoom = Math.max(1, Math.min(6, (scroller.clientWidth - room) / cardRect(at).width, (canvasHeight() - room) / cardRect(at).height));
@@ -2017,27 +2013,27 @@ export const createWorkspace = (
     let rightBound = false;
     /** Where the sheets round the shown one lie, as last laid out. */
     let laid: SheetSpread = { sight: { x: 0, width: 0 }, others: [] };
-    /** How the sheets are gone through now: every one, or, presented, those presented, two facing each other alike in both. */
+    /** How the sheets are gone through now: every one, or, in the ops mode, those presented, two facing each other alike in both. */
     const reading = (): Reading => ({
-        order: presenting ? presentedNow() : sheets.map((_, index) => index),
+        order: using ? presentedNow() : sheets.map((_, index) => index),
         book: presentedNow(WIDE_SCREEN),
         standing: sheets.map(orientationOf),
         alone: showsAlone()
     });
-    /** The canvas as a screen, which it is all of while the sheets are presented. */
+    /** The canvas as a screen, which it is all of in the ops mode. */
     const screenNow = (): Screen => screenOf(scroller.clientWidth, scroller.clientHeight);
     /** The places of the sheets presented on the screen as it stands. */
     const presentedNow = (screen = screenNow()): number[] => presentedSheets(sheets, screen);
-    /** Whether two sheets are never shown together: on a phone, and, presented, on a screen standing high. */
-    const showsAlone = (): boolean => isNarrow() || (presenting && screenNow().high);
+    /** Whether two sheets are never shown together: on a phone, and, in the ops mode, on a screen standing high. */
+    const showsAlone = (): boolean => isNarrow() || (using && screenNow().high);
     const showsNeighbours = (): boolean => !flipped && !editing && !openShape() && !isNarrow();
     const sheetsInSight = (): SheetSpread => {
         const now = reading();
         const view = openingOn(active, now);
         ({ beside } = view);
         if (!showsNeighbours()) return { sight: { x: 0, width: page().width }, others: [] };
-        // Presented, what comes next is not seen until it is turned to.
-        return layOut(view, now, (index) => pageRect(now.standing[index]!), rightBound, !presenting);
+        // In the ops mode what comes next is not seen until it is turned to.
+        return layOut(view, now, (index) => pageRect(now.standing[index]!), rightBound, !using);
     };
     /** Centres the row of the sheet's place on what shows of the page, or on the canvas when none of it shows. */
     const placeFoot = (): void => {
@@ -2084,10 +2080,10 @@ export const createWorkspace = (
             if ((scroller.clientWidth === seenWidth && scroller.clientHeight === seenHeight) || sheets.length === 0) return;
             seenWidth = scroller.clientWidth;
             seenHeight = scroller.clientHeight;
-            // Turned, or made larger or smaller, while the sheets are presented, the screen shows those for it, as far through as it was.
+            // Turned, or made larger or smaller, in the ops mode, the screen shows those for it, as far through as it was.
             const was = seenScreen;
             seenScreen = screenNow();
-            if (presenting && (was.high !== seenScreen.high || was.small !== seenScreen.small)) showSheetAt(standInFor(active, presentedNow(was), presentedNow()));
+            if (using && (was.high !== seenScreen.high || was.small !== seenScreen.small)) showSheetAt(standInFor(active, presentedNow(was), presentedNow()));
             // Grown past a phone's width, or shrunk to it, the canvas shows the sheets beside, or no longer does.
             if (showsAlone() !== seenNarrow) {
                 seenNarrow = !seenNarrow;
@@ -4146,7 +4142,8 @@ export const createWorkspace = (
             toast(`${card.name} cannot connect: ${asSentence(baud.problem)}`);
             return;
         }
-        const outcome = await ports.open(card.id, baud.baud, true);
+        askingPort = true;
+        const outcome = await ports.open(card.id, baud.baud, true).finally(() => { askingPort = false; });
         if (!outcome.opened && outcome.reason !== null) toast(`${card.name} cannot connect: ${asSentence(outcome.reason)}`);
     }
     /**
@@ -5036,7 +5033,7 @@ export const createWorkspace = (
         if (!hit) {
             // On a phone, with a finger or a mouse alike, a drag over the
             // empty canvas moves the page; held still first, it draws a box.
-            if (isNarrow() && !presenting && !right) {
+            if (isNarrow() && !using && !right) {
                 if (!touch) {
                     event.preventDefault();
                     watchLongPress(event);
@@ -5082,8 +5079,6 @@ export const createWorkspace = (
             pick(sheet().children.filter((each) => next.has(each.id)));
             return;
         }
-        // On a phone in the ops mode a finger moves the page from a shape too, as no drag moves the shape.
-        if (touch && reads() && isNarrow() && !presenting && !takesDown(event.target)) startPan(event);
         const startX = event.clientX;
         const startY = event.clientY;
         // A grouped shape not yet chosen is taken with its group, as a
@@ -7006,8 +7001,10 @@ export const createWorkspace = (
             ] : []),
             // Which side a book is bound on is asked only where two sheets face each other.
             ...(rightBound || anyFacing(presentedNow(WIDE_SCREEN), sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('Of two sheets facing each other the first is at the right, as in a book written down the page; printed the same'), run: () => setRightBound(!rightBound) }] : []),
-            presentEntry(),
-            { label: tr('Ops mode'), shortcut: 'Ctrl+E', title: tr('Shapes are used and typed into, never moved, and choosing one blurs nothing'), run: () => setUsing(true) },
+            {
+                label: tr('Ops mode'), icon: menuIcon(ICONS.ops), shortcut: 'Ctrl+E', run: () => setUsing(true),
+                title: tr('The sheets alone on the whole screen, turned as slides or as a book opens, their shapes used and typed into, never moved; Escape ends it')
+            },
             ...(sheets.length > 1 ? [{ label: tr('Go to sheet'), side: sheetEntries() } as MenuEntry] : []),
             menuLanguageEntry(),
             'separator',
@@ -7015,29 +7012,6 @@ export const createWorkspace = (
             { label: tr('Redo'), icon: menuIcon(ICONS.redo), shortcut: 'Ctrl+Y', disabled: !history.canRedo(), run: () => redo() }
         ];
     };
-    /** Puts the canvas in the ops mode or the dev mode, as the workbook keeps it, saying so to the header. */
-    function noteUsing(on: boolean): void {
-        using = on;
-        root.classList.toggle('is-using', on);
-        nameBox.readOnly = on;
-        callbacks.onMode?.(on);
-    }
-    /**
-     * Switches between the dev mode and the ops mode (U-03): what is chosen
-     * together is let go and Draw a line stops, and the workbook keeps the mode
-     * it was left in, so a finished workbook opens ready to use.
-     */
-    function setUsing(on: boolean): void {
-        if (on === using || presenting) return;
-        closeSymbol();
-        if (drawMode) stopDrawing();
-        if (picked.size > 0) picked = new Set();
-        noteUsing(on);
-        draw();
-        paintKashin(selectedCard());
-        toast(on ? 'Ops mode: shapes are used and typed into, not moved. Ctrl+E develops them again.' : 'Dev mode: shapes are drawn, moved and arranged. Ctrl+E puts them in operation.');
-        saveSession();
-    }
     /** The ops mode's menu, on a shape or the empty canvas alike: going to a sheet, undo and redo, and back to the dev mode. */
     const openUseMenu = (at: { x: number; y: number }): void => showPopupMenu(at, tr('Ops'), useMenuEntries(), scroller);
     const useMenuEntries = (): MenuEntry[] => [
@@ -7046,19 +7020,17 @@ export const createWorkspace = (
         { label: tr('Redo'), icon: menuIcon(ICONS.redo), shortcut: 'Ctrl+Y', disabled: !history.canRedo(), run: () => redo() },
         'separator',
         menuLanguageEntry(),
-        ...(presenting ? [{ label: tr('End presenting'), shortcut: 'Esc', run: () => present(false) }] : [presentEntry(),
-        { label: tr('Dev mode'), shortcut: 'Ctrl+E', title: tr('Shapes are drawn, moved and arranged again'), run: () => setUsing(false) }])
+        { label: tr('Dev mode'), shortcut: 'Esc', title: tr('Shapes are drawn, moved and arranged again'), run: () => setUsing(false) }
     ];
-    function presentEntry(): MenuEntry {
-        return {
-            label: tr('Present'), icon: menuIcon(ICONS.present), run: () => present(true),
-            title: tr('The sheets alone on the whole screen, turned as slides or as a book opens, and used as in the ops mode; Escape ends it')
-        };
-    }
-    const screenTaken = wholeScreen(() => present(false));
-    /** Shows the sheets alone on the screen, from the one worked on, or goes back to the workbook as it was. No change to it, so none to undo or to keep. */
-    function present(on: boolean): void {
-        if (on === presenting || (on && flipped)) return;
+    // Escape, which the browser keeps to itself on the whole screen, ends the ops mode; but what is being typed is kept, and a port can be chosen.
+    const screenTaken = wholeScreen(() => { if (!editor && !askingPort) setUsing(false); });
+    /**
+     * Switches between the dev mode and the ops mode (U-03), which shows the
+     * sheets alone on the screen, from the one worked on. No change to the
+     * workbook, so none to undo or to keep: it always opens in the dev mode.
+     */
+    function setUsing(on: boolean): void {
+        if (on === using) return;
         if (on) {
             closeSymbol();
             editor?.blur();
@@ -7066,24 +7038,30 @@ export const createWorkspace = (
             opened = null;
             picked = new Set();
             selection = null;
-            keptUsing = using;
         }
-        presenting = on;
+        // From a sheet's back, its front is what is used.
+        const turned = on && flipped;
+        if (turned) {
+            flipped = false;
+            backOf = null;
+        }
+        using = on;
         pinched = 1;
-        root.classList.toggle('is-presenting', on);
-        document.body.classList.toggle('is-presenting', on);
-        noteUsing(on || keptUsing);
+        root.classList.toggle('is-using', on);
+        document.body.classList.toggle('is-using', on);
+        nameBox.readOnly = on;
         if (on) showSheetAt(standInFor(active, [], presentedNow()));
         draw();
+        if (turned) driveClocks();
         scroller.scrollTo({ left: 0, top: 0 });
         scroller.focus({ preventScroll: true });
         if (on) screenTaken.take();
         else screenTaken.give();
     }
-    endBtn.addEventListener('click', () => present(false));
+    endBtn.addEventListener('click', () => setUsing(false));
     // Heard before the canvas's own keys, but after a keys shape's, and left to a menu, a field and a shape that takes them.
     window.addEventListener('keydown', (event) => {
-        if (!presenting || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (!using || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
         const does = presentKey(event.key, event.shiftKey);
         if (!does || editor || document.querySelector('.menu-bar-list') || (event.target as HTMLElement).closest?.('input, textarea, [contenteditable="true"]')) return;
         const kind = selectedCard()?.cell?.kind;
@@ -7092,14 +7070,14 @@ export const createWorkspace = (
         if (event.key === ' ' && ((event.target as HTMLElement).closest?.('button') || kind === 'checkbox' || kind === 'dropdown' || kind === 'button' || kind === 'clock' || kind === 'serial')) return;
         event.preventDefault();
         event.stopPropagation();
-        if (does === 'end') present(false);
+        if (does === 'end') setUsing(false);
         else if (does === 'first' || does === 'last') showSheetAt(presentedNow().at(does === 'first' ? 0 : -1)!);
         else if (does === 'down' || does === 'up') moveOrTurn(does === 'down' ? 1 : -1, event.key === ' ' ? 0.8 * scroller.clientHeight : 10 * SQUARE, event.repeat);
         else turnSheets(does === 'forward' ? 1 : does === 'back' ? -1 : wayToward(does, rightBound));
     }, { capture: true });
     // A press beside the sheets turns toward that side.
     scroller.addEventListener('click', (event) => {
-        if (!presenting || event.target !== scroller) return;
+        if (!using || event.target !== scroller) return;
         const shown = surface.getBoundingClientRect();
         const middle = shown.left + (laid.sight.x + laid.sight.width / 2) * zoom;
         turnSheets(wayToward(event.clientX < middle ? 'left' : 'right', rightBound));
@@ -7436,7 +7414,7 @@ export const createWorkspace = (
             if (next) openAt(next);
             return;
         }
-        if (!editing && !turnSheets(1) && !presenting) addSheet();
+        if (!editing && !turnSheets(1) && !using) addSheet();
     };
     /** What a turn to the opening after this one, or before it, shows; null where there is none. */
     const turned = (way: -1 | 1): SheetView | null => editing ? null : turnView({ active, beside }, way, reading());
@@ -7498,10 +7476,10 @@ export const createWorkspace = (
             return;
         }
         const last = turned(1) === null;
-        nextBtn.hidden = last && presenting;
+        nextBtn.hidden = last && using;
         // Two sheets whole in sight are both counted, and the name is the one's worked on.
-        // Presented, the sheets are counted among those presented.
-        const order = presenting ? presentedNow() : sheets.map((_, index) => index);
+        // In the ops mode the sheets are counted among those presented.
+        const order = using ? presentedNow() : sheets.map((_, index) => index);
         const first = order.indexOf(Math.min(active, active + beside)) + 1;
         const place = beside === 0 ? `${first}` : `${first}–${first + 1}`;
         // The sheet's name and its place, so where one is is always seen (U-05);
@@ -7526,12 +7504,12 @@ export const createWorkspace = (
     for (const [button, turn] of [[previousBtn, turnBack], [nextBtn, turnForward]] as const) {
         button.addEventListener('click', (event) => {
             turn();
-            // Pressed by a pointer, a button does not keep the keys from turning the sheets presented.
-            if (presenting && event.detail > 0) scroller.focus({ preventScroll: true });
+            // Pressed by a pointer, a button does not keep the keys from turning the sheets in the ops mode.
+            if (using && event.detail > 0) scroller.focus({ preventScroll: true });
         });
     }
-    /** Every sheet, or while presenting every one presented, numbered, the shown one marked: choosing one shows it. */
-    const sheetEntries = (): MenuEntry[] => (presenting ? presentedNow() : sheets.map((_, index) => index)).map((index, place): MenuEntry => {
+    /** Every sheet, or in the ops mode every one presented, numbered, the shown one marked: choosing one shows it. */
+    const sheetEntries = (): MenuEntry[] => (using ? presentedNow() : sheets.map((_, index) => index)).map((index, place): MenuEntry => {
         const each = sheets[index]!;
         const ticking = runningClocks(each).length > 0;
         return {
@@ -7577,12 +7555,12 @@ export const createWorkspace = (
         showPopupMenu({ x: box.left, y: box.top }, tr('Sheets'), [
             ...sheetEntries(),
             ...(stops.length > 0 ? ['separator' as const, ...stops] : []),
-            ...(presenting ? [] : ['separator' as const, { label: tr('Add sheet'), icon: menuIcon(ICONS.add), run: () => addSheet() }])
+            ...(using ? [] : ['separator' as const, { label: tr('Add sheet'), icon: menuIcon(ICONS.add), run: () => addSheet() }])
         ]);
     });
 
-    // A swipe turns the sheets: up and down where they are read (presented, or
-    // in the ops mode; else a finger going down moves the page and the panel
+    // A swipe turns the sheets: up and down where they are read (in the ops
+    // mode; else a finger going down moves the page and the panel
     // under it), across anywhere, toward the side the book is bound on.
     const edges = (): PageEdges => {
         const [left, right] = edgesOf(scroller.scrollLeft, scroller.clientWidth, scroller.scrollWidth);
@@ -8058,8 +8036,8 @@ export const createWorkspace = (
             onChanged();
         });
         const sized = presented ? setting('Screen size', presentSize('Any size', undefined), presentSize('Large', 'large'), presentSize('Small', 'small')) : null;
-        if (sized) sized.title = 'How large a screen Present shows this sheet on: a computer\'s or a tablet\'s, a phone\'s however it is held, or any';
-        if (presented) presented.title = 'Which screens Present shows this sheet on: one lying wide, as a computer\'s, one standing high, as a phone\'s, any or none';
+        if (sized) sized.title = 'How large a screen the ops mode shows this sheet on: a computer\'s or a tablet\'s, a phone\'s however it is held, or any';
+        if (presented) presented.title = 'Which screens the ops mode shows this sheet on: one lying wide, as a computer\'s, one standing high, as a phone\'s, any or none';
         // Each sheet's own language, chosen on its back: sheets of one workbook may be written in different ones.
         const tongues: HTMLButtonElement[] = [];
         for (const name of languages.names) {
@@ -8579,14 +8557,13 @@ export const createWorkspace = (
 
     // A state a clock or keys move is saved at its start, unless set to be saved as it is.
     function saveWorkbook(): SavedBook {
-        const keepsUsing = presenting ? keptUsing : using;
         const book = saveBook(sheets, active, Object.fromEntries(libraries), (card) => card.keepValue === true || !isLive(card));
-        return showNames || keepsUsing || showGrid || !showPerspective || rightBound || symbols.length > 0 ? { ...book, book: { ...(symbols.length > 0 ? { symbols: saveSymbols(symbols) } : {}), ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(showPerspective ? {} : { showPerspective: false }), ...(rightBound ? { rightBound: true } : {}), ...(keepsUsing ? { using: true } : {}) } } : book;
+        return showNames || showGrid || !showPerspective || rightBound || symbols.length > 0 ? { ...book, book: { ...(symbols.length > 0 ? { symbols: saveSymbols(symbols) } : {}), ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(showPerspective ? {} : { showPerspective: false }), ...(rightBound ? { rightBound: true } : {}) } } : book;
     }
 
     /** Puts `saved` in place of the workbook, with nothing to undo; `then` once its languages have started and it shows. */
     function load(saved: unknown, then?: () => void, key?: string): void {
-        present(false);
+        setUsing(false);
         stopAll(false);
         if (historyKey !== undefined) keptHistories.set(historyKey, history.keep());
         historyKey = key;
@@ -8606,7 +8583,6 @@ export const createWorkspace = (
         root.classList.remove('hides-shapes');
         rightBound = (outer.book as { rightBound?: unknown } | undefined)?.rightBound === true;
         beside = 0;
-        noteUsing((outer.book as { using?: unknown } | undefined)?.using === true);
         const book = readSavedBook(saved, makeId);
         startLanguages(book.sheets.map(languageOf), () => {
             ({ sheets, active } = readSavedBook(saved, makeId, rules));
@@ -8640,11 +8616,11 @@ export const createWorkspace = (
     const tools = (): CanvasTools => {
         // Before the first workbook is put on the canvas there are no sheets, and so nothing to offer:
         // the panel kept on its back asks at once, and the first draw paints the tools.
-        if (sheets.length === 0) return { state: 'dev', canvas: [], chosen: null };
+        // In the ops mode the panel is put away.
+        if (sheets.length === 0 || using) return { state: 'dev', canvas: [], chosen: null };
         if (flipped) {
             return { state: 'back', canvas: [{ label: tr('Turn back over'), icon: menuIcon(ICONS.flip), run: () => flip(false) }], chosen: null };
         }
-        if (using) return { state: 'ops', canvas: useMenuEntries(), chosen: null };
         const view = scroller.getBoundingClientRect();
         const box = surface.getBoundingClientRect();
         const into = openShape();
@@ -8685,7 +8661,6 @@ export const createWorkspace = (
         restore: (saved, then, key) => load(saved, then, key),
         placeChanged: () => paintTurns(),
         toast: (text) => toast(text),
-        using: () => using,
         setUsing
     };
 };
