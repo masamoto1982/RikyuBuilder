@@ -9,7 +9,7 @@ import type { GuestValue } from './guest-language';
 import { hasJapanese } from './menu-text';
 import { patternChosen, PATTERN_FIELDS, PATTERN_KIND_NAMES, withNumber } from './pattern-menu';
 import {
-    dotRadius, DOTS_TOUCH, groundColor, isSeenThrough, patternKind, patternPath, PATTERNS, readPattern, samePlace, savedFill, tracePattern,
+    dotRadius, DOTS_TOUCH, groundColor, isSeenThrough, paintPattern, patternKind, patternPath, PATTERNS, readPattern, samePlace, savedFill, tracePattern,
     type Box, type Pattern, type PatternKind, type Tone
 } from './tones';
 
@@ -225,7 +225,8 @@ describe('RB-VER-023-A: a drawing filled with patterns', () => {
         const names = (): string[] => calls.map(([name]) => name);
         paintDrawing(context, drawing(list(rec({ view: nums(10, 10) }), rec({ rect: nums(2, 2, 4, 4), fill: rec({ tone: str('dots'), angle: num(0) }), line: str('red') }))), 200, 100);
         expect(names().filter((name) => name !== 'arc' && name !== 'moveTo' && name !== 'closePath')).toEqual(
-            ['save', 'beginPath', 'rect', 'save', 'clip', 'fillRect', 'beginPath', 'fill', 'restore', 'beginPath', 'rect', 'stroke', 'restore']);
+            // The dots are more than are filled at once, so in two parts.
+            ['save', 'beginPath', 'rect', 'save', 'clip', 'fillRect', 'beginPath', 'fill', 'beginPath', 'fill', 'restore', 'beginPath', 'rect', 'stroke', 'restore']);
         const centres = calls.filter(([name]) => name === 'arc').map(([, x, y]) => [x as number, y as number]);
         expect(centres.length).toBeGreaterThan(0);
         expect(centres.every(([x, y]) => Math.abs(x! / 8 - Math.round(x! / 8)) < 1e-9 && Math.abs(y! / 8 - Math.round(y! / 8)) < 1e-9)).toBe(true);
@@ -237,6 +238,64 @@ describe('RB-VER-023-A: a drawing filled with patterns', () => {
         calls.length = 0;
         paintDrawing(context, drawing(rec({ path: list({ t: 'nil' }, { t: 'nil' }), fill: rec({ tone: str('dots') }) })), 100, 100);
         expect(names()).toContain('fill');
+    });
+});
+
+describe('RB-VER-023-A: a tone painted a part at a time', () => {
+    type Path = { readonly circles: { x: number; y: number; r: number; hole: boolean }[]; readonly polygons: number[][] };
+    const empty = (): Path => ({ circles: [], polygons: [] });
+    /** The paths `paintPattern` fills, one after the other. */
+    const filled = (pattern: Pattern, box: Box): Path[] => {
+        const fills: Path[] = [];
+        let path = empty();
+        let corners: number[] = [];
+        const context = {
+            fillStyle: '',
+            fillRect: () => undefined,
+            beginPath: () => { path = empty(); },
+            moveTo: (x: number, y: number) => { corners = [x, y]; },
+            lineTo: (x: number, y: number) => { corners.push(x, y); },
+            arc: (x: number, y: number, r: number, _from: number, _to: number, hole: boolean) => { path.circles.push({ x, y, r, hole }); corners = []; },
+            closePath: () => { if (corners.length > 2) path.polygons.push(corners); },
+            fill: () => { fills.push(path); }
+        };
+        paintPattern(context as unknown as CanvasRenderingContext2D, pattern, box, box);
+        return fills;
+    };
+    /** Whether `path`, filled non-zero, inks the point. */
+    const inks = ({ circles, polygons }: Path, x: number, y: number): boolean =>
+        circles.reduce((turns, each) => (Math.hypot(each.x - x, each.y - y) < each.r ? turns + (each.hole ? -1 : 1) : turns), polygons.filter((each) => inside(each, x, y)).length) !== 0;
+
+    const TONES: Tone[] = [10, 30, 60, 78, 79, 90].flatMap((density) => [0, 30, 45].map((angle): Tone => ({ ...PATTERNS.dots, density, angle })));
+    const RUNS: Tone[] = [[0, 100], [90, 20], [85, 95]].map(([from, to], index): Tone => ({ ...PATTERNS.gradient, density: [from!, to!], angle: 15 * index }));
+
+    it.each([...TONES, ...RUNS].map((tone) => [JSON.stringify([tone.density, tone.angle]), tone] as const))('is the picture one path of it is: %s', (_, tone) => {
+        const fills = filled(tone, BOX);
+        expect(fills.length).toBeGreaterThan(1);
+        const { circles, polygons } = traced(tone);
+        const whole: Path = { circles, polygons: polygons.map((each) => [...each]) };
+        const differing: string[] = [];
+        for (let x = 0.37; x < BOX.width; x += 2.71) for (let y = 0.41; y < BOX.height; y += 2.83) {
+            if (fills.some((each) => inks(each, x, y)) !== inks(whole, x, y)) differing.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+        }
+        expect(differing).toEqual([]);
+    });
+
+    it('never fills many dots at once, however many there are', () => {
+        const page: Box = { x: 0, y: 0, width: 784, height: 1104 };
+        for (const tone of [...TONES, ...RUNS]) {
+            const fills = filled({ ...tone, pitch: 4 }, page);
+            // 256, and no more past it than one band of an even ground holds.
+            expect(Math.max(...fills.map(({ circles }) => circles.length))).toBeLessThan(1000);
+            expect(fills.reduce((count, { circles }) => count + circles.length, 0)).toBeGreaterThan(40000);
+        }
+    });
+
+    it('lays what is filled apart well over its neighbour, so that no seam shows', () => {
+        const [first, second] = filled({ ...PATTERNS.dots, density: 90, angle: 0, pitch: 10 }, { ...BOX, width: 1600 });
+        const foot = Math.max(...first!.polygons.flat().filter((_, index) => index % 2 === 1));
+        const head = Math.min(...second!.polygons.flat().filter((_, index) => index % 2 === 1));
+        expect(foot - head).toBeCloseTo(4);
     });
 });
 

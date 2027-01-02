@@ -181,8 +181,14 @@ export interface Box {
     readonly height: number;
 }
 
-/** What a pattern is drawn with: one path, filled non-zero, in which a hole takes away from what is round it. */
+/**
+ * What a pattern is drawn with: filled non-zero, a hole taking away from the
+ * polygon drawn last before it. Each polygon with its holes, and each dot,
+ * may be filled by itself or all as one path, and the picture is the same.
+ */
 export interface PatternPen {
+    /** Whether it fills what it is given a part at a time: an even ground full of holes then comes in bands, each followed by its own holes, rather than whole. */
+    readonly inParts?: boolean;
     /** A polygon, its corners (x, y, x, y…) clockwise as seen. */
     polygon(points: readonly number[]): void;
     circle(x: number, y: number, radius: number, hole: boolean): void;
@@ -193,6 +199,19 @@ export const DOTS_TOUCH = 100 * (Math.PI / 4);
 
 /** The radius of dots `pitch` apart that cover `density` percent. */
 export const dotRadius = (density: number, pitch: number): number => pitch * Math.sqrt(density / 100 / Math.PI);
+
+/** How far inked squares lie over each other, in steps of the lattice, so that no seam shows between two filled as one path. */
+const LAP = 0.02;
+
+/**
+ * As `LAP`, between two that may be filled one after the other: wide enough
+ * to cover the soft edges of both, and short of the widest hole, which comes
+ * within 0.23 of its square's edge.
+ */
+const LAP_APART = 0.2;
+
+/** How many rows of the lattice a band of an even ground spans. */
+const BAND_ROWS = 2;
 
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
@@ -228,6 +247,9 @@ const traceTone = (tone: Tone, box: Box, window: Box, pen: PatternPen): void => 
     const [us, vs] = [corners.map(([u]) => u), corners.map(([, v]) => v)];
     const [left, right, top, bottom] = [Math.floor(Math.min(...us)) - 1, Math.ceil(Math.max(...us)) + 1, Math.floor(Math.min(...vs)) - 1, Math.ceil(Math.max(...vs)) + 1];
     const all = (): void => pen.polygon(cornersOf(window).flat());
+    const inParts = pen.inParts === true;
+    /** Inks what lies between two corners of the lattice. */
+    const ink = (u: number, v: number, toU: number, toV: number): void => pen.polygon([...point(u, v), ...point(toU, v), ...point(toU, toV), ...point(u, toV)]);
     if (tone.tone === 'lines') {
         const half = (density as number) / 200;
         if (half >= 0.5) return all();
@@ -249,8 +271,11 @@ const traceTone = (tone: Tone, box: Box, window: Box, pen: PatternPen): void => 
     }
     const isDark = (u: number, v: number): boolean => densityAt(...point(u, v)) > DOTS_TOUCH;
     const even = typeof density === 'number';
-    if (even && density > DOTS_TOUCH) all();
+    const ground = even && density > DOTS_TOUCH;
+    const inBands = ground && density < 100 && inParts;
+    if (ground && !inBands) all();
     for (let v = top; v <= bottom; v += 1) {
+        if (inBands && (v - top) % BAND_ROWS === 0) ink(left, v - LAP_APART, right + 1, v + BAND_ROWS + LAP_APART);
         for (let u = left; u <= right; u += 1) {
             const [x, y] = point(u, v);
             if (!inSight(x, y)) continue;
@@ -263,8 +288,11 @@ const traceTone = (tone: Tone, box: Box, window: Box, pen: PatternPen): void => 
             const [gapX, gapY] = point(u + 0.5, v + 0.5);
             const gap = densityAt(gapX, gapY);
             if (gap <= DOTS_TOUCH) continue;
-            // A little over its own square, so that no seam shows between two.
-            if (!even) pen.polygon([...point(u - 0.02, v - 0.02), ...point(u + 1.02, v - 0.02), ...point(u + 1.02, v + 1.02), ...point(u - 0.02, v + 1.02)]);
+            if (!even) {
+                // Further only over a dark one: a pale one shows what it is laid over.
+                const over = (du: number, dv: number): number => (inParts && isDark(u + 0.5 + du, v + 0.5 + dv) ? LAP_APART : LAP);
+                ink(u - over(-1, 0), v - over(0, -1), u + 1 + over(1, 0), v + 1 + over(0, 1));
+            }
             if (gap < 100) pen.circle(gapX, gapY, dotRadius(100 - gap, pitch), true);
         }
     }
@@ -344,15 +372,29 @@ export const patternPath = (pattern: Pattern, box: Box, window: Box = box): stri
     return parts.join('');
 };
 
+/** How many dots or holes are filled at once: the time a path takes grows with the square of them. */
+const DOTS_AT_ONCE = 256;
+
 /** Fills what `context` is clipped to with `pattern`, as it fills `box`; only what shows in `window` is drawn. */
 export const paintPattern = (context: CanvasRenderingContext2D, pattern: Pattern, box: Box, window: Box): void => {
     if (pattern.ground !== 'none') {
         context.fillStyle = cssColor(pattern.ground);
         context.fillRect(window.x, window.y, window.width, window.height);
     }
+    context.fillStyle = cssColor(pattern.color);
+    let dots = 0;
+    /** Fills what is drawn so far once it is enough; never before a hole, which belongs with the polygon before it. */
+    const pause = (): void => {
+        if (dots < DOTS_AT_ONCE) return;
+        context.fill();
+        context.beginPath();
+        dots = 0;
+    };
     context.beginPath();
     tracePattern(pattern, box, window, {
+        inParts: true,
         polygon: (points) => {
+            pause();
             for (let index = 0; index < points.length; index += 2) {
                 if (index === 0) context.moveTo(points[0]!, points[1]!);
                 else context.lineTo(points[index]!, points[index + 1]!);
@@ -360,11 +402,12 @@ export const paintPattern = (context: CanvasRenderingContext2D, pattern: Pattern
             context.closePath();
         },
         circle: (x, y, radius, hole) => {
+            if (!hole) pause();
+            dots += 1;
             context.moveTo(x + radius, y);
             context.arc(x, y, radius, 0, Math.PI * 2, hole);
             context.closePath();
         }
     });
-    context.fillStyle = cssColor(pattern.color);
     context.fill();
 };

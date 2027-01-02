@@ -603,12 +603,12 @@
     },
     "src/rikyu-builder/tones.ts": {
       "branches": {
-        "covered": 143,
-        "count": 147
+        "covered": 160,
+        "count": 164
       },
       "lines": {
-        "covered": 188,
-        "count": 190
+        "covered": 208,
+        "count": 210
       }
     },
     "src/rikyu-builder/value-display.ts": {

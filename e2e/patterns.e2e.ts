@@ -50,6 +50,24 @@ test('a pattern is cut to its outline, and is the same from a shape and from a d
     expect(Math.abs(ami - zu)).toBeLessThan(2);
 });
 
+test('dark and running dots are the same from a shape, drawn whole, and from a drawing, painted a part at a time', async ({ app }) => {
+    const tones = [['koi', { tone: 'dots', density: 90, angle: 30 }, "{ tone: 'dots' density: 90 angle: 30 }"], ['nagare', { tone: 'dots', density: [0, 100], toward: 90 }, "{ tone: 'dots' density: [ 0 100 ] }"]] as const;
+    await app.openWith({
+        name: 'Sheet1',
+        shapes: tones.flatMap(([name, fill, text], index) => [
+            shape(name, 80, 80 + 240 * index, undefined, { ...large, style: plain(fill) }),
+            shape(`${name}zu`, 320, 80 + 240 * index, undefined, { ...large, style: plain('white'), ...drawing(`{ rect: [ 0 0 160 160 ] fill: ${text} }`) })
+        ])
+    });
+    for (const [name] of tones) {
+        await expect(app.shape(`${name}zu`).locator('canvas')).toBeVisible();
+        for (const top of [10, 40, 70]) {
+            const where = [10, top, 80, 20] as const;
+            await expect.poll(async () => Math.abs(await app.ink(name, [...where]) - await app.ink(`${name}zu`, [...where]))).toBeLessThan(3);
+        }
+    }
+});
+
 test('a shape moved keeps to the page\'s lattice, and an effect fills another shape', async ({ app }) => {
     await app.openWith({
         name: 'Sheet1',
