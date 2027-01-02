@@ -6,7 +6,7 @@
 // as it was. How large is eye.ts's sum; which horizon, perspective-placing.ts's.
 // No DOM here: every rule is tested on its own.
 
-import { cardRect, rectHolds, SQUARE, type Card, type PlacedSymbol, type Rect } from './card-model';
+import { cardRect, rectHolds, rectsOverlap, SQUARE, type Card, type PlacedSymbol, type Rect } from './card-model';
 import type { Point } from './drawing';
 import { LEAST_OFF, sizeAt, staysOff } from './eye';
 import { belowHorizon, type Horizon } from './perspective';
@@ -157,16 +157,11 @@ export const stretchedStanding = (card: Card, art: SymbolArt, at: string, dx: nu
 
 // ── Moving ──────────────────────────────────────────────────────────────────
 
-/**
- * Follows `moved`, shapes of `cards` about to be moved together: given how
- * far, answers how far they may go, on the grid, for each standing among
- * them to stay on its side of the horizon and, grown, within `roomOf` it;
- * and those standing as they then are, by id.
- */
-export const movingStanding = (moved: readonly Card[], cards: readonly Card[], artOf: ArtOf, roomOf: (card: Card) => Rect): ((by: Point) => { readonly by: Point; readonly stood: ReadonlyMap<string, Card> }) => {
+/** Given how far, those standing among `moved`, shapes of `cards`, as they then are, by id; and whether each stays on its side of the horizon and, grown, within `roomOf` it. */
+const standingMoved = (moved: readonly Card[], cards: readonly Card[], artOf: ArtOf, roomOf: (card: Card) => Rect): ((by: Point) => { readonly fits: boolean; readonly stood: ReadonlyMap<string, Card> }) => {
     const ids = new Set(moved.map((card) => card.id));
     const standing = cards.filter((card) => card.symbol?.stands && ids.has(card.id) && artOf(card));
-    const at = ([dx, dy]: Point): { readonly fits: boolean; readonly stood: ReadonlyMap<string, Card> } => {
+    return ([dx, dy]) => {
         const all = cards.map((card) => (ids.has(card.id) ? { ...card, x: card.x + dx, y: card.y + dy } : card));
         const now = new Map<string, Card>();
         let fits = true;
@@ -182,9 +177,19 @@ export const movingStanding = (moved: readonly Card[], cards: readonly Card[], a
         }
         return { fits, stood: now };
     };
+};
+
+/**
+ * Follows `moved`, shapes of `cards` about to be moved together: given how
+ * far, answers how far they may go, on the grid, for each standing among
+ * them to stay on its side of the horizon and, grown, within `roomOf` it;
+ * and those standing as they then are, by id.
+ */
+export const movingStanding = (moved: readonly Card[], cards: readonly Card[], artOf: ArtOf, roomOf: (card: Card) => Rect): ((by: Point) => { readonly by: Point; readonly stood: ReadonlyMap<string, Card> }) => {
+    const at = standingMoved(moved, cards, artOf, roomOf);
     return (by) => {
         const whole = at(by);
-        if (whole.fits || standing.length === 0) return { by, stood: whole.stood };
+        if (whole.fits) return { by, stood: whole.stood };
         // Drawn back a square at a time, along the one way or the other, or both: as little as will do.
         const back = (part: number, squares: number): number => Math.sign(part) * Math.max(0, Math.abs(part) - squares * SQUARE);
         const most = Math.ceil(Math.max(Math.abs(by[0]), Math.abs(by[1])) / SQUARE);
@@ -196,4 +201,47 @@ export const movingStanding = (moved: readonly Card[], cards: readonly Card[], a
         }
         return { by: [0, 0], stood: at([0, 0]).stood };
     };
+};
+
+// ── Copying ─────────────────────────────────────────────────────────────────
+
+/**
+ * Keeps `copies`, already among `cards`, of `originals` copied without the
+ * shape they stand in, in that shape: those of one shape moved together, as
+ * far aside as clears all that stand there, else the least that shows them,
+ * and worked out from the sizes their originals are. The two lists go side by
+ * side. Where nothing beside them is in the room of the shape, a copy is left
+ * as it was laid.
+ */
+export const keepStanding = (originals: readonly Card[], copies: readonly Card[], cards: Card[], artOf: ArtOf, roomOf: (card: Card) => Rect): void => {
+    const before = cards.filter((card) => !copies.includes(card));
+    const ids = new Set(originals.map((card) => card.id));
+    const apart = new Map<string, Card[]>();
+    for (const card of before) {
+        if (!ids.has(card.id) || !card.symbol?.stands || card.parent === undefined || ids.has(card.parent) || !artOf(card)) continue;
+        apart.set(card.parent, [...(apart.get(card.parent) ?? []), card]);
+    }
+    for (const [parent, standing] of apart) {
+        const at = standingMoved(standing, before, artOf, roomOf);
+        const there = before.filter((card) => card.parent === parent && card.symbol?.stands).map(cardRect);
+        const most = Math.ceil(roomOf(standing[0]!).width / SQUARE);
+        // Aside along the ground, nearest first and to the right before the left.
+        const asides = Array.from({ length: most }, (_, index) => [(index + 1) * SQUARE, -(index + 1) * SQUARE]).flat();
+        let chosen: ReadonlyMap<string, Card> | null = null;
+        for (const aside of asides) {
+            const { fits, stood: now } = at([aside, 0]);
+            if (!fits) continue;
+            chosen ??= now;
+            if ([...now.values()].some((card) => there.some((rect) => rectsOverlap(cardRect(card), rect)))) continue;
+            chosen = now;
+            break;
+        }
+        for (const [id, { x, y, rows, columns, symbol }] of chosen ?? []) {
+            const copy = copies[originals.findIndex((card) => card.id === id)]!;
+            Object.assign(copy, { x, y, rows, columns, symbol, parent });
+            // In front of its original, not of all that is in the shape.
+            cards.splice(cards.indexOf(copy), 1);
+            cards.splice(cards.findIndex((card) => card.id === id) + 1, 0, copy);
+        }
+    }
 };

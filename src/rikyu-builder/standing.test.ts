@@ -10,7 +10,7 @@ import { cardRect, DEFAULT_STYLE, innerTrim, newCard, readSavedCards, rectHolds,
 import { turnCards, type Point } from './drawing';
 import { belowHorizon, type Perspective } from './perspective';
 import { dragPoint, footOf, horizonRound, placePerspective } from './perspective-placing';
-import { drivenStanding, movingStanding, setStanding, settleAll, settled, standingOf, stoodAnew, stood, stretchedStanding, turnedStanding } from './standing';
+import { drivenStanding, keepStanding, movingStanding, setStanding, settleAll, settled, standingOf, stoodAnew, stood, stretchedStanding, turnedStanding } from './standing';
 import { artOf, pointPlaced, spotBox, symbolScale, turnedSymbol } from './symbol-art';
 
 const shape = (name: string, x: number, y: number, columns: number, rows: number, parent?: string): Card =>
@@ -197,6 +197,51 @@ describe('a symbol standing, worked by hand', () => {
         expect(scaleOf(drivenStanding({ ...hito, y: 204 }, hito, ART, cards))).toBe(0.5);
         const sized = drivenStanding({ ...hito, rows: 24, columns: 8 }, hito, ART, cards);
         expect(symbolScale(ART, sized.symbol!, 64, 192)).toBe(2);
+    });
+});
+
+describe('a symbol standing, copied', () => {
+    /** `names` copied as Duplicate lays them: on the sheet, in no shape. */
+    const copied = (cards: Card[], ...names: string[]): Card[] => {
+        const originals = names.map((name) => named(cards, name));
+        const copies = originals.map(({ parent: _parent, ...card }): Card => ({ ...card, id: `${card.id}2`, name: `${card.name}2`, x: 0, y: 0 }));
+        cards.push(...copies);
+        keepStanding(originals, copies, cards, artOfAll, roomOf(cards));
+        return copies;
+    };
+    it('stays in its shape, beside it, as large, and grows and shrinks as it does', () => {
+        const cards = scene([placed('hito', 400, 304)]);
+        const [copy] = copied(cards, 'hito');
+        expect(copy).toMatchObject({ x: 432, y: 304, columns: 4, rows: 12, parent: 'koma', symbol: named(cards, 'hito').symbol });
+        expect(settleAll(cards, artOfAll)).toBe(false);
+        moved(cards, 'hito2', 0, -100);
+        expect(scaleOf(copy!)).toBe(0.5);
+        expect(cards.map((card) => card.name)).toEqual(['koma', 'hito2', 'hito']);
+    });
+    it('is laid clear of the others, on the left where the right has no room, and behind what is before them', () => {
+        const cards = scene([placed('hito', 832, 304), placed('tomo', 800, 304)]);
+        cards.push(shape('kotoba', 400, 100, 4, 4, 'koma'));
+        expect(copied(cards, 'hito')[0]).toMatchObject({ x: 768, parent: 'koma' });
+        expect(cards.at(-1)!.name).toBe('kotoba');
+    });
+    it('goes with the others copied, as far apart', () => {
+        const cards = scene([placed('hito', 400, 304), placed('tomo', 440, 320)]);
+        expect(copied(cards, 'hito', 'tomo').map(({ x, y }) => [x, y])).toEqual([[472, 304], [512, 320]]);
+    });
+    it('lies over the others where there is no clear place, a square off', () => {
+        const cards = scene([placed('hito', 400, 304)]);
+        Object.assign(named(cards, 'koma'), { x: 376, columns: 10 });
+        expect(copied(cards, 'hito')[0]).toMatchObject({ x: 408, parent: 'koma' });
+    });
+    it('is laid as any shape is when nothing beside it is in the room, its shape is copied too, or it does not stand', () => {
+        const tight = scene([placed('hito', 400, 304)]);
+        Object.assign(named(tight, 'koma'), { x: 392, columns: 6 });
+        expect(copied(tight, 'hito')[0]!.parent).toBeUndefined();
+        const whole = scene([placed('hito', 400, 304)]);
+        expect(copied(whole, 'koma', 'hito')[1]).toMatchObject({ x: 0, y: 0 });
+        const flat = scene([placed('hito', 400, 304)]);
+        setStanding([named(flat, 'hito')], flat, artOfAll, false);
+        expect(copied(flat, 'hito')[0]!.parent).toBeUndefined();
     });
 });
 
