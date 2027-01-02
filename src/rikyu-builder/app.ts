@@ -30,8 +30,6 @@ export interface RikyuBuilderOptions {
     readonly runExclusive: <T>(task: () => Promise<T>) => Promise<T>;
     /** The shown sheet's language changed: the header's editor button follows it. */
     readonly onLanguageShown?: (language: string) => void;
-    /** The canvas went into the ops mode or the dev mode: the header's mode button follows it. */
-    readonly onMode?: (using: boolean) => void;
 }
 
 export interface RikyuBuilder {
@@ -225,7 +223,6 @@ export const createRikyuBuilder = (options: RikyuBuilderOptions): RikyuBuilder =
         files: options.files,
         runExclusive: options.runExclusive,
         onLanguageShown: (language) => options.onLanguageShown?.(language),
-        onMode: (using) => options.onMode?.(using),
         projectName: () => projects.find((project) => project.key === shownKey)?.name ?? '',
         // A workbook file opens as a project of its own, beside the one shown, named after the file (U-10).
         openAsProject: (book, filename) => {

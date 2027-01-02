@@ -19,8 +19,6 @@ interface Slot {
     readonly match: RegExp;
     readonly label: string;
     readonly icon?: string;
-    /** Shows the item's own label (Ops mode, Dev mode) rather than the slot's. */
-    readonly ownLabel?: boolean;
     /** Left out, not greyed, where nothing offers it: it is for workbooks of one sort only. */
     readonly onlyOffered?: boolean;
 }
@@ -47,8 +45,7 @@ const SECTIONS: readonly Section[] = [
             { match: /^Show shapes$/u, label: 'Show shapes', icon: ICONS.kind, onlyOffered: true },
             { match: /^Show perspective$/u, label: 'Show perspective', icon: ICONS.perspective, onlyOffered: true },
             { match: /^Bind on the right$/u, label: 'Bind on the right', icon: ICONS.rightBound, onlyOffered: true },
-            { match: /^Present$/u, label: 'Present', icon: ICONS.present },
-            { match: /^(Ops|Dev) mode$/u, label: 'Ops mode', icon: ICONS.ops, ownLabel: true }
+            { match: /^Ops mode$/u, label: 'Ops mode', icon: ICONS.ops }
         ],
         also: /^(Go to sheet|Menu language)$/u
     },
@@ -135,8 +132,7 @@ export interface LaidSection {
 /**
  * The sections and their buttons for what the menus offer: in the dev mode
  * every slot keeps its place, greyed when nothing offers it (but one for
- * workbooks of one sort only); in the ops
- * mode, or on a sheet's back, only what is offered.
+ * workbooks of one sort only); on a sheet's back, only what is offered.
  */
 export const laySections = (tools: CanvasTools): LaidSection[] => {
     const items = [...spreadItems(tools.canvas), ...spreadItems(tools.chosen ?? [])];
@@ -151,7 +147,7 @@ export const laySections = (tools: CanvasTools): LaidSection[] => {
         for (const slot of section.slots) {
             const item = items.find((each) => !used.has(each) && slot.match.test(matched(each.label)));
             if (item) used.add(item);
-            if (item || (keepSlots && !slot.onlyOffered)) buttons.push({ label: item && slot.ownLabel ? bare(item.label) : tr(slot.label), item: item ?? null, ...(slot.icon ? { icon: slot.icon } : {}) });
+            if (item || (keepSlots && !slot.onlyOffered)) buttons.push({ label: tr(slot.label), item: item ?? null, ...(slot.icon ? { icon: slot.icon } : {}) });
         }
         for (const item of items) {
             if (used.has(item) || homeOf(item) !== section.name) continue;

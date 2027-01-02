@@ -2297,8 +2297,6 @@ export interface SavedBook {
         readonly showPerspective?: false;
         /** Whether the sheets run from right to left, bound on the right; from left to right without it. */
         readonly rightBound?: boolean;
-        /** Whether it opens in the ops mode, where shapes are used and not moved (U-03). */
-        readonly using?: boolean;
         /** Its symbols, drawings registered under a name to be placed again and again (symbols.ts). */
         readonly symbols?: readonly SavedSymbol[];
         readonly children: readonly SavedCard[];

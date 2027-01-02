@@ -760,12 +760,6 @@ body[data-page="sheet"] .container {
     min-height: 0;
 }
 
-/* The mode button shows the icon of the mode the Sheet is in. */
-#mode-btn[aria-pressed="true"] .mode-edit,
-#mode-btn[aria-pressed="false"] .mode-use {
-    display: none;
-}
-
 /* A phone's header: a slim bar with the title and the
    buttons as icons beside it, their names in their tooltips and for
    assistive technology. */
@@ -1809,13 +1803,13 @@ body[data-page="sheet"] .container {
     }
 }
 
-.workspace:is(.is-using, .is-presenting, .shows-back) .canvas-pen {
+.workspace:is(.is-using, .shows-back) .canvas-pen {
     display: none;
 }
 
 /* On a phone the sheet's place leaves the pen its room at both sides, so it stays centred. */
 @media (max-width: 768px) {
-    .workspace:not(.is-using, .is-presenting) .canvas-foot {
+    .workspace:not(.is-using) .canvas-foot {
         max-width: calc(100% - 2 * (8 * var(--square) + var(--space-md) + var(--space-xs)));
     }
 }
@@ -2752,16 +2746,16 @@ body[data-page="sheet"] .container {
 
 /* Presented, the sheets stand alone on the screen: what makes them is put
    away, and the sheet's place and the way out stand back until wanted. */
-body.is-presenting :is(header, footer),
-.workspace.is-presenting :is(.formula-bar, .panel, .canvas-zoom, .card-language) {
+body.is-using :is(header, footer),
+.workspace.is-using :is(.formula-bar, .panel, .canvas-zoom, .card-language) {
     display: none;
 }
 
-.canvas-present-end {
+.canvas-use-end {
     display: none;
 }
 
-.workspace.is-presenting {
+.workspace.is-using {
     & .workspace-areas > .canvas {
         flex: 1;
     }
@@ -2775,7 +2769,7 @@ body.is-presenting :is(header, footer),
         touch-action: pan-x pan-y;
     }
 
-    & .canvas-present-end {
+    & .canvas-use-end {
         position: absolute;
         top: var(--inner-trim);
         right: var(--inner-trim);
@@ -2783,7 +2777,7 @@ body.is-presenting :is(header, footer),
         display: inline-flex;
     }
 
-    & :is(.canvas-foot, .canvas-present-end) {
+    & :is(.canvas-foot, .canvas-use-end) {
         opacity: 0.45;
 
         &:is(:hover, :focus-within, :focus-visible) {

@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.20
+
+- **breaking** The app, modes — The ops mode and Present are one: the ops mode shows the sheets alone on the screen, as Present did, and Present is no more. It is not kept with the workbook, which always opens in the dev mode, one saved in the ops mode too. (2027-01-02)
+
 ## 1.0.0-beta.18
 
 - **compatible** The app, sheets — Screen size, beside Present on, presents a sheet on large screens or small ones alone, small being 600 pixels or less on the shorter side; so one workbook holds the pages for a computer and for a phone held either way. (2027-01-02)

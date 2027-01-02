@@ -177,7 +177,7 @@ test('the layers are shown and hidden, and a line is drawn with the perspective 
     await app.tool('Show perspective');
     await expect(app.perspectiveLines).not.toHaveCount(0);
 
-    // Used or presented, the workbook shows none of it.
+    // In the ops mode the workbook shows none of it.
     await app.tool('Ops mode');
     await expect(app.perspectiveLines).toHaveCount(0);
 });

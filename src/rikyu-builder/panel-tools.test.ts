@@ -13,7 +13,6 @@ const canvas: MenuEntry[] = [
     { label: 'Show names ✓', run },
     { label: 'Show grid', run },
     { label: 'Bind on the right', run },
-    { label: 'Present', run },
     { label: 'Ops mode', run },
     'separator',
     { label: 'Undo', run },
@@ -31,13 +30,13 @@ describe('the panel\'s back', () => {
         const edit = laid.find((section) => section.name === 'Edit')!;
         expect(edit.items.map((each) => each.label)).toEqual(['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Delete']);
         expect(edit.items.find((each) => each.label === 'Cut')!.item).toBeNull();
-        expect(laid.find((section) => section.name === 'Sheet')!.items.map((each) => each.label)).toEqual(['Turn sheet over', 'Show names', 'Show grid', 'Bind on the right', 'Present', 'Ops mode']);
+        expect(laid.find((section) => section.name === 'Sheet')!.items.map((each) => each.label)).toEqual(['Turn sheet over', 'Show names', 'Show grid', 'Bind on the right', 'Ops mode']);
     });
 
     it('leaves out, never greyed, what only some workbooks are offered', () => {
         const without = canvas.filter((each) => each === 'separator' || each.label !== 'Bind on the right');
         const sheet = laySections({ state: 'dev', canvas: without, chosen: null }).find((section) => section.name === 'Sheet')!;
-        expect(sheet.items.map((each) => each.label)).toEqual(['Turn sheet over', 'Show names', 'Show grid', 'Present', 'Ops mode']);
+        expect(sheet.items.map((each) => each.label)).toEqual(['Turn sheet over', 'Show names', 'Show grid', 'Ops mode']);
     });
 
     it('puts the chosen shapes\' items in their sections, the rest under Shape', () => {
@@ -55,9 +54,9 @@ describe('the panel\'s back', () => {
         expect(items('Edit')).toContain('Delete');
     });
 
-    it('shows only what is offered in the ops mode', () => {
-        const laid = laySections({ state: 'ops', canvas: [{ label: 'Undo', run }, { label: 'Dev mode', run }], chosen: null });
-        expect(laid.map((section) => [section.name, section.items.map((each) => each.label)])).toEqual([['Sheet', ['Dev mode']], ['Edit', ['Undo']]]);
+    it('shows only what is offered on a sheet\'s back', () => {
+        const laid = laySections({ state: 'back', canvas: [{ label: 'Undo', run }, { label: 'Show names', run }], chosen: null });
+        expect(laid.map((section) => [section.name, section.items.map((each) => each.label)])).toEqual([['Sheet', ['Show names']], ['Edit', ['Undo']]]);
     });
 });
 
