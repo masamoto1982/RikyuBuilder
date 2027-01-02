@@ -321,6 +321,16 @@
         "count": 73
       }
     },
+    "src/rikyu-builder/pen-look.ts": {
+      "branches": {
+        "covered": 11,
+        "count": 11
+      },
+      "lines": {
+        "covered": 9,
+        "count": 9
+      }
+    },
     "src/rikyu-builder/pen-tools.ts": {
       "branches": {
         "covered": 0,
@@ -624,11 +634,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4590
+        "count": 4592
       },
       "lines": {
         "covered": 11,
-        "count": 5429
+        "count": 5432
       }
     },
     "src/wasm-interpreter-types.ts": {
