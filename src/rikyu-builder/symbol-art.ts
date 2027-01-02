@@ -138,8 +138,9 @@ const middleOf = ({ x, y, width, height }: Rect): Point => [x + width / 2, y + h
 const turnedSize = (art: SymbolArt, placed: PlacedSymbol): { width: number; height: number } =>
     around(cornersOf({ x: -art.box.width / 2, y: -art.box.height / 2, width: art.box.width, height: art.box.height }).map((corner) => placedPoint(corner, placed, 1)));
 
-/** How many times its own size a symbol is drawn in a box `width` by `height`: whole in it, in its own proportions. */
+/** How many times its own size a symbol is drawn in a box `width` by `height`: whole in it, in its own proportions; or, standing, as large as it says. */
 export const symbolScale = (art: SymbolArt, placed: PlacedSymbol, width: number, height: number): number => {
+    if (placed.stands) return placed.stands.scale;
     const size = turnedSize(art, placed);
     return Math.min(width / size.width, height / size.height);
 };
@@ -202,12 +203,17 @@ export const placedPattern = (pattern: Pattern, { turn, flip }: Omit<PlacedSymbo
 
 /** Where the point `point` of a symbol's own page lies on the sheet, for it placed as `card` is. */
 export const pointPlaced = (art: SymbolArt, card: Card, placed: PlacedSymbol, point: Point): Point => {
-    const box = cardRect(card);
-    const [cx, cy] = middleOf(box);
-    const [mx, my] = middleOf(art.box);
-    const [dx, dy] = placedPoint([point[0] - mx, point[1] - my], placed, symbolScale(art, placed, box.width, box.height));
-    return [cx + dx, cy + dy];
+    const spot = spotInBox(art, placed, card.columns * SQUARE, card.rows * SQUARE);
+    const [dx, dy] = placedPoint([point[0] - spot.anchor[0], point[1] - spot.anchor[1]], placed, spot.scale);
+    return [card.x + spot.x + dx, card.y + spot.y + dy];
 };
+
+/** The box that holds all of `art` painted at `spot`, its lines' edges too. */
+export const spotBox = (art: SymbolArt, { x, y, anchor, scale, turn, flip }: SymbolSpot): Rect =>
+    around(cornersOf(art.box).map(([px, py]) => {
+        const [dx, dy] = placedPoint([px - anchor[0], py - anchor[1]], { turn, flip }, scale);
+        return [x + dx, y + dy] as const;
+    }), art.edge * scale);
 
 /**
  * Where `card`, a symbol placed when its picture was `was`, lies now that it
@@ -389,7 +395,8 @@ export const paintSymbol = (context: CanvasRenderingContext2D, art: SymbolArt, s
     context.restore();
 };
 
-/** Where a symbol placed is painted in its box, `width` by `height`, from the box's top-left: in the middle, whole, as it is turned. */
-export const spotInBox = (art: SymbolArt, placed: PlacedSymbol, width: number, height: number): SymbolSpot => ({
-    x: width / 2, y: height / 2, anchor: middleOf(art.box), scale: symbolScale(art, placed, width, height), turn: placed.turn, flip: placed.flip
-});
+/** Where a symbol placed is painted in its box, `width` by `height`, from the box's top-left: in the middle, whole, as it is turned; or, standing, its base point at its foot. */
+export const spotInBox = (art: SymbolArt, placed: PlacedSymbol, width: number, height: number): SymbolSpot => {
+    const [[x, y], anchor] = placed.stands ? [placed.stands.foot, art.base] : [[width / 2, height / 2] as const, middleOf(art.box)];
+    return { x, y, anchor, scale: symbolScale(art, placed, width, height), turn: placed.turn, flip: placed.flip };
+};

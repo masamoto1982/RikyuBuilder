@@ -31,6 +31,8 @@ export interface PerspectiveHost {
     readonly drawing: () => ReadonlySet<string> | null;
     /** A point is taken hold of. */
     readonly taken: () => void;
+    /** A point is being dragged, or was put back: what stands on the ground goes by it. */
+    readonly moved: () => void;
     /** A point was dragged and let go: a change to keep. */
     readonly changed: () => void;
 }
@@ -84,6 +86,7 @@ export const perspectiveLayer = (host: PerspectiveHost): PerspectiveLayer => {
             if (now.pointerId !== event.pointerId) return;
             moved = true;
             move((now.clientX - event.clientX) / host.zoom(), (now.clientY - event.clientY) / host.zoom(), now.shiftKey);
+            host.moved();
             paint();
         };
         const onUp = (last: PointerEvent): void => {
@@ -96,6 +99,7 @@ export const perspectiveLayer = (host: PerspectiveHost): PerspectiveLayer => {
                 cards.forEach((card, index) => {
                     if (before[index]) card.perspective = before[index];
                 });
+                host.moved();
                 paint();
             } else if (moved) host.changed();
         };

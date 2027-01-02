@@ -212,8 +212,11 @@ import { seenLine } from './smooth-line';
 import { betweenShapes, followed, followShapes, letGo, movedOff, shapesOfLine, takeEnds, takenEnds, turnsHolds, type Joining } from './line-ends';
 import { sheetGrids } from './sheet-grid';
 import { perspectiveLayer } from './perspective-layer';
+import { shifted, type Perspective } from './perspective';
 import { layerEntry, perspectiveEntry } from './perspective-menu';
-import { heldPerspectives, takenApart } from './perspective-placing';
+import { heldPerspectives, perspectiveAt, placedPerspective, takenApart } from './perspective-placing';
+import { drivenStanding, movingStanding, setStanding, settleAll, standingOf, stoodAnew, stretchedStanding, turnedStanding } from './standing';
+import { seenDrawing } from './drawing-eye';
 import { registerDialog, symbolListDialog } from './symbol-dialogs';
 import { symbolPictures } from './symbol-pictures';
 import { artHasPatterns, cornerFor, draggedSymbol, paintSymbol, refitSymbol, spotInBox, symbolBox, symbolScale, turnedSymbol, type SymbolArt } from './symbol-art';
@@ -592,6 +595,7 @@ export const createWorkspace = (
         // Its ends, and the held ends of one drawn by hand, follow their shapes, wherever those went.
         let rerouted = false;
         for (const each of editing ? [...sheets, editing.page] : sheets) {
+            if (settleAll(each.children, symbolArt) && each === sheet()) rerouted = true;
             const kept = dropLooseLines(each.children);
             if (kept.length < each.children.length) {
                 each.children = kept;
@@ -731,6 +735,7 @@ export const createWorkspace = (
         chosen: () => (drawMode ? findCard(drawnOver?.card) ?? null : picked.size > 1 ? null : selectedCard() ?? openShape()),
         drawing: () => (drawMode ? drawnOver?.found ?? new Set() : null),
         taken: () => { editor?.blur(); scroller.focus({ preventScroll: true }); },
+        moved: () => { if (settleAll(sheet().children, symbolArt)) draw(); else repaintSeen(); },
         changed: () => onChanged()
     });
     // Under the formula bar, the panel and the canvas beside it (on a phone, the panel under it).
@@ -1171,7 +1176,11 @@ export const createWorkspace = (
     };
     /** The shown sheet's shapes as their effects drive them, back to front. */
     const shownCards = (reader: Sheet = sheet()): Card[] => {
-        return drivenOrder(reader.children.filter(inOpened), driven.drives).map((card) => drivenCard(card, driven.drives.get(card.id), imageOf(reader)));
+        return drivenOrder(reader.children.filter(inOpened), driven.drives).map((card) => {
+            const shown = drivenCard(card, driven.drives.get(card.id), imageOf(reader));
+            const art = shown !== card && shown.symbol?.stands ? symbolArt(card) : null;
+            return art ? drivenStanding(shown, card, art, reader.children) : shown;
+        });
     };
 
     /**
@@ -1560,6 +1569,22 @@ export const createWorkspace = (
         if (canvas.parentElement !== shown) shown.replaceChildren(canvas);
     };
 
+    /** What `card`, a drawing, shows of `value`, its formula's: laid as its eye sees it in the perspective it is in. */
+    const drawingOf = (card: Card, value: GuestValue): Drawing | null => {
+        const drawing = readDrawing(value, (each) => showValue(each), pictures.symbolOf);
+        return drawing && seenDrawing(drawing, { perspective: drawing.eye?.perspective ? perspectiveRound(card) : undefined, box: cardRect(card) });
+    };
+    /** The perspective `card` is drawn in, its own or that of the nearest shape round it that has one. */
+    const perspectiveRound = (card: Card): Perspective | undefined => {
+        const { children } = sheetOf(card);
+        const scene = perspectiveAt(card, children);
+        return scene && placedPerspective(scene, children);
+    };
+    /** Draws again the drawings of the shown sheet whose perspective has changed, which `drawnKey` tells; no formula is worked out for it. */
+    const repaintSeen = (): void => {
+        if (sheet().children.some((card) => card.cell?.drawing && drawn.has(card.id) && drawn.get(card.id)!.key !== drawnKey(card))) draw();
+    };
+
     /** The square of a table chosen to type into (counted from 0, row 0 the columns' names), by the table's id. */
     const tableCursors = new Map<string, { row: number; column: number }>();
     const cursorOf = (card: Card): { row: number; column: number } => tableCursors.get(card.id) ?? { row: 0, column: 0 };
@@ -1833,7 +1858,7 @@ export const createWorkspace = (
             const result = card.cell?.kind === 'board' ? picture : values.get(card.id) ?? (of === editing?.page ? NOT_WORKED_OUT : undefined);
             cell.classList.toggle('is-error', result?.error !== undefined);
             cell.classList.remove('is-off-list');
-            const drawing = card.cell?.kind === 'board' && card.cell.drawing && picture?.value ? readDrawing(picture.value, (value) => showValue(value), pictures.symbolOf) : null;
+            const drawing = card.cell?.kind === 'board' && card.cell.drawing && picture?.value ? drawingOf(card, picture.value) : null;
             const grid = picture?.value && !card.cell?.drawing ? boardGrid(picture.value, (value) => showValue(value)) : null;
             cell.classList.toggle('is-board', grid !== null || drawing !== null);
             // A drawing with items it cannot draw is marked at its corner, saying why when pointed at.
@@ -2160,8 +2185,14 @@ export const createWorkspace = (
             card.name, card.rows, card.columns, card.corners, card.align, card.style, selection?.cardId === card.id ? 2 : picked.has(card.id) ? 1 : 0,
             card.path ?? null, card.line ?? null, using, card.smooth ?? 0,
             card.image ? [card.image.fit, card.image.src.length, card.image.src.slice(-24)] : null,
-            boundaryLanguage(card), clipOf(card), card.symbol ? [card.symbol, pictures.of(card.symbol.name)?.version] : null
+            boundaryLanguage(card), clipOf(card), card.symbol ? [card.symbol, pictures.of(card.symbol.name)?.version] : null,
+            card.cell?.drawing ? seenIn(card) : null
         ]);
+    /** The perspective a drawing is in, as it lies from it. */
+    const seenIn = (card: Card): Perspective | null => {
+        const placed = perspectiveRound(card);
+        return placed ? shifted(placed, -card.x, -card.y) : null;
+    };
     /** How much of `card` the shapes it is inside cut away, as a CSS inset from its own box; null when none. */
     const clipOf = (card: Card): string | null => {
         if (isConnector(card)) return null;
@@ -2945,7 +2976,7 @@ export const createWorkspace = (
         if (result?.error !== undefined) lines.push(result.error);
         else if (picture?.value) {
             // A drawing's items, or a board's squares, that cannot be read whole (S-08, S-09).
-            const problems = card.cell?.drawing ? readDrawing(picture.value, (value) => showValue(value), pictures.symbolOf)?.problems : boardGrid(picture.value, (value) => showValue(value))?.problems;
+            const problems = card.cell?.drawing ? drawingOf(card, picture.value)?.problems : boardGrid(picture.value, (value) => showValue(value))?.problems;
             lines.push(...(problems ?? []));
         }
         lines.push(...missingSymbol(card), ...(driven.problems.get(card.id) ?? []));
@@ -3556,10 +3587,13 @@ export const createWorkspace = (
         const now = pictures.of(symbol.name)?.art;
         if (was && now) {
             for (const each of sheets) for (const card of usesOf(symbol.name, each.children)) {
+                // One standing keeps its foot and is laid by that (settleAll).
+                if (card.symbol!.stands) continue;
                 const into = parentOf(card, each.children);
                 Object.assign(card, refitSymbol({ ...card, ...stood.boxes.get(card.id) }, card.symbol!, was, now, into ? innerTrim(cardRect(into)) : placeRect(orientationOf(each)), gridOffset(orientationOf(each))));
             }
         }
+        for (const each of sheets) settleAll(each.children, symbolArt);
         return true;
     }
     /** Registers the chosen shapes as the symbol `name`, which then stands in their place; why it is refused, or null. */
@@ -3599,6 +3633,13 @@ export const createWorkspace = (
         draw();
         changed();
         return null;
+    };
+    /** Stands `cards`, symbols placed, on the ground of the shape they are in, or no longer. */
+    const standOnGround = (cards: readonly Card[], stand: boolean): void => {
+        const near = setStanding(cards, sheet().children, symbolArt, stand);
+        toast(near.length > 0 ? `${near.map((card) => card.name).join(', ')} cannot stand with its foot, its base point, at the horizon: move it off it first.` : '');
+        draw();
+        onChanged();
     };
     /** A name for a shape that places the symbol `name`: that name numbered where it can be a shape's, else any. */
     const placedName = (name: string): string => {
@@ -4554,6 +4595,7 @@ export const createWorkspace = (
         }
         // Each stays within the inner trim of what it lies in, unless it lay past it already.
         const within = cards.map((card) => rectHolds(roomOf(card), cardRect(card)));
+        const before = sheet().children.map((card) => ({ ...card }));
         const outcome = arrangeOnPage(cards, () => {
             let moved = false;
             for (const card of cards) {
@@ -4563,9 +4605,11 @@ export const createWorkspace = (
                 card.x = x;
                 card.y = y;
             }
-            return moved && cards.every((card, i) => !within[i] || rectHolds(roomOf(card), cardRect(card))) ? true : moved ? null : false;
+            const standing = movingStanding(cards, before, symbolArt, roomOf)([columns * SQUARE, rows * SQUARE]);
+            if (standing.by[0] !== columns * SQUARE || standing.by[1] !== rows * SQUARE) return null;
+            return moved && cards.every((card, i) => card.symbol?.stands ||  !within[i] || rectHolds(roomOf(card), cardRect(card))) ? true : moved ? null : false;
         });
-        if (outcome === 'outside') toast('Shapes stay within the room at the edge of what they lie in: that would take one into it.');
+        if (outcome === 'outside') toast('Shapes stay within the room at the edge of what they lie in: that would take one into it, or one standing on the ground to its horizon.');
         if (outcome !== 'moved') return;
         movedOff(withDescendants(cards, sheet().children)).forEach(letGo);
         toast('');
@@ -5242,7 +5286,7 @@ export const createWorkspace = (
         const all = sheet().children;
         const shapes = cards.flatMap((each) => {
             const element = surface.querySelector<HTMLElement>(`.card[data-card="${each.id}"]`);
-            return element ? [{ card: each, element, before: cardRect(each), shaped: cardRect(each), bound: roomOf(each), inside: all.filter((child) => child.parent === each.id && !child.line) }] : [];
+            return element ? [{ card: each, element, before: cardRect(each), shaped: cardRect(each), stood: null as Card | null, bound: roomOf(each), inside: all.filter((child) => child.parent === each.id && !child.line) }] : [];
         });
         if (shapes.length === 0) return;
         const from = surfacePoint(event);
@@ -5267,6 +5311,11 @@ export const createWorkspace = (
                 if (at.includes('n')) top = Math.min(Math.max(Math.min(bound.y, top), before.y + dy), bottom - SQUARE);
                 if (at.includes('s')) bottom = Math.max(Math.min(bottom + dy, Math.max(farY, bottom)), top + SQUARE);
                 const art = symbolArt(shape.card);
+                if (art && shape.card.symbol!.stands) {
+                    const stood = stretchedStanding(shape.card, art, at, dx, dy, all);
+                    if (stood && rectHolds(bound, cardRect(stood))) Object.assign(shape, { stood, shaped: cardRect(stood) });
+                    continue;
+                }
                 if (art) {
                     // A symbol keeps its proportions; one that would run past the edge stays the size it last had.
                     const box = draggedSymbol(art, shape.card.symbol!, before, { x: left, y: top, width: right - left, height: bottom - top }, at);
@@ -5314,6 +5363,7 @@ export const createWorkspace = (
             }
             for (const shape of shapes) {
                 placeElement(shape.element, shape.shaped);
+                if (shape.stood) showStood(shape.element, shape.stood);
                 if (!shape.card.line) continue;
                 // A line is drawn in its box's pixels: stretched, it is drawn again, as wide as it was.
                 const { x, y, width, height } = shape.shaped;
@@ -5335,6 +5385,7 @@ export const createWorkspace = (
                 shape.card.x = shape.shaped.x;
                 shape.card.y = shape.shaped.y;
                 resizeCard(shape.card, shape.shaped.height / SQUARE, shape.shaped.width / SQUARE);
+                if (shape.stood) shape.card.symbol = shape.stood.symbol!;
             }
             loose.forEach(letGo);
             if (shapes.length === 1) putDown(shapes[0]!.card);
@@ -5558,6 +5609,11 @@ export const createWorkspace = (
             drawn.set(line.id, { element, key: drawnKey(line) });
         }
     };
+    /** Draws on `element` the picture of `stood`, a symbol standing as it is while it is dragged. */
+    const showStood = (element: HTMLElement, stood: Card): void => {
+        const picture = symbolElement(stood);
+        if (picture) element.querySelector('canvas.card-symbol')?.replaceWith(picture);
+    };
     /**
      * Starts moving `cards` together, `lead` taken at (`startX`, `startY`):
      * the answer follows the pointer with each move it is given and puts the
@@ -5575,7 +5631,9 @@ export const createWorkspace = (
         for (const element of elements) element?.classList.add('is-moving');
         // No card goes past the inner trim of what it lies in, the page or the shape it is inside (one past it already may stay, or come back in).
         const outermost = cards.filter((card) => !ancestorsOf(card, sheet().children).some((above) => cards.includes(above)));
-        const range = outermost.reduce((both, card) => {
+        // One standing on the ground is held by how large it is where it goes (standing.ts).
+        const standing = movingStanding(cards, sheet().children, symbolArt, roomOf);
+        const range = outermost.filter((card) => !card.symbol?.stands || !rectHolds(roomOf(card), cardRect(card))).reduce((both, card) => {
             const room = roomOf(card);
             const box = cardRect(card);
             const low = { x: room.x - box.x, y: room.y - box.y };
@@ -5593,8 +5651,16 @@ export const createWorkspace = (
                     x: Math.max(range.low.x, Math.min(at.x - lead.x, range.high.x)),
                     y: Math.max(range.low.y, Math.min(at.y - lead.y, range.high.y))
                 };
+                const { by: [x, y], stood } = standing([shift.x, shift.y]);
+                shift = { x, y };
                 elements.forEach((element, index) => {
                     if (!element) return;
+                    const now = stood.get(cards[index]!.id);
+                    if (now) {
+                        placeElement(element, cardRect(now));
+                        showStood(element, now);
+                        return;
+                    }
                     placeElement(element, { ...cardRect(cards[index]!), x: origins[index]!.x + shift.x, y: origins[index]!.y + shift.y });
                 });
                 followLines(new Map(cards.map((card, index) => [card.id, { ...card, ...(loose.has(card) ? { line: { ...card.line!, on: undefined } } : {}), x: origins[index]!.x + shift.x, y: origins[index]!.y + shift.y }])));
@@ -5778,14 +5844,19 @@ export const createWorkspace = (
         holds();
         movedOff(cards).forEach(letGo);
         settle(sheet().children);
+        stoodAnew(cards, sheet().children, symbolArt);
         if (cards.length === chosen.length) toast('');
         draw();
         onChanged();
     };
     /** Turns `card`, a symbol placed, its middle going to `middle`: as large as it was, in the box that holds it so. */
-    const turnPlaced = (card: Card, middle: Point, how: Turn): void => {
+    const turnPlaced = (card: Card, middle: Point, how: Turn, move: (point: Point) => Point): void => {
         const art = symbolArt(card);
         const was = card.symbol!;
+        if (art && was.stands) {
+            Object.assign(card, turnedStanding(card, art, turnedSymbol(was, how), move));
+            return;
+        }
         card.symbol = turnedSymbol(was, how);
         const size = art ? symbolBox(art, card.symbol, symbolScale(art, was, card.columns * SQUARE, card.rows * SQUARE)) : { rows: card.rows, columns: card.columns };
         Object.assign(card, size, cornerFor(middle, size, gridAt()));
@@ -6858,7 +6929,13 @@ export const createWorkspace = (
             }];
         }
         const [one] = placed;
+        const standing = standingOf(placed, sheet().children);
         return [
+            ...(standing ? [{
+                label: `${tr('Stands on the ground')}${standing.all ? ' ✓' : ''}`,
+                title: tr('It is as large as its foot, its base point, is far from the horizon: moved into the distance, it grows smaller'),
+                run: () => standOnGround(standing.grounded, !standing.all)
+            }] : []),
             ...(placed.length === 1 && symbolArt(one!) ? [{ label: tr('Edit the symbol'), icon: menuIcon(ICONS.symbol), title: tr('Opens the original: what is changed there changes wherever it is placed'), run: () => openSymbol(one!.symbol!.name) }] : []),
             { label: tr('Break link'), title: tr('Makes it shapes of its own, in one group, that no longer follow the symbol'), run: () => breakLinks(placed, true) }
         ];

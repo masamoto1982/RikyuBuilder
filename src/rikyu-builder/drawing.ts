@@ -137,7 +137,7 @@ export const turner = (cards: readonly Card[], turn: Turn): ((point: Point) => P
  * is always read upright. A symbol placed is turned by `placed`, given where
  * its middle goes. Answers whether anything changed.
  */
-export const turnCards = (cards: readonly Card[], turn: Turn, placed?: (card: Card, middle: Point, turn: Turn) => void): boolean => {
+export const turnCards = (cards: readonly Card[], turn: Turn, placed?: (card: Card, middle: Point, turn: Turn, move: (point: Point) => Point) => void): boolean => {
     const move = turner(cards, turn);
     if (!move) return false;
     const boxes = cards.map(boxOf);
@@ -151,7 +151,7 @@ export const turnCards = (cards: readonly Card[], turn: Turn, placed?: (card: Ca
             delete card.smooth;
         }
         const before = JSON.stringify([card.x, card.y, card.rows, card.columns, card.path, card.line?.points, card.symbol]);
-        if (card.symbol && placed) placed(card, move([box.x + box.width / 2, box.y + box.height / 2]), turn);
+        if (card.symbol && placed) placed(card, move([box.x + box.width / 2, box.y + box.height / 2]), turn, move);
         else if (card.line) {
             const placed = boxRings([toPixels([card.line.points], box)[0]!.map(move)]);
             Object.assign(card, { x: placed.x, y: placed.y, rows: placed.rows, columns: placed.columns });

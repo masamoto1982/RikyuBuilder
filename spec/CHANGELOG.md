@@ -15,6 +15,11 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.16
+
+- **compatible** Sheet, symbols — Stands on the ground, on a symbol placed in a shape with vanishing points, makes it as large as its foot is far from the horizon, as it is moved or the horizon is, and draws the further off behind. (2027-01-02)
+- **compatible** Sheet, drawings — `eye` sees what stands on a level ground: a symbol drawn by `use` at `[ x y z ]` is drawn where the eye sees it and as large; `perspective: TRUE` takes how it looks from the vanishing points the drawing is in. (2027-01-02)
+
 ## 1.0.0-beta.15
 
 - **compatible** Sheet, drawings — A symbol drawn by `use` may be told how wide it is, by `across`, its height following from its proportions; given `size` too, it is as large as fits in both. (2027-01-02)
