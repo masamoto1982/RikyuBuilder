@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.16</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.17</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -382,7 +382,7 @@
                     <h2><span class="secnum">2.3</span> 線</h2>
                     <p>線は手で描きます。シェイプではないので、名前も式も持たず、式やエフェクトから読まれることも動かされることもありません。</p>
                     <h3>線を描く</h3>
-                    <p>空のキャンバスのメニューの「線を描く」(Draw a line)で、手で線を描きます。1回選ぶごとに1本描けます。続けて描くときは、キャンバスの左上の「ペン」(Pen)を押します。もう一度押すか<code>Escape</code>でオフにするまで、シェイプの上でも、ドラッグするたびに線が引けます。オフのあいだ、ドラッグは今までどおり、シェイプを動かすか、範囲を選びます。スタイラスは、ペンがオフでも線を引き、動かさずに触れるとシェイプを選びます。</p>
+                    <p>空のキャンバスのメニューの「線を描く」(Draw a line)で、手で線を描きます。1回選ぶごとに1本描けます。続けて描くときは、キャンバスの左上の「ペン」(Pen)を押します。もう一度押すか<code>Escape</code>でオフにするまで、シェイプの上でも、ドラッグするたびに線が引けます。オンのあいだにメニューで選んだ線の色・太さ・種類と塗りは、次に描くものにも使われます(塗りは閉じた形だけ)。ペンをオフにすると、元の設定に戻ります。オフのあいだ、ドラッグは今までどおり、シェイプを動かすか、範囲を選びます。スタイラスは、ペンがオフでも線を引き、動かさずに触れるとシェイプを選びます。</p>
                     <ul class="ref-list">
                         <li><strong>一筆で描く</strong>: ドラッグすると、離すまでが1本になります。指でも描け、描いているあいだページは動きません。1.5ピクセルまでの手の震えは取り除かれます。</li>
                         <li><strong>点で描く</strong>: クリックすると、方眼に合わせた点を1つずつ置きます。ダブルクリック、最後の点をもう一度クリック、<code>Enter</code>、右クリックのどれかで終わります。<code>Backspace</code>は最後の点を取り消し、<code>Escape</code>は何も作らずにやめます。</li>

@@ -207,6 +207,7 @@ import {
 } from './drawing';
 import { strokeTool } from './stroke-tool';
 import { drawsByStylus, penTools } from './pen-tools';
+import { penLook } from './pen-look';
 import { smoothingEntry } from './smoothing-menu';
 import { seenLine } from './smooth-line';
 import { betweenShapes, followed, followShapes, letGo, movedOff, shapesOfLine, takeEnds, takenEnds, turnsHolds, type Joining } from './line-ends';
@@ -2658,6 +2659,7 @@ export const createWorkspace = (
 
     /** Gives the chosen shapes the style part `key` as `value`. */
     const restyle = <K extends keyof CardStyle>(key: K, value: CardStyle[K]): void => {
+        if (penOn) penStyle.keep(key, value);
         // A line has no inside to fill.
         if (!styleCards(key === 'fill' ? chosenShapes() : chosenCards(), key, value)) return;
         draw();
@@ -5465,6 +5467,8 @@ export const createWorkspace = (
     };
     /** Whether the pen is on: a press draws, line after line, until it is turned off. */
     let penOn = false;
+    /** What was chosen while the pen is on, to draw with next. */
+    const penStyle = penLook();
     const startDrawing = (on = false): void => {
         editor?.blur();
         if (drawMode) stopDrawing();
@@ -5483,6 +5487,7 @@ export const createWorkspace = (
     const stopDrawing = (): void => {
         drawMode = false;
         penOn = false;
+        penStyle.forget();
         pen.show(false);
         root.classList.remove('is-drawing');
         drawnOver = null;
@@ -5550,8 +5555,9 @@ export const createWorkspace = (
             const card: Card = {
                 ...box, id: makeId(), name: closed ? freshShapeName(bookCards(sheets), sheetNames(sheets), Math.random, (name) => rules.reserved(name, sheet())) : '',
                 corners: 4, align: DEFAULT_ALIGN, cell: null,
+                style: penStyle.styleOf(closed),
                 // One drawn level and upright round its box is a rectangle like any other.
-                ...(closed ? { style: DEFAULT_STYLE, ...(sameRings([points], outlineRings({ corners: 4 })) ? {} : { path: [points] }) } : { style: { ...DEFAULT_STYLE, fill: 'none', line: 'black' }, line: { points, arrows: 'none', free: true } }),
+                ...(closed ? (sameRings([points], outlineRings({ corners: 4 })) ? {} : { path: [points] }) : { line: { points, arrows: 'none', free: true } }),
                 ...(into ? { parent: into.id } : {})
             };
             if (!closed) Object.assign(card, takeEnds(card, joining(into)));

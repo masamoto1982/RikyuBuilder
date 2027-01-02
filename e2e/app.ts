@@ -157,6 +157,18 @@ export class App {
     /** The Pen over the canvas, and the button beside it that holds lines straight. */
     get pen(): Locator { return this.page.getByRole('button', { name: 'Pen', exact: true }); }
     get straightLines(): Locator { return this.page.getByRole('button', { name: 'Straight lines' }); }
+    /** The colour and the width each line drawn by hand is seen in, from the back to the front. */
+    lineLooks(): Promise<string[]> {
+        return this.freeLines.evaluateAll((lines) => lines.map((line) => {
+            const path = line.querySelector('path[stroke-width]:not(.card-hit)')!;
+            return `${getComputedStyle(path).stroke} ${path.getAttribute('stroke-width')}`;
+        }));
+    }
+    /** Chooses `title` among what the tool `name` offers for what is chosen. */
+    async restyle(name: string, title: string): Promise<void> {
+        await this.tool(name);
+        await this.page.getByRole('dialog').getByRole('button', { name: title, exact: true }).click();
+    }
     /** The outline the shape `name` is cut to, as the page has it. */
     outlineOf(name: string): Promise<string> { return this.shape(name).locator('.card-shade-edge').evaluate((edge) => (edge as HTMLElement).style.clipPath); }
     get closingMark(): Locator { return this.page.locator('.canvas-stroke.is-closing'); }

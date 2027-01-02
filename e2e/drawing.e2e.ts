@@ -139,6 +139,31 @@ test('with the pen on, line after line is drawn, over a shape too; off, a drag m
     expect((await app.box('koma')).y).toBe(was.y + 2);
 });
 
+test('a width chosen for the first line the pen draws is the next nine\'s too, until the pen is turned off', async ({ app, page }) => {
+    await app.openWith(BLANK);
+    await app.pen.click();
+    const line = (n: number): Promise<void> => app.stroke([[100, 60 + n * 40], [200, 70 + n * 40], [300, 60 + n * 40]]);
+    await line(0);
+    await app.restyle('Line width', '3 px');
+    for (let n = 1; n < 10; n += 1) await line(n);
+    const black = 'oklch(0 0 0)';
+    await expect.poll(() => app.lineLooks()).toEqual(Array<string>(10).fill(`${black} 3`));
+    // Undo takes back what was drawn, and not what the pen draws with.
+    await page.keyboard.press('Control+z');
+    await expect(app.freeLines).toHaveCount(9);
+    await line(9);
+    await expect.poll(async () => (await app.lineLooks()).at(-1)).toBe(`${black} 3`);
+    // Turned off and on again, it draws as at first; and Draw a line always does.
+    await app.pen.click();
+    await app.pen.click();
+    await line(10);
+    await expect.poll(async () => (await app.lineLooks()).at(-1)).toBe(`${black} 1`);
+    await app.restyle('Line width', '4 px');
+    await app.tool('Draw a line');
+    await line(11);
+    await expect.poll(async () => (await app.lineLooks()).slice(-2)).toEqual([`${black} 4`, `${black} 1`]);
+});
+
 test('Shift, or Straight lines, holds a stroke level, upright or at 45 degrees: a rectangle and a triangle in one stroke each', async ({ app, page }) => {
     await app.openWith(BLANK);
     await app.pen.click();

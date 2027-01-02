@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.17
+
+- **breaking** Sheet, lines — The line colour, width and style and the fill chosen while the Pen is on are what it draws with next, until it is turned off; each line began again from a new one's. (2027-01-02)
+
 ## 1.0.0-beta.16
 
 - **compatible** Sheet, symbols — Stands on the ground, on a symbol placed in a shape with vanishing points, makes it as large as its foot is far from the horizon, as it is moved or the horizon is, and draws the further off behind. (2027-01-02)
