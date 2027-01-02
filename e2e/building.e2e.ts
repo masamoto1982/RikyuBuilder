@@ -86,11 +86,11 @@ test('a handle stretches the shape from the other corner', async ({ app }) => {
 test('shapes that overlap are put behind and in front', async ({ app }) => {
     await app.openWith({ name: 'Sheet1', shapes: [shape('ushiro', 80, 80, '1'), shape('naka', 120, 96, '2'), shape('mae', 160, 112, '3')] });
     await app.choose('mae');
-    await app.tool('Send to back');
+    await app.restack('Send to back');
     await expect.poll(() => app.order()).toEqual(['mae', 'ushiro', 'naka']);
-    await app.tool('Bring forward');
+    await app.restack('Bring forward');
     await expect.poll(() => app.order()).toEqual(['ushiro', 'mae', 'naka']);
-    await app.tool('Bring to front');
+    await app.restack('Bring to front');
     await expect.poll(() => app.order()).toEqual(['ushiro', 'naka', 'mae']);
     await app.tool('Undo');
     await expect.poll(() => app.order()).toEqual(['ushiro', 'mae', 'naka']);

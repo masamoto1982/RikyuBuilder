@@ -9,10 +9,11 @@ import { connector, expect, shape, test, type App } from './app';
 const TWO = { name: 'Sheet1', shapes: [shape('hidari', 200, 200, '2'), shape('migi', 480, 360, 'hidari 3 MUL')] };
 /** A line from `hidari`'s right side to the top of `migi`, held straight, as a diagram's are. */
 const join = async (app: App): Promise<void> => {
-    await app.tool('Draw a line');
+    await app.startDrawing();
     await app.page.keyboard.down('Shift');
     await app.stroke([[328, 224], [440, 224], [544, 224], [544, 300], [544, 360]]);
     await app.page.keyboard.up('Shift');
+    await app.stopDrawing();
     expect(await app.lineEnds()).toEqual([[[328, 224], [544, 360]]]);
 };
 
@@ -40,10 +41,11 @@ test('a line drawn from shape to shape follows both, as they are dragged and aft
 
 test('an end near a shape is marked and held by its outline; one drawn further off is free', async ({ app, page }) => {
     await app.openWith(TWO);
-    await app.tool('Draw a line');
+    await app.startDrawing();
     await app.stroke([[345, 226], [400, 300], [440, 372], [473, 381]], { hold: true });
     await expect(app.joinMarks).toHaveCount(1);
     await page.mouse.up();
+    await app.stopDrawing();
     expect((await app.lineEnds())[0]).toEqual([[345, 226], [480, 381]]);
     await app.drag(app.shape('hidari').locator('.card-paper'), 0, -5);
     expect((await app.lineEnds())[0]).toEqual([[345, 226], [480, 381]]);

@@ -15,6 +15,11 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.21
+
+- **breaking** Sheet, drawing by hand — Select and Draw, one of them always pressed, replace Draw a line and the Pen: Draw draws line after line, and Select goes back to the start from anything, letting go of a line under way and of what is chosen. Straight lines has no button; `Shift` alone holds a line straight. (2027-01-02)
+- **breaking** The app, panel — The panel's two faces are the paper (the projects, and what the sheets are set to) in front and the brush (all that is done to shapes and lines) behind, in place of Projects and Tools. Menu language is in the panel's heading. In the Japanese menus Outline is 角の数 and the kind Drawing is 式で描く絵. (2027-01-02)
+
 ## 1.0.0-beta.20
 
 - **breaking** The app, modes — The ops mode and Present are one: the ops mode shows the sheets alone on the screen, as Present did, and Present is no more. It is not kept with the workbook, which always opens in the dev mode, one saved in the ops mode too. (2027-01-02)

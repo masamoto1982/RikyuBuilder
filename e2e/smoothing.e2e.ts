@@ -12,8 +12,7 @@ const jagged: [number, number][] = Array.from({ length: 41 }, (_, i) => {
 
 test('a slider takes a drawn shape to a circle and back to the line as it was drawn', async ({ app, page }) => {
     await app.openWith({ name: 'Sheet1', shapes: [shape('mado', 800, 560)] });
-    await app.tool('Draw a line');
-    await app.stroke(jagged);
+    await app.drawLine(jagged);
     const made = (await app.order()).find((name) => name !== 'mado')!;
     const drawn = await app.outlineOf(made);
     await app.tool('Smoothing');
@@ -36,7 +35,7 @@ test('the shapes in front are cut out of the one behind, which keeps its name', 
     await app.openWith({ name: 'Sheet1', shapes: [shape('waku', 200, 200, undefined, { rows: 20, columns: 20 }), shape('ana', 240, 240, undefined, { rows: 8, columns: 8, smooth: 128 })] });
     await app.choose('ana');
     await app.shape('waku').locator('.card-paper').click({ modifiers: ['Control'], position: { x: 12, y: 12 } });
-    await app.tool('Cut from the back one');
+    await app.tool('Cut out');
     expect(await app.order()).toEqual(['waku']);
     await page.keyboard.press('Control+z');
     expect(await app.order()).toEqual(['waku', 'ana']);

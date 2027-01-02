@@ -14,10 +14,8 @@ const SHEET = { name: 'Sheet1', shapes: [board('ekran', 600, 40, THREE), shape('
 
 /** Draws a figure of a round head and a body, and groups them. */
 const drawFigure = async (app: App): Promise<void> => {
-    await app.tool('Draw a line');
-    await app.stroke(Array.from({ length: 25 }, (_, i) => [200 + 24 * Math.sin((Math.PI * i) / 12), 200 - 24 * Math.cos((Math.PI * i) / 12)] as const));
-    await app.tool('Draw a line');
-    await app.stroke([[200, 224], [200, 300], [170, 350]]);
+    await app.drawLine(Array.from({ length: 25 }, (_, i) => [200 + 24 * Math.sin((Math.PI * i) / 12), 200 - 24 * Math.cos((Math.PI * i) / 12)] as const));
+    await app.drawLine([[200, 224], [200, 300], [170, 350]]);
     await app.page.keyboard.press('Escape');
     const [x, y] = await app.at(140, 140);
     const [right, foot] = await app.at(260, 380);
@@ -53,8 +51,7 @@ test('a figure registered once stands in five places, all changed by changing it
 
     await app.openSymbol('nagi1');
     await expect(app.sheetShown).toHaveText('Symbol nagi');
-    await app.tool('Draw a line');
-    await app.stroke([[520, 360], [600, 360]]);
+    await app.drawLine([[520, 360], [600, 360]]);
     await app.symbolDone.click();
     await expect(app.sheetShown).toHaveText('Sheet1');
     const after = await pictures(app);
@@ -73,8 +70,7 @@ test('registering, changing and deleting are each undone by one step', async ({ 
     await figure(app);
     const first = await app.picture('ekran');
     await app.openSymbol('nagi1');
-    await app.tool('Draw a line');
-    await app.stroke([[520, 360], [600, 360]]);
+    await app.drawLine([[520, 360], [600, 360]]);
     await page.keyboard.press('Control+z');
     await app.symbolDone.click();
     expect(await app.picture('ekran')).toBe(first);
