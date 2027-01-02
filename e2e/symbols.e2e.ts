@@ -124,7 +124,7 @@ test('a shape with a formula is not registered, nor taken into a symbol; what is
     await page.keyboard.press('Control+v');
     await expect(app.toast).toContainText('kazu holds a formula');
     await expect(app.shape('kazu')).toHaveCount(0);
-    await app.tool('4 corners');
+    await app.drawBox(400, 400, 16, 6);
     const made = (await app.order()).at(-1)!;
     await app.write(made, '1 2 ADD');
     await expect(app.shown(made)).toHaveText('1 2 ADD');

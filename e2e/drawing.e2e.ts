@@ -4,7 +4,7 @@
 // line, by a drag, by clicks and by a finger; and a free line kept, moved,
 // stretched and copied by itself, apart from the lines between shapes.
 
-import { expect, shape, test } from './app';
+import { connector, expect, shape, test } from './app';
 
 const BLANK = { name: 'Sheet1', shapes: [shape('mado', 800, 560)] };
 /** Points round a circle, in the page's pixels, from its top to `part` of the way round. */
@@ -41,14 +41,11 @@ test('the closing mark shows as the stroke comes back to its start, and not befo
     expect(await app.order()).toHaveLength(2);
 });
 
-test('an open stroke is a line kept as it is saved, whatever becomes of the shapes near it', async ({ app, page }) => {
-    await app.openWith({ name: 'Sheet1', shapes: [shape('a', 200, 200), shape('b', 480, 200)] });
-    await app.tool('New line');
-    await app.choose('a');
-    await app.choose('b');
+test('an open stroke that no shape holds is a line kept as it is saved; a line between shapes from before is still theirs', async ({ app, page }) => {
+    await app.openWith({ name: 'Sheet1', shapes: [shape('a', 200, 200), shape('b', 480, 200), connector('a', 'b')] });
     await expect(app.connectors).toHaveCount(1);
     await app.tool('Draw a line');
-    await app.stroke([[210, 300], [300, 340], [400, 260], [520, 300]]);
+    await app.stroke([[210, 300], [300, 340], [400, 280], [520, 300]]);
     await expect(app.freeLines).toHaveCount(1);
     const was = await app.placeOf(app.freeLines);
     // Moving a shape moves no free line; deleting one takes the line between them, and only that.
@@ -153,7 +150,7 @@ test('Shift, or Straight lines, holds a stroke level, upright or at 45 degrees: 
     const names = async (): Promise<string[]> => (await app.order()).filter((name) => name !== 'mado');
     const [box] = await names();
     expect(await app.box(box!)).toMatchObject({ columns: 25, rows: 13 });
-    // It is a rectangle like one New shape makes, with no outline of its own.
+    // It is a rectangle like any other, with no outline of its own.
     await app.kept((workbook) => workbook.includes(`"name":"${box!}"`) && !workbook.includes('"path"'));
     await app.straightLines.click();
     await app.stroke(through([[500, 400], [700, 403], [601, 302], [506, 396]]));

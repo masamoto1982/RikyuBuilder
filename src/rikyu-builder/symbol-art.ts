@@ -10,6 +10,7 @@ import {
     type Card, type CardAlign, type CardFont, type CardImage, type PlacedSymbol, type Rect
 } from './card-model';
 import { isPattern, LIMITS, paintPattern, type CardFill, type Pattern } from './tones';
+import { seenLine } from './smooth-line';
 import { formRings, lineWithHeads, placeOfText, toPixels, type Point, type Ring, type Turn } from './drawing';
 
 /** One thing painted of a symbol, in pixels of the page its shapes lie on; `clip` is the box of what the shape is inside, outside which it is not seen. */
@@ -62,7 +63,7 @@ const marksOf = (card: Card, cards: readonly Card[]): Mark[] => {
     const add = (mark: Mark): void => void marks.push(clip ? { ...mark, clip } : mark);
     if (card.line) {
         if (!line) return [];
-        const { run, heads } = lineWithHeads(toPixels([card.line.points], box)[0]!, card.line.arrows, Math.max(1, style.lineWidth));
+        const { run, heads } = lineWithHeads(seenLine(card).map(([x, y]) => [box.x + x, box.y + y] as const), card.line.arrows, Math.max(1, style.lineWidth));
         add({ kind: 'line', points: run, heads, line, width: style.lineWidth, dashes });
         return marks;
     }

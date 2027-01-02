@@ -3,7 +3,7 @@
 // a drawing program's tool bars lay out its commands. The items are the
 // menus' own (workspace.ts gives them), so the back never offers what a
 // right-click would not, nor misses what it would. A short side menu of
-// commands (New shape, Align shapes, Space evenly, Order) is laid out as a
+// commands (Align shapes, Space evenly, Order) is laid out as a
 // button each; any other item with a side menu or a dialog opens it beside
 // its button, as the menu does.
 
@@ -33,7 +33,7 @@ interface Section {
 }
 
 /** The side menus laid out as a button for each of their items. */
-const SPREAD = /^(New shape|Align shapes|Space evenly|Order)$/u;
+const SPREAD = /^(Align shapes|Space evenly|Order)$/u;
 
 
 const SECTIONS: readonly Section[] = [
@@ -68,11 +68,6 @@ const SECTIONS: readonly Section[] = [
     {
         name: 'Make',
         slots: [
-            // New shape's outlines, named as the menu names them.
-            { match: /^1 corner$/u, label: '1 corner' },
-            { match: /^3 corners$/u, label: '3 corners' },
-            { match: /^4 corners$/u, label: '4 corners' },
-            { match: /^New line$/u, label: 'New line', icon: ICONS.drawLine },
             { match: /^Draw a line$/u, label: 'Draw a line', icon: ICONS.stroke },
             { match: /^Place a symbol$/u, label: 'Place a symbol', icon: ICONS.symbol }
         ]

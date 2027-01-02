@@ -12,6 +12,9 @@ import {
 } from './card-model';
 import { boxRings, formRings, outlineRings, toPixels, type Point, type Ring } from './drawing';
 import { shapeFormulas } from './kashin';
+import { holdWhereTheyLie } from './line-ends';
+import { heldAnew } from './line-holds';
+import { seenLine } from './smooth-line';
 import { isPattern } from './tones';
 import { artOf, cornerFor, placedPattern, pointPlaced, symbolBox, symbolPlace, symbolScale, type SymbolArt } from './symbol-art';
 
@@ -98,7 +101,8 @@ export const symbolOf = (name: string, base: readonly [number, number], cards: r
         const into = card.parent && ids.get(card.parent);
         if (into) copy.parent = into;
         else delete copy.parent;
-        if (card.line && !card.line.free) copy.line = { ...card.line, from: ids.get(card.line.from ?? ''), to: ids.get(card.line.to ?? '') } as Card['line'];
+        if (card.line?.free) copy.line = heldAnew(card.line, (id) => ids.get(id));
+        else if (card.line) copy.line = { ...card.line, from: ids.get(card.line.from!), to: ids.get(card.line.to!) } as Card['line'];
         return copy;
     });
     const rects = copies.map(cardRect);
@@ -188,10 +192,10 @@ export const brokenLink = (card: Card, symbol: CardSymbol, art: SymbolArt, group
     const move = (ring: Ring): Point[] => ring.map((point) => pointPlaced(art, card, placed, point));
     const upright = placed.turn % 90 === 0;
     const ids = new Map(symbol.cards.map((each) => [each.id, makeId()]));
-    return symbol.cards.map((each): Card => {
+    const apart = symbol.cards.map((each): Card => {
         // Smoothing is by a radius of its own size: where the symbol is not at its own size, it goes into the outline itself.
         const baked = each.smooth !== undefined && (Math.abs(scale - 1) > 1e-3 || !upright);
-        const rings = each.line ? [each.line.points] : baked ? formRings(each) : outlineRings(each);
+        const rings = each.line ? [baked ? seenLine(each).map(([x, y]) => [x / cardRect(each).width, y / cardRect(each).height] as const) : each.line.points] : baked ? formRings(each) : outlineRings(each);
         const box = boxRings(toPixels(rings, cardRect(each)).map(move));
         const { lineWidth, textSize } = each.style;
         const width = lineWidth === 0 ? 0 : Math.min(LINE_WIDTHS.at(-1)!, Math.max(1, Math.round(lineWidth * scale)));
@@ -208,7 +212,8 @@ export const brokenLink = (card: Card, symbol: CardSymbol, art: SymbolArt, group
         // Its guides were drawn for the original, where they stay.
         delete made.perspective;
         if (each.line) {
-            const { points: _points, from, to, ...rest } = each.line;
+            const { points: _points, from, to, ...rest } = heldAnew(each.line, (id) => ids.get(id));
+            if (baked) delete made.smooth;
             made.line = { ...rest, points: box.rings[0]!, ...(from ? { from: ids.get(from)! } : {}), ...(to ? { to: ids.get(to)! } : {}) };
             return made;
         }
@@ -230,6 +235,8 @@ export const brokenLink = (card: Card, symbol: CardSymbol, art: SymbolArt, group
         else made.path = box.rings;
         return made;
     });
+    holdWhereTheyLie(apart);
+    return apart;
 };
 
 // ── To another workbook ─────────────────────────────────────────────────────

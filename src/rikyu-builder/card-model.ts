@@ -13,7 +13,8 @@
 import type { GuestValue, Notation } from './guest-language';
 import type { EngineShape } from './sheet-engine';
 import { effectExtra, readEffects, saveEffects, type Effect, type SavedEffect } from './effects';
-import { isConnector, type CardLine, type Ring } from './drawing';
+import { isConnector, type CardLine, type LineHolds, type Ring } from './drawing';
+import { heldAnew, readHolds } from './line-holds';
 import * as core from './core';
 import { smoothedOutline } from './smoothing';
 import { defaultNotch } from './range-input';
@@ -524,8 +525,6 @@ export const MAX_ROWS = 9999;
  * `silverSide` gives (8 and 11 squares).
  */
 export const DEFAULT_CARD = { rows: 8, columns: 11, corners: 4 } as const;
-/** A new shape of any other outline is 96 pixels each way. */
-const ROUND_SIDE = 12;
 /**
  * The silver series on the grid: the side, in squares, of 8·√2ⁿ pixels,
  * rounded to a whole square (1, 1, 2, 3, 4, 6, 8, 11, 16, 23, 32, 45…);
@@ -556,12 +555,6 @@ export const silverSize = (columns: number, rows: number, step = 0): { rows: num
  * the regular polygons.
  */
 export const CORNER_CHOICES: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-/**
- * The outlines New shape makes: the ellipse, the triangle and the
- * rectangle, from which every other form is reached in the shape menu
- * (Outline, Corners) or by joining.
- */
-export const NEW_SHAPE_CORNERS: readonly number[] = [1, 3, 4];
 /** The count of corners that makes the ellipse. */
 export const ELLIPSE = 1;
 /** The count of corners that makes the lens. */
@@ -634,7 +627,7 @@ export const stockRings = (corners: number): readonly Ring[] => {
 
 type Outlined = Pick<Card, 'corners' | 'path' | 'smooth' | 'rows' | 'columns'>;
 /** Whether `card` can be smoothed: any outline, its own form (cut, turned, drawn) too, but an ellipse. */
-export const canSmooth = (card: Pick<Card, 'corners' | 'path'>): boolean => (card.path ? card.path.length > 0 : card.corners !== ELLIPSE);
+export const canSmooth = (card: Pick<Card, 'corners' | 'path' | 'line'>): boolean => (card.line ? card.line.free === true : card.path ? card.path.length > 0 : card.corners !== ELLIPSE);
 const smoothed = (card: Outlined, rings: readonly Ring[]): readonly Ring[] =>
     (card.smooth && canSmooth(card) ? smoothedOutline(rings, card.columns * SQUARE, card.rows * SQUARE, card.smooth * SQUARE) : rings);
 
@@ -1443,42 +1436,28 @@ export const newCard = (
 });
 
 /**
- * A new shape of `corners` corners made where the author asked for it, its
- * top-left on the grid point nearest `at` (a point on the canvas): a
- * rectangle 32 pixels high and 96 wide, as a spreadsheet's cell is, and any
- * other outline 96 pixels each way, so a circle is round. It
- * is named apart from `named`, and may lie over others of `cards`, in front
- * of them. Null only for a count of corners no outline has.
+ * A new rectangle, 64 pixels high and 88 wide, its top-left on the grid
+ * point nearest `at` (a point on the canvas): what a picture or a table put
+ * on the page is held by. It is named apart from `named`.
  */
 export const newCardAt = (
-    cards: readonly Card[],
     id: string,
     at: { readonly x: number; readonly y: number },
-    corners: number,
-    named: readonly Card[] = cards,
+    named: readonly Card[] = [],
     reserved: readonly string[] = [],
     random: () => number = Math.random,
     refused: (name: string) => boolean = () => false,
     grid: { readonly x: number; readonly y: number } = { x: 0, y: 0 }
-): Card | null => {
-    if (!isCorners(corners)) return null;
-    const rows = corners === 4 ? DEFAULT_CARD.rows : ROUND_SIDE;
-    // A lens is made in its own proportions, about 1 : √3, so its two corners show sharp.
-    const columns = corners === LENS ? 7 : corners === 4 ? DEFAULT_CARD.columns : ROUND_SIDE;
-    const card: Card = {
-        id,
-        name: freshShapeName(named, reserved, random, refused),
-        x: snapToGrid(at.x, grid.x),
-        y: snapToGrid(at.y, grid.y),
-        rows,
-        columns,
-        corners,
-        align: DEFAULT_ALIGN,
-        style: DEFAULT_STYLE,
-        cell: null
-    };
-    return card;
-};
+): Card => ({
+    id,
+    name: freshShapeName(named, reserved, random, refused),
+    x: snapToGrid(at.x, grid.x),
+    y: snapToGrid(at.y, grid.y),
+    ...DEFAULT_CARD,
+    align: DEFAULT_ALIGN,
+    style: DEFAULT_STYLE,
+    cell: null
+});
 
 /** An outline's name, its count of corners: `1 corner`, `5 corners`. */
 export const outlineName = (corners: number): string => `${corners} ${corners === 1 ? 'corner' : 'corners'}`;
@@ -1517,8 +1496,8 @@ export interface SavedCard {
     readonly image?: CardImage;
     readonly effects?: readonly SavedEffect[];
     readonly path?: readonly Ring[];
-    /** A line's, its ends' shapes by name on its own sheet; `free` for one drawn by hand, on no shape. */
-    readonly line?: { readonly points: Ring; readonly arrows: CardLine['arrows']; readonly from?: string; readonly to?: string; readonly free?: true };
+    /** A line's, its ends' shapes by name on its own sheet; `free` for one drawn by hand, and the shapes that hold its ends (`on`), by name too. */
+    readonly line?: { readonly points: Ring; readonly arrows: CardLine['arrows']; readonly from?: string; readonly to?: string; readonly free?: true; readonly on?: LineHolds };
     readonly symbol?: PlacedSymbol;
     readonly perspective?: Perspective;
     readonly groups?: readonly string[];
@@ -1606,11 +1585,26 @@ export const saveCards = (
 
 /** A line as saved: the shapes it runs between by name, as ids are the session's own. */
 const savedLine = (line: CardLine, cards: readonly Card[]): SavedCard['line'] => {
-    if (line.free) return { points: line.points, arrows: line.arrows, free: true };
     const name = (id: string | undefined): string | undefined => cards.find((card) => card.id === id && !card.line)?.name;
+    if (line.free) {
+        const { on } = heldAnew(line, name);
+        return { points: line.points, arrows: line.arrows, free: true, ...(on ? { on } : {}) };
+    }
     const from = name(line.from);
     const to = name(line.to);
     return { points: line.points, arrows: line.arrows, ...(from ? { from } : {}), ...(to ? { to } : {}) };
+};
+
+/** The holds of lines read, by their shapes' names, until every shape round them is read: a line in a shape may be held by one outside it. */
+const unheld = new WeakMap<Card, LineHolds>();
+/** Has the lines of `cards` held by the shapes `named` finds by name. */
+const nameHolds = (cards: readonly Card[], named: (name: unknown) => string | undefined): void => {
+    for (const card of cards) {
+        const holds = unheld.get(card);
+        if (!holds) continue;
+        const { on } = heldAnew({ ...card.line!, on: holds }, named);
+        if (on) card.line = { ...card.line!, on: { ...card.line!.on, ...on } };
+    }
 };
 
 /** Saved rings read back as untrusted: each ring of three or more finite points (two or more for a line), kept within its box. */
@@ -1814,6 +1808,8 @@ export const readSavedCards = (
         if (line && points) {
             card.line = { points, arrows: ARROW_ENDS.includes(line.arrows as CardLine['arrows']) ? line.arrows as CardLine['arrows'] : 'none', ...(line.free === true ? { free: true } : {}) };
             delete card.path;
+            const holds = line.free === true ? readHolds(line.on) : undefined;
+            if (holds) unheld.set(card, holds);
             // Its ends' shapes are found by name once the sheet is read.
             if (line.free !== true && (typeof line.from === 'string' || typeof line.to === 'string')) lineEnds.push([card, line.from, line.to]);
         }
@@ -1837,7 +1833,7 @@ export const readSavedCards = (
         if (card.cell && kind === undefined) undecided.push(card);
         resizeCard(card, finite(saved.rows, DEFAULT_CARD.rows), finite(saved.columns, DEFAULT_CARD.columns));
         const smooth = isSmoothing(saved.smooth) ? saved.smooth : readRounded(saved.rounded, card);
-        if (smooth !== undefined && !isLine && !symbol) card.smooth = smooth;
+        if (smooth !== undefined && !symbol && (!isLine || (card.line?.free && saved.smooth !== undefined))) card.smooth = smooth;
         regrid(card, pitch);
         cards.push(card);
         // The shapes inside it, placed from its top-left, are read into the same flat list, each naming it.
@@ -1863,6 +1859,7 @@ export const readSavedCards = (
     }
     // A line that does not join two shapes (one saved before every line had
     // to, or whose shape is gone) is dropped, unless it was drawn free.
+    nameHolds(cards, named);
     return cards.filter((card) => !card.line || card.line.free || (card.line.from !== undefined && card.line.to !== undefined && card.line.from !== card.line.to));
 };
 
@@ -2029,6 +2026,7 @@ export const duplicateCards = (
             if (into) copy.parent = into;
             else delete copy.parent;
         }
+        if (copy.line) copy.line = heldAnew(copy.line, (id) => copyOf.get(id));
         if (!copy.line || copy.line.free) continue;
         const from = copy.line.from && copyOf.get(copy.line.from);
         const to = copy.line.to && copyOf.get(copy.line.to);

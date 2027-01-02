@@ -12,8 +12,6 @@ import {
     deleteTarget,
     outlineCorners,
     outlineName,
-    NEW_SHAPE_CORNERS,
-    isCorners,
     ELLIPSE,
     FULL_SMOOTHING,
     shapeCorners,
@@ -391,11 +389,6 @@ describe('a smoothed outline', () => {
         expect([read({ rounded: true }), read({ rounded: 1 }), read({ rounded: 2 }), read({ rounded: 4 })]).toEqual([1, 1, 2, 4]);
         expect(read({ rounded: 4, rows: 4 })).toBe(2);
         expect(read({ rounded: 3 })).toBeUndefined();
-    });
-
-    it('may be any of the shapes New shape makes but the circle', () => {
-        expect(NEW_SHAPE_CORNERS).toEqual([ELLIPSE, 3, 4]);
-        expect(NEW_SHAPE_CORNERS.every(isCorners)).toBe(true);
     });
 });
 
@@ -796,20 +789,10 @@ describe('the silver ratio on the grid', () => {
 });
 
 describe('a new shape made where it is wanted', () => {
-    it('rests on the grid where it was asked for, a rectangle 64 by 88 pixels and any other outline round', () => {
-        const rect = newCardAt([], makeId(), { x: 61, y: 30 }, 4, [], [], draws('qvkox'))!;
-        expect([rect.x, rect.y, rect.columns, rect.rows, rect.corners]).toEqual([64, 32, 11, 8, 4]);
-        const circle = newCardAt([rect], makeId(), { x: 200, y: 0 }, 1, [rect], [], draws('qvkox', 'bimol'))!;
-        expect([rect.name, circle.columns, circle.rows, circle.corners, circle.name]).toEqual(['qvkox', 12, 12, 1, 'bimol']);
-        const lens = newCardAt([rect, circle], makeId(), { x: 400, y: 0 }, 2)!;
-        expect([lens.columns, lens.rows]).toEqual([7, 12]);
-    });
-
-    it('may be made over another shape, but not with an outline no shape has', () => {
-        const rect = newCardAt([], makeId(), { x: 56, y: 32 }, 4)!;
-        expect(newCardAt([rect], makeId(), { x: 70, y: 0 }, 6)).not.toBeNull();
-        expect(newCardAt([rect], makeId(), { x: 56, y: 64 }, 4)).not.toBeNull();
-        expect(newCardAt([], makeId(), { x: 0, y: 0 }, 13)).toBeNull();
+    it('is a rectangle 64 by 88 pixels on the grid where it was asked for, named apart', () => {
+        const rect = newCardAt(makeId(), { x: 61, y: 30 }, [], [], draws('qvkox'));
+        expect([rect.name, rect.x, rect.y, rect.columns, rect.rows, rect.corners]).toEqual(['qvkox', 64, 32, 11, 8, 4]);
+        expect(newCardAt(makeId(), { x: 200, y: 0 }, [rect], [], draws('qvkox', 'bimol')).name).toBe('bimol');
     });
 });
 
@@ -894,7 +877,7 @@ describe('a new sheet', () => {
 
 describe('duplicating shapes', () => {
     const at = (x: number, y: number, rows = 4, columns = 12, name?: string): Card => {
-        const card = newCardAt([], makeId(), { x, y }, 4)!;
+        const card = newCardAt(makeId(), { x, y });
         resizeCard(card, rows, columns);
         if (name) card.name = name;
         return card;

@@ -97,7 +97,7 @@ describe('a stroke', () => {
 });
 
 describe('a free line', () => {
-    it('joins no shape: no shape moved lays it again, and no shape deleted drops it', () => {
+    it('that no shape holds joins none: no shape moved lays it again, and no shape deleted drops it', () => {
         const [a, b] = [card('a', 0, 0), card('b', 200, 0)];
         const [line, free] = [connector('l', 'a', 'b'), freeLine('f', 40, 40)];
         const all = [a, b, line, free];
