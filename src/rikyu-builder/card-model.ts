@@ -289,6 +289,17 @@ export interface PlacedSymbol {
     readonly name: string;
     readonly turn: number;
     readonly flip: boolean;
+    /** Set while it stands on the ground of the shape it is in (standing.ts). */
+    readonly stands?: Stands;
+}
+/** How a symbol stands: exactly how large, its box only holding it, and the size it had as it was last stood or stretched, all others being worked out from that one. */
+export interface Stands {
+    /** How many times its own size it is drawn. */
+    readonly scale: number;
+    /** Its base point, its foot, from the top-left of its box, in pixels. */
+    readonly foot: readonly [number, number];
+    /** How large it was, and how far its foot then lay off the horizon: below it, or above it, less than nothing. */
+    readonly from: { readonly scale: number; readonly off: number };
 }
 
 /** A saved placed symbol read back as untrusted: its name, or none; turned within one turn. */
@@ -296,7 +307,17 @@ const readPlaced = (value: unknown): PlacedSymbol | undefined => {
     if (value === null || typeof value !== 'object') return undefined;
     const { name, turn, flip } = value as Record<string, unknown>;
     if (typeof name !== 'string' || name === '') return undefined;
-    return { name, turn: (((typeof turn === 'number' && Number.isFinite(turn) ? turn : 0) % 360) + 360) % 360, flip: flip === true };
+    const stands = readStands((value as { stands?: unknown }).stands);
+    return { name, turn: (((typeof turn === 'number' && Number.isFinite(turn) ? turn : 0) % 360) + 360) % 360, flip: flip === true, ...(stands ? { stands } : {}) };
+};
+/** How a saved symbol stands: not at all where it is not said whole. */
+const readStands = (value: unknown): Stands | undefined => {
+    const { scale, foot, from } = (value ?? {}) as Record<string, unknown>;
+    const { scale: size, off } = (from ?? {}) as Record<string, unknown>;
+    const number = (each: unknown): each is number => typeof each === 'number' && Number.isFinite(each);
+    if (!number(scale) || scale <= 0 || !number(size) || size <= 0 || !number(off) || off === 0) return undefined;
+    if (!Array.isArray(foot) || foot.length !== 2 || !number(foot[0]) || !number(foot[1])) return undefined;
+    return { scale, foot: [foot[0], foot[1]], from: { scale: size, off } };
 };
 
 /**
@@ -1774,8 +1795,11 @@ export const readSavedCards = (
         }
         // Kept to the half square, so a grid whose lines lie half a square in from the page's edge keeps its places.
         const half = SQUARE / 2;
-        const x = pitch === SQUARE ? Math.max(0, Math.round(finite(saved.x, 0) / half) * half) : Math.max(0, finite(saved.x, 0));
-        const y = pitch === SQUARE ? Math.max(0, Math.round(finite(saved.y, 0) / half) * half) : Math.max(0, finite(saved.y, 0));
+        const symbol = isLine ? undefined : readPlaced(saved.symbol);
+        // One standing grows out of what it is in as its horizon is moved, its foot staying where it is.
+        const least = symbol?.stands ? -Infinity : 0;
+        const x = pitch === SQUARE ? Math.max(least, Math.round(finite(saved.x, 0) / half) * half) : Math.max(0, finite(saved.x, 0));
+        const y = pitch === SQUARE ? Math.max(least, Math.round(finite(saved.y, 0) / half) * half) : Math.max(0, finite(saved.y, 0));
         // A book saved before outlines were counted from one kept the ellipse as 0 corners.
         const corners = saved.corners === 0 ? ELLIPSE : isCorners(saved.corners) ? saved.corners : DEFAULT_CARD.corners;
         const align = isAlign(saved.align) ? { across: saved.align.across, down: saved.align.down } : DEFAULT_ALIGN;
@@ -1813,7 +1837,6 @@ export const readSavedCards = (
             // Its ends' shapes are found by name once the sheet is read.
             if (line.free !== true && (typeof line.from === 'string' || typeof line.to === 'string')) lineEnds.push([card, line.from, line.to]);
         }
-        const symbol = isLine ? undefined : readPlaced(saved.symbol);
         if (symbol) {
             // A symbol placed shows its picture alone: it holds no value and has no outline of its own.
             Object.assign(card, { symbol, cell: null, corners: 4 });

@@ -41,6 +41,17 @@ const scene = (): { cards: Card[]; koma: Card; hako: Card } => {
 };
 const pointsOf = (card: Card, cards: readonly Card[]): readonly Point[] => (placedPerspective(card, cards) as PointsPerspective).points;
 
+describe('a perspective made in one whose points lie to one side', () => {
+    it('is seen as wide as usual', () => {
+        const made = (points: readonly Point[]): number => {
+            const [left, right] = (freshPerspective(2, BOX, BOX, { points, lines: 12 }) as PointsPerspective).points;
+            return Math.sqrt((500 - left![0]) * (right![0] - 500));
+        };
+        expect(made([[600, 300], [900, 300]])).toBeCloseTo(400 * Math.sqrt(3), 0);
+        expect(made([[300, 300], [900, 300]])).toBeCloseTo(Math.sqrt(200 * 400), 0);
+    });
+});
+
 describe('the lines to a vanishing point', () => {
     it('all run to it, over the whole of the shape, one of them the horizon', () => {
         for (const from of [[-3000, 400], [5000, 400], [500, -4000], [500, 400]] as const) {

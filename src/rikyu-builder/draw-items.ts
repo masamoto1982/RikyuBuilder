@@ -11,6 +11,7 @@
 import type { GuestValue } from './guest-language';
 import { colourOf, COLOUR_NAMES, cssColor, TEXT_SIZE_PX, type CardColor, type TextSize } from './card-model';
 import { numberOf } from './effects';
+import { field, readEye, type EyeGiven } from './drawing-eye';
 import { artHasPatterns, paintSymbol, type PictureOf, type SymbolArt } from './symbol-art';
 
 /** The symbol of a name: its picture, null while nothing is in it, or why there is none. */
@@ -27,8 +28,8 @@ export type DrawItem = (
     | { readonly kind: 'rect' | 'oval'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly fill: string | Pattern | null; readonly line: string | null; readonly width: number }
     | { readonly kind: 'path'; readonly points: readonly number[]; readonly fill: string | Pattern | null; readonly line: string | null; readonly width: number }
     | { readonly kind: 'text'; readonly text: string; readonly x: number; readonly y: number; readonly color: string; readonly size: number; readonly align: TextAlign }
-    /** A symbol, its base point at (`x`, `y`), `size` high (its own height without one), flipped left to right, then turned clockwise by degrees. */
-    | { readonly kind: 'use'; readonly art: SymbolArt; readonly x: number; readonly y: number; readonly size: number; readonly turn: number; readonly flip: boolean }
+    /** A symbol, its base point at (`x`, `y`), `size` high (its own height without one), flipped left to right, then turned clockwise by degrees; one standing on the ground (`ground`) has there how high its base point is off it, and is laid in the picture, as large as it is seen, by the eye (`seenDrawing`). */
+    | { readonly kind: 'use'; readonly art: SymbolArt; readonly x: number; readonly y: number; readonly size: number; readonly turn: number; readonly flip: boolean; readonly ground?: number }
 ) & {
     /** The box `[ x y width height ]` outside which nothing of it is drawn, if it is given one. */
     readonly clip?: readonly [number, number, number, number];
@@ -38,21 +39,19 @@ export interface Drawing {
     readonly items: readonly DrawItem[];
     /** The drawing's own width and height, stretched to fill the shape's box; the box's own pixels when none is given. */
     readonly view: readonly [number, number] | null;
+    /** The eye that sees what stands on the ground; none where the drawing has none. */
+    readonly eye?: EyeGiven;
     /** Why an item could not be drawn, by its place among the items (counted from 1). */
     readonly problems: readonly string[];
 }
 
 const KINDS = ['rect', 'oval', 'path', 'text', 'use'] as const;
 /** Every key an item is read by; any other is said, and the rest drawn. */
-const KEYS: readonly string[] = [...KINDS, 'view', 'at', 'fill', 'line', 'width', 'size', 'align', 'clip', 'turn', 'flip', 'across'];
+const KEYS: readonly string[] = [...KINDS, 'view', 'eye', 'at', 'fill', 'line', 'width', 'size', 'align', 'clip', 'turn', 'flip', 'across'];
 
-/** The value of the entry `key` of a Record, ignoring case. */
-const field = (value: GuestValue, key: string): GuestValue | undefined =>
-    value.t === 'record' ? value.entries.find(([name]) => name.t === 'str' && name.v.toLowerCase() === key)?.[1] : undefined;
-
-/** Whether `value` is a Record that draws something, or sets the view. */
+/** Whether `value` is a Record that draws something, or sets the view or the eye. */
 const isItem = (value: GuestValue): boolean =>
-    value.t === 'record' && (KINDS.some((kind) => field(value, kind) !== undefined) || field(value, 'view') !== undefined);
+    value.t === 'record' && (KINDS.some((kind) => field(value, kind) !== undefined) || field(value, 'view') !== undefined || field(value, 'eye') !== undefined);
 
 /**
  * `value` as a drawing: a Record that draws, or a List (Lists inside it
@@ -75,6 +74,9 @@ export const readDrawing = (value: GuestValue, show: (value: GuestValue) => stri
     const items: DrawItem[] = [];
     const problems: string[] = [];
     let view: [number, number] | null = null;
+    let eye: EyeGiven | undefined;
+    let told = false;
+    const grounded: number[] = [];
     flat.forEach((each, index) => {
         const unknown = each.t === 'record'
             ? each.entries.flatMap(([name]) => (name.t === 'str' && KEYS.includes(name.v.toLowerCase()) ? [] : [name.t === 'str' ? name.v : show(name)]))
@@ -82,10 +84,21 @@ export const readDrawing = (value: GuestValue, show: (value: GuestValue) => stri
         if (unknown.length > 0) {
             problems.push(`Item ${index + 1}: ${unknown.join(', ')} ${unknown.length === 1 ? 'is not a key' : 'are not keys'} a drawing reads; it reads ${KEYS.join(', ')}`);
         }
+        const looking = field(each, 'eye');
+        const given = looking === undefined ? undefined : readEye(looking, show);
+        told ||= looking !== undefined;
+        if (given && 'problem' in given) problems.push(`Item ${index + 1}: ${given.problem}`);
+        else eye = given ?? eye;
+        const before = items.length;
         const problem = readItem(each, show, items, (seen) => (view = seen), symbolOf);
         if (problem) problems.push(`Item ${index + 1}: ${problem}`);
+        if (items.slice(before).some((item) => item.kind === 'use' && item.ground !== undefined)) grounded.push(index);
     });
-    return { items, view, problems };
+    // The eye may be told after what it sees.
+    if (!told) {
+        for (const index of grounded) problems.push(`Item ${index + 1}: at: [ x y z ] stands on the ground, which only an eye sees: give the drawing eye: { at: [ x y z ] }`);
+    }
+    return { items, view, problems, ...(eye ? { eye } : {}) };
 };
 
 /** How high `art` is drawn to be `size` high, or `across` wide before it is turned; given both, as large as fits in both; given neither, its own height. */
@@ -111,8 +124,8 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
         const size = view.t === 'list' && view.items.length === 2 ? view.items.map(numberOf) : null;
         if (!size || size.some((n) => n === null || n <= 0)) return 'view is [ width height ], two numbers above 0';
         setView([size[0]!, size[1]!]);
-        if (!KINDS.some((kind) => field(item, kind) !== undefined)) return null;
     }
+    if (!KINDS.some((kind) => field(item, kind) !== undefined)) return null;
     const kind = KINDS.find((each) => field(item, each) !== undefined)!;
     const body = field(item, kind)!;
     const places: Spread[] = [];
@@ -139,7 +152,7 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
     } else if (kind === 'text' || kind === 'use') {
         namePlace = add(body);
         if (style.at === undefined) return `${kind} needs at: [ x y ]`;
-        if (style.at.t !== 'list' || style.at.items.length !== 2) return 'at is [ x y ]';
+        if (style.at.t !== 'list' || !(style.at.items.length === 2 || (kind === 'use' && style.at.items.length === 3))) return kind === 'use' ? 'at is [ x y ], or [ x y z ] on the ground an eye sees' : 'at is [ x y ]';
         const at = style.at;
         coordinates = at.items.map((each) => add(each, at));
     } else {
@@ -217,7 +230,7 @@ const readItem = (item: GuestValue, show: (value: GuestValue) => string, into: D
                 if (art && 'problem' in art) throw new Error(art.problem);
                 const [x, y] = [number(coordinates[0]!, index, 'x'), number(coordinates[1]!, index, 'y')];
                 const turn = turnPlace < 0 ? 0 : number(turnPlace, index, 'turn');
-                if (art) drawn.push(clipped({ kind, art, x, y, size: heightWithin(art, size, across), turn, flip: flip?.t === 'bool' && flip.v }));
+                if (art) drawn.push(clipped({ kind, art, x, y, size: heightWithin(art, size, across), turn, flip: flip?.t === 'bool' && flip.v, ...(coordinates[2] === undefined ? {} : { ground: number(coordinates[2], index, 'z') }) }));
                 continue;
             }
             if (kind === 'text') {
