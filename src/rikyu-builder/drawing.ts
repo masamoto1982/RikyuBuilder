@@ -102,6 +102,30 @@ export const sameRings = (a: readonly Ring[], b: readonly Ring[]): boolean => {
     });
 };
 
+/** Where a turn of `cards` about the middle of the box that holds them all takes a point; null for none. */
+export const turner = (cards: readonly Card[], turn: Turn): ((point: Point) => Point) | null => {
+    if (cards.length === 0) return null;
+    const boxes = cards.map(boxOf);
+    const left = Math.min(...boxes.map((box) => box.x));
+    const top = Math.min(...boxes.map((box) => box.y));
+    const right = Math.max(...boxes.map((box) => box.x + box.width));
+    const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+    const cx = (left + right) / 2;
+    const cy = (top + bottom) / 2;
+    if ('flip' in turn) {
+        return turn.flip === 'horizontal' ? ([x, y]) => [2 * cx - x, y] : ([x, y]) => [x, 2 * cy - y];
+    }
+    const degrees = ((turn.degrees % 360) + 360) % 360;
+    if (degrees === 0) return null;
+    const radians = (degrees * Math.PI) / 180;
+    // A quarter turn is exact, so four of them give back what was there.
+    const quarter = degrees % 90 === 0;
+    const cos = quarter ? Math.round(Math.cos(radians)) : Math.cos(radians);
+    const sin = quarter ? Math.round(Math.sin(radians)) : Math.sin(radians);
+    // Clockwise on the screen, whose y runs down.
+    return ([x, y]) => [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
+};
+
 /**
  * Turns or flips `cards` together about the middle of the box that holds
  * them all, as a drawing program turns a selection: each outline (or line)
@@ -114,28 +138,9 @@ export const sameRings = (a: readonly Ring[], b: readonly Ring[]): boolean => {
  * its middle goes. Answers whether anything changed.
  */
 export const turnCards = (cards: readonly Card[], turn: Turn, placed?: (card: Card, middle: Point, turn: Turn) => void): boolean => {
-    if (cards.length === 0) return false;
+    const move = turner(cards, turn);
+    if (!move) return false;
     const boxes = cards.map(boxOf);
-    const left = Math.min(...boxes.map((box) => box.x));
-    const top = Math.min(...boxes.map((box) => box.y));
-    const right = Math.max(...boxes.map((box) => box.x + box.width));
-    const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-    const cx = (left + right) / 2;
-    const cy = (top + bottom) / 2;
-    let move: (point: Point) => Point;
-    if ('flip' in turn) {
-        move = turn.flip === 'horizontal' ? ([x, y]) => [2 * cx - x, y] : ([x, y]) => [x, 2 * cy - y];
-    } else {
-        const degrees = ((turn.degrees % 360) + 360) % 360;
-        if (degrees === 0) return false;
-        const radians = (degrees * Math.PI) / 180;
-        // A quarter turn is exact, so four of them give back what was there.
-        const quarter = degrees % 90 === 0;
-        const cos = quarter ? Math.round(Math.cos(radians)) : Math.cos(radians);
-        const sin = quarter ? Math.round(Math.sin(radians)) : Math.sin(radians);
-        // Clockwise on the screen, whose y runs down.
-        move = ([x, y]) => [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
-    }
     const axial = 'flip' in turn || turn.degrees % 90 === 0;
     let changed = false;
     cards.forEach((card, index) => {

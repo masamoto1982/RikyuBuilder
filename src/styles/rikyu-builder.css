@@ -2827,6 +2827,104 @@ html:has(.workspace.is-using) {
     }
 }
 
+/* The perspective layer (perspective-layer.ts), over the page and the canvas
+   round it, under the sheet's place and the notes: only its points take a press. */
+.canvas-perspective {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+
+    & .is-first {
+        --way: var(--color-core);
+    }
+
+    & .is-second {
+        --way: var(--color-output-program);
+    }
+
+    & .is-third {
+        --way: var(--color-non-dependency);
+    }
+
+    & line {
+        stroke: var(--way, var(--color-primary));
+        stroke-width: 1;
+    }
+
+    & .perspective-line {
+        opacity: 0.7;
+
+        &.is-edge {
+            stroke-width: 2;
+            opacity: 1;
+        }
+    }
+
+    & .perspective-way {
+        opacity: 0.25;
+    }
+
+    & .perspective-horizon {
+        stroke-dasharray: 8 5;
+    }
+
+    & :is(.perspective-point, .perspective-end) {
+        cursor: grab;
+        pointer-events: auto;
+        touch-action: none;
+
+        & :is(circle, path) {
+            fill: var(--way);
+            stroke: var(--color-white);
+            stroke-width: 2;
+        }
+
+        & .perspective-reach {
+            fill: transparent;
+            stroke: none;
+        }
+
+        & text {
+            fill: var(--way);
+            stroke: var(--color-canvas);
+            stroke-width: 4;
+            paint-order: stroke;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            pointer-events: none;
+        }
+    }
+
+    & .perspective-end {
+        --way: var(--color-core);
+
+        & circle:not(.perspective-reach) {
+            fill: var(--color-white);
+            stroke: var(--way);
+        }
+    }
+
+    /* Where two edge lines meet is theirs to say, not a point to drag. */
+    & .perspective-point.is-given {
+        pointer-events: none;
+
+        & circle:not(.perspective-reach) {
+            fill: var(--color-white);
+            stroke: var(--way);
+        }
+    }
+}
+
+/* Show shapes off: the shapes and lines are out of sight and out of reach, on
+   the sheet worked on alone. */
+.workspace.hides-shapes:not(.is-using) .canvas-surface :is(.card, .canvas-overlaps, .canvas-links) {
+    visibility: hidden;
+}
+
 /* Printing: the page alone, scaled to the paper (see preparePrint), on white. */
 .print-page {
     display: none;

@@ -205,6 +205,8 @@ export const brokenLink = (card: Card, symbol: CardSymbol, art: SymbolArt, group
         const into = each.parent ? ids.get(each.parent) : card.parent;
         if (into) made.parent = into;
         else delete made.parent;
+        // Its guides were drawn for the original, where they stay.
+        delete made.perspective;
         if (each.line) {
             const { points: _points, from, to, ...rest } = each.line;
             made.line = { ...rest, points: box.rings[0]!, ...(from ? { from: ids.get(from)! } : {}), ...(to ? { to: ids.get(to)! } : {}) };

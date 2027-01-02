@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.11</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.12</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -416,6 +416,20 @@
                         <li><strong>別のプロジェクトへ</strong>: 貼り付けると、使っているシンボルも一緒に移ります。同じ名前の違う絵があれば、番号の付いた別の名前になります。</li>
                     </ul>
                     <p>登録、元の絵の変更、名前の変更、削除は、どれも1回ずつ元に戻せます。手描き(Drawing)の式からは<code>use</code>で描きます(<a href="#boards">2.5.3</a>)。</p>
+                </section>
+
+                <section id="perspective" class="ref-page">
+                    <h2><span class="secnum">2.3.2</span> 消失点とパース線</h2>
+                    <p>シェイプに消失点を付けると、そこへ集まるパース線が下描きの案内として出ます。画面にだけ出るもので、印刷、作品の表示(Present)、運用モードには出ません。描いてある絵は変わりません。</p>
+                    <ul class="ref-list">
+                        <li><strong>付ける</strong>: シェイプを1つ選び、メニューの「パース」(Perspective)で「1点」「2点」「3点」「両端の線から」を選びます。「なし」で外します。線の数も同じメニューで変えられます。</li>
+                        <li><strong>動かす</strong>: シェイプを選ぶと、消失点が丸で、水平線が破線で出ます。丸をドラッグします。消失点はシェイプの外にも、シートの外にも置けます。見えないほど遠いときは、キャンバスの端の三角が向きと距離を示し、三角をドラッグしても動きます。</li>
+                        <li><strong>水平線</strong>: 1つ目か2つ目の消失点を上下に動かすと、水平線ごと動きます。<code>Shift</code>を押しながらなら、水平線の上だけを動きます。</li>
+                        <li><strong>コマと中の物</strong>: コマを動かしたり回したりすると、中の物の消失点も一緒に動きます。コマの中の物を動かしても、消失点は動きません。向きの違う物には、自分の消失点を付けられます。水平線はコマと共有します。コマの中に入れる方法は、<a href="#shape-edit">2.1</a>にあります。</li>
+                        <li><strong>両端の線から</strong>: 絵に見えている両端の線に4つの丸を合わせると、間が「真ん中、真ん中」と等分されます。消失点は、2本の線の交わる所に決まります。</li>
+                        <li><strong>線を引くとき</strong>: 何も選んでいないときと、線を引いている間は、パース線だけが残り、丸は消えます。</li>
+                    </ul>
+                    <p>シートの層は「方眼」「シェイプ」「パース」の3つです。消失点を持つシェイプがあると、空のキャンバスのメニューに「シェイプを表示」(Show shapes)と「パースを表示」(Show perspective)が加わり、それぞれ隠せます。シェイプどうしの前後は、重ね順で決まります。</p>
                 </section>
 
                 <section id="values" class="ref-page">
@@ -1332,6 +1346,7 @@
                             <li><a href="#lines">2.3 線</a>
                                 <ul>
                                     <li><a href="#symbols">2.3.1 シンボル</a></li>
+                                    <li><a href="#perspective">2.3.2 消失点とパース線</a></li>
                                 </ul>
                             </li>
                             <li><a href="#values">2.4 値と式</a>

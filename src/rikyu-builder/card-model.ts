@@ -19,6 +19,7 @@ import { smoothedOutline } from './smoothing';
 import { defaultNotch } from './range-input';
 import { tableView, type TableGrid } from './table-values';
 import { savedFill, type CardFill } from './tones';
+import { readPerspective, type Perspective } from './perspective';
 
 /**
  * What a cell is: a formula (`120`, `'tea'`, `price qty MUL`), worked out by
@@ -259,6 +260,8 @@ export interface Card {
     line?: CardLine;
     /** Set when the shape is a symbol placed: which, and how it is turned. Its picture is the symbol's own (symbols.ts), never copied here. */
     symbol?: PlacedSymbol;
+    /** Its vanishing points and the lines to them, placed from the shape it goes with (perspective-placing.ts): guides to draw by, on screen only. */
+    perspective?: Perspective;
     /** The groups it is in, outermost first: a click takes the outermost whole. */
     groups?: readonly string[];
     /** How far its outline is smoothed, as the radius it rounds a square corner by, in squares; absent, as it was made (smoothing.ts). */
@@ -1517,6 +1520,7 @@ export interface SavedCard {
     /** A line's, its ends' shapes by name on its own sheet; `free` for one drawn by hand, on no shape. */
     readonly line?: { readonly points: Ring; readonly arrows: CardLine['arrows']; readonly from?: string; readonly to?: string; readonly free?: true };
     readonly symbol?: PlacedSymbol;
+    readonly perspective?: Perspective;
     readonly groups?: readonly string[];
     /** Its corners' radius in squares, in a workbook saved before smoothing took its place. */
     readonly rounded?: number | boolean;
@@ -1586,6 +1590,7 @@ export const saveCards = (
         ...(card.path ? { path: card.path } : {}),
         ...(card.line ? { line: savedLine(card.line, all) } : {}),
         ...(card.symbol ? { symbol: card.symbol } : {}),
+        ...(card.perspective ? { perspective: card.perspective } : {}),
         ...(card.groups && card.groups.length > 0 ? { groups: card.groups } : {}),
         ...(card.smooth ? { smooth: card.smooth } : {}),
         ...(card.language === undefined ? {} : { language: card.language }),
@@ -1818,6 +1823,8 @@ export const readSavedCards = (
             Object.assign(card, { symbol, cell: null, corners: 4 });
             delete card.path;
         }
+        const perspective = isLine ? undefined : readPerspective(saved.perspective);
+        if (perspective) card.perspective = perspective;
         if (Array.isArray(saved.groups)) {
             const groups = saved.groups.filter(isGroupMark).slice(0, 32);
             if (groups.length > 0) card.groups = groups;
@@ -2258,6 +2265,8 @@ export interface SavedBook {
         readonly showNames?: boolean;
         /** Whether the grid is shown under the shapes (Show grid); off without it. */
         readonly showGrid?: boolean;
+        /** False where the shapes' perspectives are not shown (Show perspective); shown without it. */
+        readonly showPerspective?: false;
         /** Whether the sheets run from right to left, bound on the right; from left to right without it. */
         readonly rightBound?: boolean;
         /** Whether it opens in the ops mode, where shapes are used and not moved (U-03). */
