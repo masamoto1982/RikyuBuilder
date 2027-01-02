@@ -229,6 +229,47 @@ export class App {
         });
     }
 
+    // ── Perspective ──
+
+    /** Gives the shape chosen, or takes, a perspective by its name in the menu. */
+    async perspective(choice: string): Promise<void> {
+        await this.tool('Perspective');
+        await this.page.getByRole('menuitem', { name: choice, exact: true }).click();
+    }
+    /** The vanishing points shown, or the marks of those out of sight, in their order. */
+    get vanishingPoints(): Locator { return this.page.locator('.perspective-point'); }
+    get edgeEnds(): Locator { return this.page.locator('.perspective-end'); }
+    get perspectiveLines(): Locator { return this.page.locator('.perspective-line'); }
+    /** Where a vanishing point or an end of an edge line is, in pixels of the sheet. */
+    async pointAt(point: Locator): Promise<[number, number]> {
+        const box = (await point.locator('.perspective-reach').boundingBox())!;
+        return this.page.locator('section.canvas-surface').evaluate((sheet, [x, y]) => {
+            const page = sheet.getBoundingClientRect();
+            const scale = page.width / parseFloat((sheet as HTMLElement).style.width);
+            return [Math.round((x! - page.left) / scale), Math.round((y! - page.top) / scale)] as [number, number];
+        }, [box.x + box.width / 2, box.y + box.height / 2]);
+    }
+    /** Drags a point by (`dx`, `dy`) pixels of the screen. */
+    async dragPoint(point: Locator, dx: number, dy: number, held?: 'Shift'): Promise<void> {
+        const box = (await point.locator('.perspective-reach').boundingBox())!;
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        await this.page.mouse.move(x, y);
+        if (held) await this.page.keyboard.down(held);
+        await this.page.mouse.down();
+        await this.page.mouse.move(x + dx, y + dy, { steps: 4 });
+        await this.page.mouse.up();
+        if (held) await this.page.keyboard.up(held);
+    }
+    /** How many parts of the perspective layer the printed copy holds. */
+    async printedPerspective(): Promise<number> {
+        return this.page.evaluate(() => {
+            window.dispatchEvent(new Event('beforeprint'));
+            const found = document.querySelectorAll('.print-page [class*="perspective"]').length;
+            window.dispatchEvent(new Event('afterprint'));
+            return found;
+        });
+    }
+
     // ── The formula bar ──
 
     get formula(): Locator { return this.page.getByRole('textbox', { name: 'Formula', exact: true }); }

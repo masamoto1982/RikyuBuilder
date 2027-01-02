@@ -26,7 +26,7 @@ const reachedKeys: readonly string[] = [
     'Solid', 'Dashed', 'Dotted', 'Dash-dot', 'On', 'Off', 'Refuse', 'Warn', 'Start clock', 'Stop clock', 'Stop the clock first', 'Moves the clock on by one tick',
     'Top left', 'Top centre', 'Top right', 'Middle left', 'Centre', 'Middle right', 'Bottom left', 'Bottom centre', 'Bottom right',
     'Undo takes back', 'A person\'s use', 'Every move', 'Saved value', 'Its start', 'As it is', 'Moves', 'In its wave', 'After the others settle',
-    'Menu'
+    'Menu', '{n} parts', '{n} lines'
 ];
 
 describe('menu language', () => {
@@ -59,7 +59,7 @@ describe('menu language', () => {
     });
 
     it('has Japanese for every word the menus show', () => {
-        const keys = [...writtenKeys('./workspace.ts'), ...writtenKeys('./popup-menu.ts'), ...writtenKeys('./panel-tools.ts'), ...toolKeys(), ...reachedKeys];
+        const keys = [...writtenKeys('./workspace.ts'), ...writtenKeys('./popup-menu.ts'), ...writtenKeys('./panel-tools.ts'), ...writtenKeys('./perspective-menu.ts'), ...writtenKeys('./perspective-layer.ts'), ...toolKeys(), ...reachedKeys];
         const missing = keys.filter((key) => !hasJapanese(key));
         expect(missing).toEqual([]);
         for (const name of Object.values(IMAGE_FIT_NAMES)) expect(hasJapanese(name, 'image fit')).toBe(true);

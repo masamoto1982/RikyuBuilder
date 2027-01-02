@@ -1,0 +1,195 @@
+// The perspective layer (SPECIFICATION.md, Sheet): the lines to the shapes'
+// vanishing points, over the shapes and the canvas round the page, and, for
+// the shape chosen, its horizon and the points to drag. It lies on the
+// canvas, not on the page, so a point off the sheet is shown where it is,
+// one out of sight by a mark at the canvas's edge, pointing to it and
+// dragged as it is, and none of it is ever printed. Only the points take a
+// press: everything else on the layer lets it through to what is under it.
+
+import { cardRect, enclosingRect, SQUARE, type Card, type Rect } from './card-model';
+import { SVG_NS } from './dom';
+import { formRings, ringsPath, type Point } from './drawing';
+import { tr } from './menu-text';
+import { cornersOf, edgeLines, fanLines, hasEdges, horizonOf, vanishingPoints, type Segment } from './perspective';
+import { dragEdge, dragPoint, heldPerspectives, perspectiveAt, placedPerspective } from './perspective-placing';
+
+export interface PerspectiveHost {
+    /** The canvas, which the layer covers. */
+    readonly canvas: HTMLElement;
+    /** The part of it that scrolls, where the page is seen. */
+    readonly view: HTMLElement;
+    /** The page. */
+    readonly surface: HTMLElement;
+    readonly zoom: () => number;
+    /** The shapes of the page shown, or null while no perspective is to be seen. */
+    readonly cards: () => readonly Card[] | null;
+    /** The shape worked on, whose points are dragged; null while none is, or a line is being drawn. */
+    readonly chosen: () => Card | null;
+    /** A point is taken hold of. */
+    readonly taken: () => void;
+    /** A point was dragged and let go: a change to keep. */
+    readonly changed: () => void;
+}
+
+export interface PerspectiveLayer {
+    /** Draws the layer as the page now lies; with `moving`, shapes of it as they are while dragged, their perspectives with them or, `stays`, left where they are. */
+    readonly paint: (moving?: ReadonlyMap<string, Card>, stays?: boolean) => void;
+}
+
+/** How near the canvas's edge the mark of a point out of sight stands, in pixels of the screen. */
+const EDGE = 24;
+/** A mark this far from its point moves it as fast as the pointer; one further off, as much faster, so a far point is brought in by one drag. */
+const AS_FAST = 300;
+
+const svgEl = (tag: string, attributes: Readonly<Record<string, string | number>>, ...inside: Element[]): SVGElement => {
+    const element = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
+    element.append(...inside);
+    return element;
+};
+
+export const perspectiveLayer = (host: PerspectiveHost): PerspectiveLayer => {
+    const layer = document.createElementNS(SVG_NS, 'svg');
+    layer.setAttribute('class', 'canvas-perspective');
+    layer.setAttribute('aria-hidden', 'true');
+    host.canvas.append(layer);
+    let dragging = false;
+
+    /** Where the page's corner lies on the canvas, and the part of the canvas the page is seen in. */
+    const lie = (): { readonly x: number; readonly y: number; readonly zoom: number; readonly view: Rect } => {
+        const canvas = host.canvas.getBoundingClientRect();
+        const page = host.surface.getBoundingClientRect();
+        const view = host.view.getBoundingClientRect();
+        return {
+            x: page.left - canvas.left, y: page.top - canvas.top, zoom: host.zoom(),
+            view: { x: view.left - canvas.left, y: view.top - canvas.top, width: host.view.clientWidth, height: host.view.clientHeight }
+        };
+    };
+
+    /** Follows a drag from the press `event`: `move` is given how far the pointer went, in pixels of the page. */
+    const follow = (event: PointerEvent, move: (dx: number, dy: number, held: boolean) => void): void => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.button !== 0 || dragging) return;
+        dragging = true;
+        host.taken();
+        const cards = host.cards() ?? [];
+        const before = cards.map((card) => card.perspective);
+        let moved = false;
+        const onMove = (now: PointerEvent): void => {
+            if (now.pointerId !== event.pointerId) return;
+            moved = true;
+            move((now.clientX - event.clientX) / host.zoom(), (now.clientY - event.clientY) / host.zoom(), now.shiftKey);
+            paint();
+        };
+        const onUp = (last: PointerEvent): void => {
+            if (last.pointerId !== event.pointerId) return;
+            dragging = false;
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            if (last.type === 'pointercancel') {
+                cards.forEach((card, index) => {
+                    if (before[index]) card.perspective = before[index];
+                });
+                paint();
+            } else if (moved) host.changed();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+    };
+
+    const paint = (moving?: ReadonlyMap<string, Card>, stays = false): void => {
+        const given = host.cards();
+        if (!given?.some((card) => card.perspective)) {
+            layer.replaceChildren();
+            return;
+        }
+        const cards = moving ? given.map((card) => ({ ...(moving.get(card.id) ?? card) })) : given;
+        if (moving && stays) heldPerspectives(given)(cards);
+        const { x: left, y: top, zoom, view } = lie();
+        const onCanvas = ([x, y]: Point): Point => [left + x * zoom, top + y * zoom];
+        const line = ([from, to]: Segment, kind: string): SVGElement => {
+            const [[x1, y1], [x2, y2]] = [onCanvas(from), onCanvas(to)];
+            return svgEl('line', { class: kind, x1, y1, x2, y2 });
+        };
+        const chosen = host.chosen();
+        const now = chosen && cards.find((card) => card.id === chosen.id);
+        const held = now && perspectiveAt(now, cards);
+        const clips: SVGElement[] = [];
+        const clip = (shape: SVGElement): string => {
+            clips.push(svgEl('clipPath', { id: `perspective-${clips.length}` }, shape));
+            return `url(#perspective-${clips.length - 1})`;
+        };
+        const seen = clip(svgEl('rect', { ...view }));
+        const drawn: SVGElement[] = [];
+        const handles: SVGElement[] = [];
+        for (const card of held ? [held] : cards) {
+            const placed = placedPerspective(card, cards);
+            if (!placed) continue;
+            const box = cardRect(card);
+            const from = vanishingPoints(placed);
+            const lines = hasEdges(placed)
+                ? edgeLines(placed, box).map((each, at) => line(each, `perspective-line is-first${at % placed.lines === 0 ? ' is-edge' : ''}`))
+                : from.flatMap((point, at) => fanLines(point, box, placed.lines, placed.tilt).map((each) => line(each, `perspective-line ${ORDER[at]}`)));
+            // Seen within the shape's outline, and within what the shape lies in.
+            const outline = svgEl('path', { d: ringsPath(formRings(card), box.width, box.height), 'clip-rule': 'evenodd', transform: `translate(${left + box.x * zoom} ${top + box.y * zoom}) scale(${zoom})` });
+            const inside = svgEl('g', { 'clip-path': clip(outline) }, ...lines);
+            const around = enclosingRect(card, cards);
+            drawn.push(around
+                ? svgEl('g', { 'clip-path': clip(svgEl('rect', { x: left + around.x * zoom, y: top + around.y * zoom, width: around.width * zoom, height: around.height * zoom })) }, inside)
+                : inside);
+            if (card !== held) continue;
+            from.forEach((point, at) => drawn.push(...cornersOf(box).map((corner) => line([point, corner], `perspective-way ${ORDER[at]}`))));
+            if (hasEdges(placed)) {
+                const [a, b, c, d] = placed.edges;
+                drawn.push(line([a, c], 'perspective-upright'), line([b, d], 'perspective-upright'));
+                placed.edges.forEach((end, index) => handles.push(endHandle(card, index, end, onCanvas(end))));
+            } else {
+                const { through: [hx, hy], tilt } = horizonOf(placed);
+                const [ux, uy] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
+                const reach = (view.width + view.height) / zoom + Math.hypot(hx, hy) + 2000;
+                drawn.push(line([[hx - ux * reach, hy - uy * reach], [hx + ux * reach, hy + uy * reach]], 'perspective-horizon'));
+            }
+            from.forEach((point, at) => handles.push(pointHandle(card, at, point, onCanvas(point), view, zoom, !hasEdges(placed))));
+        }
+        layer.replaceChildren(svgEl('defs', {}, ...clips), svgEl('g', { 'clip-path': seen }, ...drawn, ...handles));
+    };
+
+    /** An end of an edge line, to drag. */
+    const endHandle = (card: Card, index: number, end: Point, [x, y]: Point): SVGElement => {
+        const handle = svgEl('g', { class: 'perspective-end', 'data-at': index }, svgEl('circle', { class: 'perspective-reach', cx: x, cy: y, r: 16 }), svgEl('circle', { cx: x, cy: y, r: 7 }));
+        handle.addEventListener('pointerdown', (event) => follow(event as PointerEvent, (dx, dy) => dragEdge(card, host.cards() ?? [], index, [Math.round(end[0] + dx), Math.round(end[1] + dy)])));
+        return handle;
+    };
+    /** A vanishing point, or the mark of one out of sight, with how many squares off it is; dragged, but for one two edge lines give. */
+    const pointHandle = (card: Card, index: number, point: Point, [x, y]: Point, view: Rect, zoom: number, drags: boolean): SVGElement => {
+        const shown: Point = [
+            Math.max(view.x + EDGE, Math.min(view.x + view.width - EDGE, x)),
+            Math.max(view.y + EDGE, Math.min(view.y + view.height - EDGE, y))
+        ];
+        const off = Math.hypot(x - shown[0], y - shown[1]);
+        const parts = [svgEl('circle', { class: 'perspective-reach', cx: shown[0], cy: shown[1], r: 18 })];
+        // Just past the edge, a point would be a mark over itself: there it is still the point.
+        if (off > 1) {
+            const way = (Math.atan2(y - shown[1], x - shown[0]) * 180) / Math.PI;
+            const last = shown[0] > view.x + view.width / 2;
+            const text = svgEl('text', { x: shown[0] + (last ? -18 : 18), y: shown[1] - 14, 'text-anchor': last ? 'end' : 'start' });
+            text.textContent = tr('{n} squares off', { n: Math.round(off / zoom / SQUARE) });
+            parts.push(svgEl('path', { d: 'M14 0L-7 -11V11Z', transform: `translate(${shown[0]} ${shown[1]}) rotate(${way})` }), text);
+        } else parts.push(svgEl('circle', { cx: shown[0], cy: shown[1], r: 7 }));
+        const handle = svgEl('g', { class: `perspective-point ${ORDER[index]}${off > 1 ? ' is-off' : ''}${drags ? '' : ' is-given'}`, 'data-at': index }, ...parts);
+        if (drags) {
+            const faster = Math.max(1, off / AS_FAST);
+            handle.addEventListener('pointerdown', (event) => follow(event as PointerEvent, (dx, dy, level) =>
+                // Across the horizon a far point still goes as the pointer does, so the horizon is set finely.
+                dragPoint(card, host.cards() ?? [], index, [Math.round(point[0] + dx * faster), Math.round(point[1] + dy * (index < 2 ? 1 : faster))], level)));
+        }
+        return handle;
+    };
+    return { paint };
+};
+
+/** Each vanishing point's colour, by its place. */
+const ORDER = ['is-first', 'is-second', 'is-third'] as const;

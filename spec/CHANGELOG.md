@@ -15,6 +15,11 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.12
+
+- **compatible** Sheet, shape menu — Perspective gives a shape one to three vanishing points, which may lie far off the sheet, or two edge lines that meet in one, and lines to draw by. They go with the frame they are drawn in and share its horizon; on screen only. (2027-01-02)
+- **compatible** Sheet, layers — Show shapes and Show perspective, offered beside Show grid once a shape has a perspective. (2027-01-02)
+
 ## 1.0.0-beta.11
 
 - **breaking** Sheet, shape menu — Smoothing takes the place of Corners: a slider, or 8, 16, 32 and 64 pixels, makes any outline smoother and simpler until it is a circle, and can always be taken back. Rounded corners read as smoothed by the same radius, within about a pixel of the arcs they were; an outline drawn by hand, whose rounding left most of it as it was, is smoothed all round. (2027-01-02)

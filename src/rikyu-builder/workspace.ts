@@ -56,7 +56,6 @@ import {
     cardsFitPage,
     pageRect,
     placeRect,
-    pageTrim,
     gridOffset,
     innerTrim,
     INNER_TRIM,
@@ -210,6 +209,10 @@ import {
 import { strokeTool } from './stroke-tool';
 import { drawsByStylus, penTools } from './pen-tools';
 import { smoothingEntry } from './smoothing-menu';
+import { sheetGrids } from './sheet-grid';
+import { perspectiveLayer } from './perspective-layer';
+import { layerEntry, perspectiveEntry } from './perspective-menu';
+import { heldPerspectives, takenApart } from './perspective-placing';
 import { registerDialog, symbolListDialog } from './symbol-dialogs';
 import { symbolPictures } from './symbol-pictures';
 import { artHasPatterns, cornerFor, draggedSymbol, paintSymbol, refitSymbol, spotInBox, symbolBox, symbolScale, turnedSymbol, type SymbolArt } from './symbol-art';
@@ -717,6 +720,16 @@ export const createWorkspace = (
     const endBtn = iconButton('End presenting', 'Back to making the workbook (Escape)', ICONS.close);
     endBtn.classList.add('canvas-turn', 'canvas-present-end');
     canvasArea.append(scroller, foot, endBtn, toastBox, errorDetail);
+    /** Whether the shapes' perspectives are seen, a setting the workbook keeps; and the shapes themselves, which every opening shows again. */
+    let showPerspective = true;
+    let showShapes = true;
+    const perspectives = perspectiveLayer({
+        canvas: canvasArea, view: scroller, surface, zoom: () => zoom,
+        cards: () => (showPerspective && !using && !flipped && sheets.length > 0 ? sheet().children.filter((card) => inOpened(card) || card === opened) : null),
+        chosen: () => (drawMode || picked.size > 1 ? null : selectedCard() ?? openShape()),
+        taken: () => { editor?.blur(); scroller.focus({ preventScroll: true }); },
+        changed: () => onChanged()
+    });
     // Under the formula bar, the panel and the canvas beside it (on a phone, the panel under it).
     const workspaceAreas = el('div', 'workspace-areas');
     if (callbacks.panel) workspaceAreas.append(callbacks.panel);
@@ -2028,6 +2041,7 @@ export const createWorkspace = (
         errorDetail.style.top = high > 0 ? `${footTop + high + 4}px` : '';
         // The panel's heading stands in the same band, centred alike.
         workspaceAreas.style.setProperty('--page-top', `${Math.max(0, Math.round(above))}px`);
+        perspectives.paint();
     };
     scroller.addEventListener('scroll', placeFoot, { passive: true });
     // The canvas changes size with the window, so the page is fitted again.
@@ -2390,50 +2404,9 @@ export const createWorkspace = (
      * apart from them (`is-stacked`), so its paper hides what is behind it
      * and its shadow falls on them.
      */
-    /**
-     * The grid shown under the shapes while Show grid is on, a setting the
-     * workbook keeps and the page prints. Grid paper, not plain squares: a
-     * dot where each square's lines cross (8 pixels, where shapes snap), a
-     * dotted line every 4 squares (32) and a pale line every 8 (64). The
-     * inner trim is not drawn.
-     */
+    /** Whether the grid (sheet-grid.ts) is shown, a setting the workbook keeps. */
     let showGrid = false;
-    /** The grid of a page standing as `orientation`, on `on`, the page's own layer for it, made the first time. */
-    const gridOn = (on: HTMLElement, orientation: Orientation): SVGSVGElement => {
-        const known = gridLayers.get(on);
-        if (known?.orientation === orientation) return known.layer;
-        const layer = gridOf(orientation);
-        gridLayers.set(on, { orientation, layer });
-        return layer;
-    };
-    const gridLayers = new WeakMap<HTMLElement, { readonly orientation: Orientation; readonly layer: SVGSVGElement }>();
-    const gridOf = (orientation: Orientation): SVGSVGElement => {
-        const gridLayer = document.createElementNS(SVG_NS, 'svg');
-        gridLayer.setAttribute('class', 'canvas-grid');
-        gridLayer.setAttribute('aria-hidden', 'true');
-        const { width, height } = pageRect(orientation);
-        gridLayer.setAttribute('width', String(width));
-        gridLayer.setAttribute('height', String(height));
-        gridLayer.setAttribute('viewBox', `0 0 ${width} ${height}`);
-        const parts: string[] = [];
-        const line = (x1: number, y1: number, x2: number, y2: number, kind: string): void => {
-            parts.push(`<line class="${kind}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`);
-        };
-        // Laid out from the inner trim, inside it, so whole blocks of 8 squares fill it and nothing is drawn at the edge.
-        const trim = pageTrim(orientation);
-        const [left, top, right, bottom] = [trim.x, trim.y, width - trim.x, height - trim.y];
-        const dots: string[] = [];
-        for (let y = top + SQUARE; y < bottom; y += SQUARE) {
-            for (let x = left + SQUARE; x < right; x += SQUARE) {
-                if ((x - left) % (4 * SQUARE) !== 0 && (y - top) % (4 * SQUARE) !== 0) dots.push(`M${x} ${y}h0`);
-            }
-        }
-        parts.push(`<path class="grid-dot" d="${dots.join('')}"/>`);
-        for (let x = left + 4 * SQUARE; x < right; x += 4 * SQUARE) line(x, top, x, bottom, (x - left) % (8 * SQUARE) === 0 ? 'grid-pale' : 'grid-dotted');
-        for (let y = top + 4 * SQUARE; y < bottom; y += 4 * SQUARE) line(left, y, right, y, (y - top) % (8 * SQUARE) === 0 ? 'grid-pale' : 'grid-dotted');
-        gridLayer.innerHTML = parts.join('');
-        return gridLayer;
-    };
+    const gridOn = sheetGrids();
     const overlaps = document.createElementNS(SVG_NS, 'svg');
     overlaps.setAttribute('class', 'canvas-overlaps');
     overlaps.setAttribute('aria-hidden', 'true');
@@ -2633,6 +2606,7 @@ export const createWorkspace = (
             layIn(page, showGrid ? [gridOn(page, orientationOf(sheets[index]!)), ...shapes] : shapes);
         }
         paintOverlaps();
+        perspectives.paint();
         for (const id of unpainted) fresh.add(id);
         // A symbol changed is drawn again wherever it shows; no formula is worked out for it.
         const changedSymbols = symbolsPainted !== pictures.latest();
@@ -3412,8 +3386,10 @@ export const createWorkspace = (
         }
         // Pasted while a shape is open, the copies go into it.
         const into = openShape();
+        const settle = heldPerspectives(copies);
         if (into) for (const copy of copies) if (!isConnector(copy) && copy.parent === undefined) copy.parent = into.id;
         sheet().children.push(...copies);
+        settle(sheet().children);
         if (copies.length === 1) {
             selection = { cardId: copies[0]!.id };
             picked = new Set();
@@ -3466,7 +3442,7 @@ export const createWorkspace = (
             toast(LINE_ALONE);
             return;
         }
-        placeCopies(withLines(originals), 'Duplicated');
+        placeCopies(takenApart(withLines(originals), sheet().children), 'Duplicated');
     };
     /**
      * What Copy or Cut last took: the shapes (and the lines between them) as
@@ -3492,7 +3468,7 @@ export const createWorkspace = (
             toast(LINE_ALONE);
             return false;
         }
-        clipboard = structuredClone(withLines(chosen));
+        clipboard = structuredClone(takenApart(withLines(chosen), sheet().children));
         clipboardSymbols = structuredClone(usedSymbols(clipboard, symbols));
         clipboardBook = bookShown;
         clipboardSheet = sheet().name;
@@ -3586,7 +3562,7 @@ export const createWorkspace = (
         const refused = symbolNameProblem(name, symbols);
         if (refused !== null) return `${refused}.`;
         const chosen = withLines(chosenCards());
-        const made = symbolOf(name, base, chosen, makeId);
+        const made = symbolOf(name, base, takenApart(chosen, sheet().children), makeId);
         symbols.push(made);
         pictures.refresh(symbols);
         const art = pictures.of(name)?.art;
@@ -5340,18 +5316,20 @@ export const createWorkspace = (
                 shape.element = element;
             }
             followLines(new Map(shapes.map(({ card: each, shaped }) =>
-                [each.id, { ...each, x: shaped.x, y: shaped.y, rows: shaped.height / SQUARE, columns: shaped.width / SQUARE }])));
+                [each.id, { ...each, x: shaped.x, y: shaped.y, rows: shaped.height / SQUARE, columns: shaped.width / SQUARE }])), true);
         }, () => {
             for (const shape of shapes) shape.element.classList.remove('is-resizing');
             if (cramped !== null) toast(`${cramped} stays large enough to read what it holds, with the room at its edges`);
             const same = (a: { x: number; y: number; width: number; height: number }, b: typeof a): boolean =>
                 a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
             if (shapes.every((shape) => same(shape.shaped, shape.before))) return;
+            const settle = heldPerspectives(all);
             for (const shape of shapes) {
                 shape.card.x = shape.shaped.x;
                 shape.card.y = shape.shaped.y;
                 resizeCard(shape.card, shape.shaped.height / SQUARE, shape.shaped.width / SQUARE);
             }
+            settle(all);
             draw();
             onChanged();
         });
@@ -5629,7 +5607,8 @@ export const createWorkspace = (
      * down; a line moving with them moves as they do; and so do the chosen
      * shape's connections.
      */
-    const followLines = (standIns: ReadonlyMap<string, Card>): void => {
+    const followLines = (standIns: ReadonlyMap<string, Card>, stretched = false): void => {
+        perspectives.paint(standIns, stretched);
         const cards = sheet().children.map((card) => standIns.get(card.id) ?? card);
         if (linkRuns.length > 0) paintLinks(standIns);
         for (const line of sheet().children) {
@@ -5785,7 +5764,9 @@ export const createWorkspace = (
         const all = sheet().children;
         const shapes = chosenMovable().filter((card) => card !== into && !ancestorsOf(card, all).some((above) => above !== into && chosenCards().includes(above)));
         if (shapes.length === 0) return;
+        const settle = heldPerspectives(all);
         for (const card of shapes) card.parent = into.id;
+        settle(all);
         selection = null;
         picked = new Set(shapes.map((card) => card.id));
         toast(`Put ${listed(shapes)} into ${into.name}.`);
@@ -5798,11 +5779,13 @@ export const createWorkspace = (
         const all = sheet().children;
         const shapes = chosenMovable().filter((card) => card.parent !== undefined);
         if (shapes.length === 0) return;
+        const settle = heldPerspectives(all);
         for (const card of shapes) {
             const above = parentOf(card, all);
             if (above?.parent !== undefined) card.parent = above.parent;
             else delete card.parent;
         }
+        settle(all);
         toast(`Took ${listed(shapes)} out.`);
         linked = null;
         onChanged();
@@ -5833,6 +5816,7 @@ export const createWorkspace = (
         if (chosen.length === 0 && chosenCards().length > 0) toast(LINE_STAYS);
         if (cards.length === 0) return;
         const before = cards.map((card) => ({ x: card.x, y: card.y, rows: card.rows, columns: card.columns, path: card.path, line: card.line, symbol: card.symbol }));
+        const settle = heldPerspectives(sheet().children, { cards, how });
         if (!turnCards(cards, how, turnPlaced)) return;
         if (!cards.every((card) => rectHolds(roomOf(card), cardRect(card)))) {
             cards.forEach((card, index) => {
@@ -5846,6 +5830,7 @@ export const createWorkspace = (
             toast('Shapes stay on the page: turned, one would run past its edge.');
             return;
         }
+        settle(sheet().children);
         if (cards.length === chosen.length) toast('');
         draw();
         onChanged();
@@ -6879,6 +6864,7 @@ export const createWorkspace = (
                     : [])
             ]
         });
+        entries.push(perspectiveEntry({ card: all === 1 ? ruled : null, cards: () => sheet().children, changed: () => { showPerspective = true; draw(); onChanged(); } }));
         entries.push(orderEntry());
         entries.push(...drawingEntries());
         entries.push(
@@ -6996,6 +6982,11 @@ export const createWorkspace = (
                 : { label: tr('Turn {name} over', { name: (openShape() ?? sheet()).name }), icon: menuIcon(ICONS.flip), run: () => flip(true, openShape()) },
             { label: `${tr('Show names')}${showNames ? ' ✓' : ''}`, title: tr('Shows each shape\'s name outside its top-left corner, printed while shown'), run: () => setShowNames(!showNames) },
             { label: `${tr('Show grid')}${showGrid ? ' ✓' : ''}`, title: tr('Grid paper under the shapes: a dot where shapes snap, a dotted line every 4 squares, a pale line every 8; printed while shown'), run: () => setShowGrid(!showGrid) },
+            // The other two layers are offered only where there is a perspective to tell them apart from.
+            ...(!showShapes || bookCards(sheets).some((card) => card.perspective) || editing?.page.children.some((card) => card.perspective) ? [
+                layerEntry(tr('Show shapes'), tr('The shapes and lines themselves; hidden, on this screen alone, only the grid and the perspectives are left'), showShapes, seeShapes),
+                layerEntry(tr('Show perspective'), tr('The lines to the shapes\' vanishing points, on screen only, never printed'), showPerspective, (on) => { showPerspective = on; draw(); saveSession(); })
+            ] : []),
             // Which side a book is bound on is asked only where two sheets face each other.
             ...(rightBound || anyFacing(presentedNow(false), sheets.map(orientationOf)) ? [{ label: `${tr('Bind on the right')}${rightBound ? ' ✓' : ''}`, title: tr('Of two sheets facing each other the first is at the right, as in a book written down the page; printed the same'), run: () => setRightBound(!rightBound) }] : []),
             presentEntry(),
@@ -7124,6 +7115,11 @@ export const createWorkspace = (
         rightBound = on;
         draw();
         saveSession();
+    };
+    const seeShapes = (on: boolean): void => {
+        showShapes = on;
+        root.classList.toggle('hides-shapes', !on);
+        draw();
     };
     const setShowGrid = (on: boolean): void => {
         showGrid = on;
@@ -8570,7 +8566,7 @@ export const createWorkspace = (
     function saveWorkbook(): SavedBook {
         const keepsUsing = presenting ? keptUsing : using;
         const book = saveBook(sheets, active, Object.fromEntries(libraries), (card) => card.keepValue === true || !isLive(card));
-        return showNames || keepsUsing || showGrid || rightBound || symbols.length > 0 ? { ...book, book: { ...(symbols.length > 0 ? { symbols: saveSymbols(symbols) } : {}), ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(rightBound ? { rightBound: true } : {}), ...(keepsUsing ? { using: true } : {}) } } : book;
+        return showNames || keepsUsing || showGrid || !showPerspective || rightBound || symbols.length > 0 ? { ...book, book: { ...(symbols.length > 0 ? { symbols: saveSymbols(symbols) } : {}), ...book.book, ...(showNames ? { showNames: true } : {}), ...(showGrid ? { showGrid: true } : {}), ...(showPerspective ? {} : { showPerspective: false }), ...(rightBound ? { rightBound: true } : {}), ...(keepsUsing ? { using: true } : {}) } } : book;
     }
 
     /** Puts `saved` in place of the workbook, with nothing to undo; `then` once its languages have started and it shows. */
@@ -8590,6 +8586,9 @@ export const createWorkspace = (
         root.classList.toggle('shows-names', showNames);
         const grid = (outer.book as { showGrid?: unknown } | undefined)?.showGrid;
         showGrid = grid === true;
+        showPerspective = (outer.book as { showPerspective?: unknown } | undefined)?.showPerspective !== false;
+        showShapes = true;
+        root.classList.remove('hides-shapes');
         rightBound = (outer.book as { rightBound?: unknown } | undefined)?.rightBound === true;
         beside = 0;
         noteUsing((outer.book as { using?: unknown } | undefined)?.using === true);

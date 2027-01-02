@@ -44,6 +44,8 @@ const SECTIONS: readonly Section[] = [
             { match: /^Turn .+ over$/u, label: 'Turn sheet over', icon: ICONS.flip },
             { match: /^Show names$/u, label: 'Show names', icon: ICONS.names },
             { match: /^Show grid$/u, label: 'Show grid', icon: ICONS.grid },
+            { match: /^Show shapes$/u, label: 'Show shapes', icon: ICONS.kind, onlyOffered: true },
+            { match: /^Show perspective$/u, label: 'Show perspective', icon: ICONS.perspective, onlyOffered: true },
             { match: /^Bind on the right$/u, label: 'Bind on the right', icon: ICONS.rightBound, onlyOffered: true },
             { match: /^Present$/u, label: 'Present', icon: ICONS.present },
             { match: /^(Ops|Dev) mode$/u, label: 'Ops mode', icon: ICONS.ops, ownLabel: true }
@@ -110,7 +112,7 @@ const SECTIONS: readonly Section[] = [
         also: /^(Decimal places|Digit grouping|Background image|Arrowheads)$/u
     },
     // Whatever else the shape menu offers (what the shape is, its rules, its back) falls here.
-    { name: 'Shape', slots: [{ match: /^Kind$/u, label: 'Kind', icon: ICONS.kind }] }
+    { name: 'Shape', slots: [{ match: /^Kind$/u, label: 'Kind', icon: ICONS.kind }, { match: /^Perspective$/u, label: 'Perspective', icon: ICONS.perspective }] }
 ];
 const OTHERS = 'Shape';
 

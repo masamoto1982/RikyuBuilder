@@ -305,6 +305,10 @@ describe('breaking the link', () => {
         expect(a).toMatchObject({ x: 80, y: 80, smooth: 1, parent: 'box', groups: ['g', 'in-g'] });
         expect(c.parent).toBe(a.id);
         expect(line.line).toMatchObject({ from: a.id, to: b.id });
+        // The original's vanishing points stay the original's.
+        symbol.cards[0]!.perspective = { points: [[-900, 40]], lines: 12 };
+        expect(broken(1)[0]!.perspective).toBeUndefined();
+        expect(symbol.cards[0]!.perspective).toBeDefined();
         const [larger] = broken(3) as [Card];
         expect(larger.smooth).toBeUndefined();
         expect(larger.path![0]!.length).toBeGreaterThan(4);
