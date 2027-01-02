@@ -203,12 +203,12 @@
     },
     "src/rikyu-builder/draw-items.ts": {
       "branches": {
-        "covered": 253,
-        "count": 283
+        "covered": 265,
+        "count": 295
       },
       "lines": {
-        "covered": 230,
-        "count": 237
+        "covered": 237,
+        "count": 244
       }
     },
     "src/rikyu-builder/drawing.ts": {

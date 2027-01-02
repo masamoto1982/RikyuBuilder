@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.15
+
+- **compatible** Sheet, drawings — A symbol drawn by `use` may be told how wide it is, by `across`, its height following from its proportions; given `size` too, it is as large as fits in both. (2027-01-02)
+
 ## 1.0.0-beta.14
 
 - **breaking** Sheet, making and joining — New line and New shape (1, 3 and 4 corners) are gone: shapes are made and joined by lines drawn by hand. Lines between shapes in existing workbooks open and follow their shapes as they did; none is made any more. (2027-01-02)
