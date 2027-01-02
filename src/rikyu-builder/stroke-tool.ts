@@ -1,6 +1,6 @@
 // Drawing by hand (SPECIFICATION.md, Sheet): takes the presses that draw a line
 // by hand, a drag in one stroke or a click for each point, and shows it as
-// it is drawn, its start marked where ending it would close it into a shape,
+// it is drawn, marked where ending it would close it into a shape,
 // and its ends where a shape would hold them.
 // What a stroke becomes is stroke.ts's to say; what is made of it, the
 // workspace's.
@@ -8,7 +8,7 @@
 import { snapToGrid, type Rect } from './card-model';
 import type { Point } from './drawing';
 import { straightClick, straightStroke, type StraightOptions, type StraightStroke } from './straight-stroke';
-import { CLOSE_REACH, clickStroke, closesRound, simplifyStroke, strokeFigure, TREMOR, withinRoom, type StrokeFigure } from './stroke';
+import { CLOSE_REACH, clickStroke, closesRound, crossedRing, FINGER_REACH, simplifyStroke, strokeFigure, TREMOR, withinRoom, type StrokeFigure } from './stroke';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** How far, in pixels of the screen, a press goes before it is a drag. */
@@ -37,6 +37,8 @@ export interface StrokeTool {
     readonly press: (event: PointerEvent, tapped?: (last: PointerEvent) => void) => void;
     /** Whether a line is under way. */
     readonly active: () => boolean;
+    /** Whether a stylus or a mouse is drawing now: a hand resting on the screen meanwhile does nothing. */
+    readonly steady: () => boolean;
     /** The pointer moved with nothing pressed: shows the run still to be laid. */
     readonly hover: (event: PointerEvent) => void;
     /** Ends the stroke where it is. */
@@ -53,7 +55,9 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
     let letGo: (() => void) | null = null;
     let clicked: { readonly x: number; readonly y: number; readonly at: number } | null = null;
     const options = (): StraightOptions => ({ grid: host.grid(), room: host.room(), scale: 1 / host.zoom() });
-    const reach = (): number => CLOSE_REACH / host.zoom();
+    /** Whether the line is drawn with a finger. */
+    let finger = false;
+    const reach = (): number => (finger ? FINGER_REACH : CLOSE_REACH) / host.zoom();
     const tremor = (): number => TREMOR * Math.min(1, 1 / host.zoom());
     /** Where a click at `at` lays a point: on the grid. */
     const laid = ([x, y]: Point): Point => [snapToGrid(x, host.grid().x), snapToGrid(y, host.grid().y)];
@@ -74,14 +78,16 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
         const shown = pointer ? [...points, pointer] : points;
         const [line, mark] = [preview.children[0]!, preview.children[1]!];
         line.setAttribute('points', shown.map(([x, y]) => `${x},${y}`).join(' '));
-        mark.setAttribute('cx', String(start[0]));
-        mark.setAttribute('cy', String(start[1]));
-        mark.setAttribute('r', String(reach() / 2));
-        const closing = closesRound(shown, reach());
+        const kept = simplifyStroke(pointer && !letGo ? [...points, laid(pointer)] : shown, tremor());
+        // Where it would close: its start, or where its ends cross.
+        const crossed = crossedRing(kept, reach());
+        const [cx, cy] = crossed?.[0] ?? start;
+        for (const [name, at] of [['cx', cx], ['cy', cy], ['r', CLOSE_REACH / host.zoom() / 2]] as const) mark.setAttribute(name, String(at));
+        const closing = crossed !== null || closesRound(shown, reach());
         preview.classList.toggle('is-closing', closing);
-        preview.children[2]!.replaceChildren(...(closing ? [] : host.joins(simplifyStroke(pointer && !letGo ? [...points, laid(pointer)] : shown, tremor()))).map(([x, y]) => {
+        preview.children[2]!.replaceChildren(...(closing ? [] : host.joins(kept)).map(([x, y]) => {
             const join = document.createElementNS(SVG_NS, 'circle');
-            for (const [name, at] of [['cx', x], ['cy', y], ['r', reach() / 2]] as const) join.setAttribute(name, String(at));
+            for (const [name, at] of [['cx', x], ['cy', y], ['r', CLOSE_REACH / host.zoom() / 2]] as const) join.setAttribute(name, String(at));
             return join;
         }));
         if (!preview.isConnected) host.surface.append(preview);
@@ -111,6 +117,7 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
     const press = (event: PointerEvent, tapped?: (last: PointerEvent) => void): void => {
         // A second finger, or button, while one is drawing draws nothing.
         if (letGo) return;
+        finger = event.pointerType === 'touch';
         const before = points;
         const from = pointAt(event);
         const ends = event.button === 2;
@@ -164,6 +171,7 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
     return {
         press,
         active: () => points.length > 0 || letGo !== null,
+        steady: () => letGo !== null && !finger,
         hover: (event) => {
             if (letGo || event.buttons !== 0 || points.length === 0) return;
             const at = pointAt(event);

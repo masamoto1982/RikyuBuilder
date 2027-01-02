@@ -4,6 +4,7 @@
 // its items. An item may open a side menu, or a dialog of choices, beside it,
 // as a drawing program's right-click menu opens its submenus.
 
+import { byFinger } from './finger';
 import { getMenuLanguage, tr } from './menu-text';
 
 /** What an item opens beside it: a list of further items, or a dialog its owner builds. */
@@ -34,6 +35,23 @@ interface MenuLevel {
 
 const ROOT_LABEL = 'Menu';
 
+/** What a side menu or dialog gives the keyboard to as it opens: its present choice, else its first. */
+const FIRST_CHOICE = '[aria-pressed="true"], button:not(:disabled), input';
+
+/**
+ * Gives the keyboard to `first` in `opened`; to `opened` itself where a
+ * finger opened it, so that no item looks chosen already, and no field
+ * brings a phone's keyboard up over the menu unasked.
+ */
+const enter = (opened: HTMLElement, first: HTMLElement | null): void => {
+    if (!byFinger()) {
+        first?.focus();
+        return;
+    }
+    opened.tabIndex = -1;
+    opened.focus({ preventScroll: true });
+};
+
 /** The open menus' Escape handlers, newest last: only the newest takes Escape. */
 const escapeHandlers: Array<(event: KeyboardEvent) => void> = [];
 
@@ -61,7 +79,7 @@ const walkKeys = (list: HTMLElement, back: () => void, leftGoesBack: boolean): v
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             event.stopPropagation();
-            items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+            items[at < 0 ? (event.key === 'ArrowDown' ? 0 : items.length - 1) : (at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
         } else if (leftGoesBack && event.key === 'ArrowLeft') {
             event.preventDefault();
             event.stopPropagation();
@@ -149,7 +167,7 @@ export const showPopupMenu = (
 
     const openSide = (level: MenuLevel, item: HTMLElement, side: SideMenu, name: string, focus: boolean): void => {
         if (level.side?.item === item) {
-            if (focus) level.side.element.querySelector<HTMLElement>('[aria-pressed="true"], button:not(:disabled), input')?.focus();
+            if (focus) enter(level.side.element, level.side.element.querySelector<HTMLElement>(FIRST_CHOICE));
             return;
         }
         closeSide(level);
@@ -186,7 +204,7 @@ export const showPopupMenu = (
         }
         item.setAttribute('aria-expanded', 'true');
         level.side = { item, level: child, element };
-        if (focus) element.querySelector<HTMLElement>('[aria-pressed="true"], button:not(:disabled), input')?.focus();
+        if (focus) enter(element, element.querySelector<HTMLElement>(FIRST_CHOICE));
     };
 
     /** A list of `entries`, as a menu level of its own. */
@@ -315,6 +333,6 @@ export const showPopupMenu = (
         return;
     }
     // The present value's item where there is one, else the first.
-    (list.querySelector<HTMLButtonElement>(':scope > [role="menuitem"][data-current="true"]:not(:disabled)')
-        ?? list.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'))?.focus();
+    enter(list, list.querySelector<HTMLButtonElement>(':scope > [role="menuitem"][data-current="true"]:not(:disabled)')
+        ?? list.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
 };

@@ -13,9 +13,11 @@
 
 import { isGuestError, type GuestCatalog, type GuestExamples, type GuestLanguage, type GuestValue, type Notation } from './guest-language';
 import { anyFacing, layOut, openingOn, turnView, type Reading, type SheetSpread, type SheetView } from './page-turning';
+import { paperPan } from './paper-pan';
 import { presentedSheets, presentKey, screenOf, standInFor, wayToward, WIDE_SCREEN, wholeScreen, type Screen } from './presenting';
 import { sheetNeighbours } from './sheet-neighbours';
 import { edgesOf, swiped, wheelTurning, type PageEdges } from './turn-gestures';
+import { pinchedBoxes, twoFingers } from './two-fingers';
 import { composing, el, keepInWindow, readDeviceSetting, SVG_NS, writeDeviceSetting } from './dom';
 import { ICONS, strokeIcon } from './icons';
 import { openCodeEditor } from './code-editor';
@@ -751,11 +753,22 @@ export const createWorkspace = (
     /** Where the large code editor opens, and what applying its code works out again. */
     const codeEditorAt = { host: root, back: scroller, afterApply: (repaint: () => void) => recompute(repaint) };
     let toastTimer = 0;
+    const toastMore = el('button', 'toast-more');
     const toast = (text: string): void => {
-        toastBox.textContent = text;
+        toastBox.replaceChildren(...(text === '' ? [] : [el('span', 'toast-text', text), toastMore]));
+        toastBox.classList.remove('is-whole');
+        toastMore.hidden = text === '' || toastBox.firstElementChild!.scrollWidth <= toastBox.firstElementChild!.clientWidth;
         window.clearTimeout(toastTimer);
-        if (text !== '') toastTimer = window.setTimeout(() => { toastBox.textContent = ''; }, Math.min(6000, 2500 + 40 * text.length));
+        if (text !== '') toastTimer = window.setTimeout(() => toastBox.replaceChildren(), Math.min(6000, 2500 + 40 * text.length));
     };
+    // On a phone a toast is one line, and its button shows the whole of it until the next press on the canvas.
+    toastMore.type = 'button';
+    toastMore.setAttribute('aria-label', 'Whole note');
+    toastMore.addEventListener('click', () => {
+        window.clearTimeout(toastTimer);
+        toastBox.classList.add('is-whole');
+        toastMore.hidden = true;
+    });
     scroller.addEventListener('pointerdown', () => {
         if (toastBox.textContent !== '' && starting === null) toast('');
     }, { capture: true });
@@ -2130,14 +2143,14 @@ export const createWorkspace = (
      * Pinches the page to `next` times the size it would be shown, keeping
      * the point of it under (`x`, `y`) where it is.
      */
-    const pinchTo = (next: number, x: number, y: number): void => {
+    const pinchTo = (next: number, x: number, y: number, from: { readonly x: number; readonly y: number } = { x, y }): void => {
         const before = surface.getBoundingClientRect();
         const was = zoom;
-        const across = (x - before.left) / was;
-        const down = (y - before.top) / was;
+        const across = (from.x - before.left) / was;
+        const down = (from.y - before.top) / was;
         pinched = next;
         sizeSurface();
-        if (zoom === was) return;
+        if (zoom === was && from.x === x && from.y === y) return;
         let after = surface.getBoundingClientRect();
         scroller.scrollLeft += after.left + across * zoom - x;
         scroller.scrollTop += after.top + down * zoom - y;
@@ -2369,6 +2382,7 @@ export const createWorkspace = (
         hit.dataset.card = card.id;
         hit.setAttribute('d', `M${points.map(([x, y]) => `${x} ${y}`).join(' L')}`);
         hit.setAttribute('stroke-width', String(width + 14));
+        hit.style.setProperty('--wide', `${width + 14}px`);
         svg.append(hit);
         const paper = el('div', 'card-paper');
         const cell = el('div', `card-cell font-${card.style.font}`);
@@ -4830,22 +4844,15 @@ export const createWorkspace = (
     const LONG_PRESS = 500;
     /**
      * Watches a touch for a long press: once it has rested in place, the
-     * page stops scrolling under it; over the empty canvas it
-     * starts a box that, moved, chooses shapes and, lifted in place, opens
-     * the menu; over a shape, lifted, it opens the shape menu.
+     * page stops scrolling under it; moved on, it draws a box that
+     * chooses shapes; lifted in place, it opens the menu of the shape, or
+     * of the empty canvas, under it.
      */
     const watchLongPress = (event: PointerEvent): void => {
         const timer = window.setTimeout(() => {
             stop();
             longPressHeld = true;
             navigator.vibrate?.(10);
-            if (touchHit) {
-                follow(event, () => {}, (travelled) => {
-                    longPressHeld = false;
-                    if (!travelled) openPressMenu(event.clientX, event.clientY);
-                });
-                return;
-            }
             if (using) {
                 follow(event, () => {}, (travelled) => {
                     longPressHeld = false;
@@ -4869,109 +4876,32 @@ export const createWorkspace = (
         window.addEventListener('pointercancel', stop);
     };
     /** Whether the screen is a phone's: the canvas then lies over the panel, and the page keeps its size. */
-    /** The canvas still gliding after a flick, stopped by the next press. */
-    let glide = 0;
-    /**
-     * On a phone a drag over the empty canvas moves the page
-     * under it freely, across and down at once, as a hand moves paper: the
-     * canvas scrolls across, and the screen, with the panel under the
-     * canvas, down. A flick lets it glide on. A press held still first is a
-     * long press, which draws a box instead.
-     */
-    const startPan = (event: PointerEvent): void => {
-        let lastX = event.clientX;
-        let lastY = event.clientY;
-        let lastAt = event.timeStamp;
-        let speedX = 0;
-        let speedY = 0;
-        let moving = false;
-        const move = (moved: PointerEvent): void => {
-            if (moved.pointerId !== event.pointerId || longPressHeld) return;
-            if (!moving && Math.hypot(moved.clientX - event.clientX, moved.clientY - event.clientY) < MOVE_THRESHOLD * 2) return;
-            moving = true;
-            const dx = moved.clientX - lastX;
-            const dy = moved.clientY - lastY;
-            const dt = Math.max(1, moved.timeStamp - lastAt);
-            scroller.scrollLeft -= dx;
-            workspaceAreas.scrollTop -= dy;
-            speedX = 0.8 * (dx / dt) + 0.2 * speedX;
-            speedY = 0.8 * (dy / dt) + 0.2 * speedY;
-            lastX = moved.clientX;
-            lastY = moved.clientY;
-            lastAt = moved.timeStamp;
-        };
-        const end = (ended: PointerEvent): void => {
-            if (ended.pointerId !== event.pointerId) return;
-            window.removeEventListener('pointermove', move);
-            window.removeEventListener('pointerup', end);
-            window.removeEventListener('pointercancel', end);
-            // A drag that stopped before it was let go does not glide, nor one a second finger turned into a pinch.
-            if (!moving || longPressHeld || ended.type === 'pointercancel' || ended.timeStamp - lastAt > 80) return;
-            let frameAt = performance.now();
-            const step = (now: number): void => {
-                const dt = now - frameAt;
-                frameAt = now;
-                scroller.scrollLeft -= speedX * dt;
-                workspaceAreas.scrollTop -= speedY * dt;
-                const fade = Math.pow(0.995, dt);
-                speedX *= fade;
-                speedY *= fade;
-                glide = Math.hypot(speedX, speedY) > 0.02 ? requestAnimationFrame(step) : 0;
-            };
-            glide = requestAnimationFrame(step);
-        };
-        window.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', end);
-        window.addEventListener('pointercancel', end);
+    /** A finger's drag of the paper (paper-pan.ts). On a phone the screen, not the canvas, scrolls down. */
+    const paper = paperPan({ across: scroller, down: () => (isNarrow() ? workspaceAreas : scroller), held: () => longPressHeld, after: MOVE_THRESHOLD * 2 });
+    /** Two fingers' hold on the chosen shapes, stretched as by a handle: by a pointer of its own, as far off as they are larger. */
+    const gripChosen = (event: PointerEvent): { stretch: (scale: number) => void; letGo: () => void } | null => {
+        const card = selectedCard() ?? chosenCards()[0];
+        // While lines are drawn a pinch is the paper's, as in any drawing app.
+        if (!card || using || drawMode || isConnector(card)) return null;
+        let by = 1;
+        const { width, height } = cardRect(card);
+        const send = (type: string): boolean => window.dispatchEvent(new PointerEvent(type, { pointerId: -1, clientX: event.clientX + width * zoom * (by - 1), clientY: event.clientY + height * zoom * (by - 1) }));
+        startResize(event, card, 'se', () => by);
+        return { stretch: (scale) => { by = scale; send('pointermove'); }, letGo: () => { send('pointerup'); } };
     };
-    // Two fingers pinch the page larger or smaller, about the point between
-    // them; whatever the first finger had begun is called off. On a
-    // trackpad a pinch (a wheel with Ctrl held, as browsers send it) does
-    // the same.
-    const fingers = new Map<number, { x: number; y: number }>();
-    let pinch: { first: number; second: number; apart: number; from: number } | null = null;
-    const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
-    scroller.addEventListener('pointerdown', (event) => {
-        if (event.pointerType !== 'touch') return;
-        fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        if (fingers.size !== 2 || pinch || flipped || drawMode || openShape()) return;
-        const [first, second] = [...fingers.keys()] as [number, number];
-        const a = fingers.get(first)!;
-        event.stopImmediatePropagation();
-        event.preventDefault();
-        window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: first, pointerType: 'touch', clientX: a.x, clientY: a.y }));
-        longPressHeld = false;
-        pinch = { first, second, apart: apart(a, fingers.get(second)!), from: pinched };
-    }, { capture: true });
-    window.addEventListener('pointermove', (event) => {
-        if (!fingers.has(event.pointerId)) return;
-        fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        if (!pinch || (event.pointerId !== pinch.first && event.pointerId !== pinch.second)) return;
-        event.stopImmediatePropagation();
-        const a = fingers.get(pinch.first);
-        const b = fingers.get(pinch.second);
-        if (!a || !b) return;
-        pinchTo(pinch.from * (apart(a, b) / pinch.apart), (a.x + b.x) / 2, (a.y + b.y) / 2);
-    }, { capture: true });
-    const liftFinger = (event: PointerEvent): void => {
-        // The cancel sent above to call off the first finger's work passes by.
-        if (!event.isTrusted) return;
-        fingers.delete(event.pointerId);
-        if (pinch && (event.pointerId === pinch.first || event.pointerId === pinch.second)) {
-            event.stopImmediatePropagation();
-            pinch = null;
-        }
-    };
-    window.addEventListener('pointerup', liftFinger, { capture: true });
-    window.addEventListener('pointercancel', liftFinger, { capture: true });
-    // No finger left on the screen: none is counted, whatever was missed.
-    const allLifted = (event: TouchEvent): void => {
-        if (event.touches.length > 0) return;
-        fingers.clear();
-        pinch = null;
-    };
-    window.addEventListener('touchend', allLifted, { capture: true });
-    window.addEventListener('touchcancel', allLifted, { capture: true });
+    // Two fingers take the paper or the chosen shapes, whatever one does (two-fingers.ts). On a
+    // trackpad a pinch (a wheel with Ctrl held, as browsers send it) draws the
+    // page larger or smaller too.
+    twoFingers({
+        canvas: scroller, still: () => flipped || stroke.steady(), drawing: () => drawMode, calledOff: () => { longPressHeld = false; }, scale: () => pinched, grip: gripChosen,
+        tapped: (asks) => {
+            if (using) return;
+            if (stroke.active()) { if (asks === 'undo') stroke.back(); } else if (asks === 'undo') undo();
+            else redo();
+        },
+        // An opened shape keeps the size it fills the canvas at, and moves.
+        move: (scale, from, to) => pinchTo(openShape() ? pinched : scale, to.x, to.y, from)
+    });
     scroller.addEventListener('wheel', (event) => {
         if (!event.ctrlKey || flipped || openShape()) return;
         event.preventDefault();
@@ -4982,14 +4912,15 @@ export const createWorkspace = (
         if ((longPressHeld || stroke.active()) && event.cancelable) event.preventDefault();
     }, { passive: false });
 
+    /** A press on the empty canvas that does not move lets go of what is chosen; one that scrolls, or that a second finger joins, leaves it. */
+    const letGoByTap = (event: PointerEvent): void => follow(event, () => {}, (travelled, last) => {
+        if (!travelled && last.type !== 'pointercancel' && !longPressHeld && (picked.size > 0 || selection)) select(null);
+    }, MOVE_THRESHOLD * 2);
     // Presses are taken over the whole canvas, not the page alone, so a box
     // can be started beside the page, as on a drawing program's pasteboard.
     scroller.addEventListener('pointerdown', (event) => {
         if (event.button !== 0 && event.button !== 2) return;
-        if (glide !== 0) {
-            cancelAnimationFrame(glide);
-            glide = 0;
-        }
+        paper.stop();
         // A sheet's back holds its own controls, and no shapes to take.
         if (flipped) return;
         // While drawing, with no line under way, the right button opens its menus as ever.
@@ -5048,13 +4979,13 @@ export const createWorkspace = (
                     event.preventDefault();
                     watchLongPress(event);
                 }
-                select(null);
-                startPan(event);
+                letGoByTap(event);
+                paper.start(event);
                 return;
             }
             // On a touch screen a drag over the empty canvas scrolls it.
             if (touch) {
-                select(null);
+                letGoByTap(event);
                 return;
             }
             event.preventDefault();
@@ -5091,6 +5022,14 @@ export const createWorkspace = (
         }
         const startX = event.clientX;
         const startY = event.clientY;
+        // A finger moves only what is chosen already: over anything else a drag moves the page, and a tap chooses. What a drag sets is set at once.
+        if (touch && !using && !picked.has(card.id) && selection?.cardId !== card.id && !(event.target as Element).closest('.card-range, .card-pad-area')) {
+            follow(event, () => {}, (travelled, last) => {
+                if (!travelled && last.type !== 'pointercancel' && !pressMenuShown && !longPressHeld) clickAsMouse(event, last, severalChosen());
+            }, MOVE_THRESHOLD * 2);
+            paper.start(event);
+            return;
+        }
         // A grouped shape not yet chosen is taken with its group, as a
         // drawing program takes a group whole; a click on it once the group
         // is chosen selects it alone, to write in it or style it.
@@ -5114,7 +5053,11 @@ export const createWorkspace = (
                 moving(move);
             }, (travelled) => {
                 if (moving) moving(null);
-                if (!travelled && !tookGroup && !pressMenuShown && !longPressHeld) select({ cardId: card.id });
+                if (travelled || tookGroup || pressMenuShown || longPressHeld) return;
+                // Once a finger works on several, a tap takes one out of them, as it adds one.
+                const rest = withGroups(sheet().children, [card]).map((each) => each.id);
+                if (touch && severalChosen()) pick(chosenCards().filter((each) => !rest.includes(each.id)));
+                else select({ cardId: card.id });
             });
             return;
         }
@@ -5283,7 +5226,7 @@ export const createWorkspace = (
         if (roomX < Math.min(whole, 2 * em)) return false;
         return roomY >= (Math.ceil(whole / Math.max(roomX, 1)) - 1) * line + 0.75 * em;
     };
-    const startResize = (event: PointerEvent, card: Card, at: Handle): void => {
+    const startResize = (event: PointerEvent, card: Card, at: Handle, pinch?: () => number): void => {
         if (using) return;
         /** A shape refused to be made too small to read, said once the drag ends. */
         let cramped: string | null = null;
@@ -5304,7 +5247,8 @@ export const createWorkspace = (
             // Every shape's edges move by the same whole number of squares.
             const dx = Math.round((to.x - from.x) / SQUARE) * SQUARE;
             const dy = Math.round((to.y - from.y) / SQUARE) * SQUARE;
-            for (const shape of shapes) {
+            const pinchedTo = pinch && pinchedBoxes(shapes.map((shape) => shape.before), pinch(), shapes.map((shape) => shape.bound));
+            for (const [index, shape] of shapes.entries()) {
                 const { before, bound } = shape;
                 // Nor so small that a shape inside it falls out of its inner trim.
                 const holdsInside = (box: Rect): boolean => shape.inside.every((child) => rectHolds(innerTrim(box), cardRect(child)));
@@ -5317,6 +5261,8 @@ export const createWorkspace = (
                 if (at.includes('e')) right = Math.max(Math.min(right + dx, Math.max(farX, right)), left + SQUARE);
                 if (at.includes('n')) top = Math.min(Math.max(Math.min(bound.y, top), before.y + dy), bottom - SQUARE);
                 if (at.includes('s')) bottom = Math.max(Math.min(bottom + dy, Math.max(farY, bottom)), top + SQUARE);
+                const box = pinchedTo?.[index];
+                if (box) [left, top, right, bottom] = [box.x, box.y, box.x + box.width, box.y + box.height];
                 const art = symbolArt(shape.card);
                 if (art && shape.card.symbol!.stands) {
                     const stood = stretchedStanding(shape.card, art, at, dx, dy, all);
@@ -5326,6 +5272,7 @@ export const createWorkspace = (
                 if (art) {
                     // A symbol keeps its proportions; one that would run past the edge stays the size it last had.
                     const box = draggedSymbol(art, shape.card.symbol!, before, { x: left, y: top, width: right - left, height: bottom - top }, at);
+                    if (pinch) Object.assign(box, { x: snapToGrid(before.x + (before.width - box.width) / 2, before.x % SQUARE), y: snapToGrid(before.y + (before.height - box.height) / 2, before.y % SQUARE) });
                     if (rectHolds(bound, box)) shape.shaped = box;
                     continue;
                 }
@@ -5513,6 +5460,15 @@ export const createWorkspace = (
     };
     const pen = penTools(startSelecting, startDrawing);
     canvasArea.append(pen.element);
+    /** Whether more is chosen together than one shape or one group. */
+    const severalChosen = (): boolean => picked.size > 1 && withGroups(sheet().children, [chosenCards()[0]!]).length < picked.size;
+    /** A press by a stylus or a finger that did not move, from `event` to `last`, does what a mouse's click there does. */
+    const clickAsMouse = (event: PointerEvent, last: PointerEvent, adds = false): void => {
+        const as = (type: string, at: PointerEvent): PointerEvent =>
+            new PointerEvent(type, { pointerId: at.pointerId, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true, button: 0, clientX: at.clientX, clientY: at.clientY, ctrlKey: at.ctrlKey || adds, shiftKey: at.shiftKey });
+        event.target?.dispatchEvent(as('pointerdown', event));
+        window.dispatchEvent(as('pointerup', last));
+    };
     /** A stylus's press draws one line, whether Draw is pressed or not; one that does not move chooses what is under it, as a mouse's does. */
     const drawByStylus = (event: PointerEvent): void => {
         event.preventDefault();
@@ -5522,10 +5478,7 @@ export const createWorkspace = (
         perspectives.paint();
         stroke.press(event, (last) => {
             stopDrawing();
-            const as = (type: string, at: PointerEvent): PointerEvent =>
-                new PointerEvent(type, { pointerId: at.pointerId, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true, button: 0, clientX: at.clientX, clientY: at.clientY, ctrlKey: at.ctrlKey, shiftKey: at.shiftKey });
-            event.target?.dispatchEvent(as('pointerdown', event));
-            window.dispatchEvent(as('pointerup', last));
+            clickAsMouse(event, last);
         });
     };
     /** The shapes that may hold an end of a line in `into`, or on the sheet itself: those seen there, but what it lies in. */
@@ -5580,7 +5533,13 @@ export const createWorkspace = (
     const drawPress = (event: PointerEvent): void => {
         event.preventDefault();
         scroller.focus({ preventScroll: true });
-        stroke.press(event);
+        // A finger's tap, with no line under way, chooses the shape under it, as a stylus's does, or lets go of what is chosen; else it lays a point.
+        const taps = event.pointerType === 'touch' && !stroke.active() && (cellUnder(event.clientX, event.clientY) !== null || picked.size > 0 || selection !== null);
+        stroke.press(event, taps ? (last) => {
+            drawMode = false;
+            clickAsMouse(event, last, severalChosen() && cellUnder(event.clientX, event.clientY) !== null);
+            drawMode = penOn;
+        } : undefined);
     };
     scroller.addEventListener('pointermove', (event) => {
         if (drawMode) stroke.hover(event);

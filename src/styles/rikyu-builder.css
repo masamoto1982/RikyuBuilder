@@ -215,6 +215,12 @@ a {
     outline-offset: 2px;
 }
 
+/* Worked with a finger (finger.ts), nothing shows where a keyboard is, but a
+   field being written in. */
+html[data-finger] :focus-visible:not(input, textarea, select) {
+    outline: none;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;
@@ -842,6 +848,19 @@ body[data-page="sheet"] .container {
             position: fixed;
             inset-inline: var(--space-sm);
             top: 7.5rem;
+
+            /* One line, so little of the page is covered; its button shows the rest. */
+            &:not(.is-whole):not(:empty) {
+                display: flex;
+                align-items: center;
+
+                & > .toast-text {
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+            }
         }
     }
 }
@@ -1688,8 +1707,11 @@ body[data-page="sheet"] .container {
     font-size: var(--text-sm);
     cursor: pointer;
 
-    &:hover {
-        border-color: var(--color-medium);
+    /* A finger leaves no pointer resting on it. */
+    @media (hover: hover) {
+        &:hover {
+            border-color: var(--color-medium);
+        }
     }
 }
 
@@ -2253,6 +2275,28 @@ body[data-page="sheet"] .container {
     pointer-events: none;
 
     &:empty {
+        display: none;
+    }
+}
+
+/* All but this button lets a press through to the page. */
+.toast-more {
+    flex: none;
+    min-width: 32px;
+    height: 24px;
+    margin-inline-start: var(--space-xs);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    pointer-events: auto;
+    cursor: pointer;
+
+    &::before {
+        content: "⋯";
+    }
+
+    &[hidden] {
         display: none;
     }
 }
@@ -3162,6 +3206,11 @@ html:has(.workspace.is-using) {
     stroke-linejoin: round;
     pointer-events: stroke;
     cursor: default;
+
+    /* As wide as a finger needs on the screen, however small the page is drawn. */
+    @media (pointer: coarse) {
+        stroke-width: max(var(--wide), calc(28px / var(--zoom, 1)));
+    }
 }
 
 /* While a line is drawn: a cross for the pointer, a drag on a touch screen

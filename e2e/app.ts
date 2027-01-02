@@ -482,6 +482,18 @@ export class App {
         await touch.detach();
     }
 
+    /** Puts fingers down on the screen at once, one on each path, and takes them along it. */
+    async fingers(...paths: readonly (readonly (readonly [number, number])[])[]): Promise<void> {
+        const touch = await this.page.context().newCDPSession(this.page);
+        const points = (step: number): { x: number; y: number; id: number }[] =>
+            paths.map((path, id) => ({ x: path[Math.min(step, path.length - 1)]![0], y: path[Math.min(step, path.length - 1)]![1], id }));
+        // One after another, as fingers come down.
+        for (let count = 1; count <= paths.length; count += 1) await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(0).slice(0, count) });
+        for (let step = 1; step < Math.max(...paths.map((path) => path.length)); step += 1) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(step) });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await touch.detach();
+    }
+
     /** Rolls the wheel over the middle of the canvas: one movement of `notches`. */
     async wheel(...notches: readonly number[]): Promise<void> {
         const box = (await this.canvas.boundingBox())!;
