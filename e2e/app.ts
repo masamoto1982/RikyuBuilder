@@ -161,9 +161,22 @@ export class App {
 
     get freeLines(): Locator { return this.page.locator('.canvas-surface:not(.canvas-neighbour) .card.is-line.is-free'); }
     get connectors(): Locator { return this.page.locator('.canvas-surface:not(.canvas-neighbour) .card.is-line:not(.is-free)'); }
-    /** The Pen over the canvas, and the button beside it that holds lines straight. */
-    get pen(): Locator { return this.page.getByRole('button', { name: 'Pen', exact: true }); }
-    get straightLines(): Locator { return this.page.getByRole('button', { name: 'Straight lines' }); }
+    /** The two buttons over the canvas that say what a press on the page does. */
+    get selectButton(): Locator { return this.page.getByRole('main').locator('.canvas-pen').getByRole('button', { name: 'Select', exact: true }); }
+    get drawButton(): Locator { return this.page.getByRole('main').locator('.canvas-pen').getByRole('button', { name: 'Draw', exact: true }); }
+    /** Starts drawing, line after line, by the button in the panel. */
+    async startDrawing(): Promise<void> { await this.tool('Draw'); }
+    /** Stops drawing with the keyboard, which leaves what was drawn chosen. */
+    async stopDrawing(): Promise<void> {
+        await this.page.keyboard.press('Escape');
+        await expect(this.drawButton).toHaveAttribute('aria-pressed', 'false');
+    }
+    /** Draws one line through `points` in one stroke, and stops drawing. */
+    async drawLine(points: readonly (readonly [number, number])[]): Promise<void> {
+        await this.startDrawing();
+        await this.stroke(points);
+        await this.stopDrawing();
+    }
     /** The colour and the width each line drawn by hand is seen in, from the back to the front. */
     lineLooks(): Promise<string[]> {
         return this.freeLines.evaluateAll((lines) => lines.map((line) => {
@@ -210,10 +223,11 @@ export class App {
     /** Draws a rectangle of `columns` by `rows` squares in one stroke held straight. */
     async drawBox(x: number, y: number, columns: number, rows: number): Promise<void> {
         const [right, foot] = [x + columns * SQUARE, y + rows * SQUARE];
-        await this.tool('Draw a line');
+        await this.startDrawing();
         await this.page.keyboard.down('Shift');
         await this.stroke([[x, y], [right, y], [right, foot], [x, foot], [x, y]]);
         await this.page.keyboard.up('Shift');
+        await this.stopDrawing();
     }
 
     /** Where the ends of the lines drawn by hand are, in pixels of the sheet. */
@@ -235,13 +249,17 @@ export class App {
         for (const point of points) await this.page.mouse.click(...await this.at(...point));
     }
 
+    /** An item of the menu that is open. */
+    menuItem(name: string): Locator { return this.page.getByRole('menuitem', { name, exact: true }); }
+
     // ── Symbols ──
 
     /** A symbol's row in the list it is placed from. */
     symbolRow(name: string): Locator { return this.page.getByRole('dialog', { name: 'Symbols' }).getByRole('group', { name, exact: true }); }
     /** Registers what is chosen as the symbol `name`. */
     async register(name: string): Promise<void> {
-        await this.tool('Register as symbol…');
+        await this.tool('Symbol');
+        await this.menuItem('Register as symbol…').click();
         await this.page.getByRole('textbox', { name: 'Symbol name' }).fill(name);
         await this.page.keyboard.press('Enter');
     }
@@ -258,8 +276,13 @@ export class App {
         });
     }
     get findSymbol(): Locator { return this.symbolList.getByRole('textbox', { name: 'Find by name' }); }
+    /** Opens the list a symbol is placed from. */
+    async openSymbols(): Promise<void> {
+        await this.tool('Symbol');
+        await this.menuItem('Place a symbol').click();
+    }
     async placeSymbol(name: string): Promise<void> {
-        await this.tool('Place a symbol');
+        await this.openSymbols();
         await this.symbolRow(name).getByTitle(`Places ${name}`).click();
     }
     /** The shapes and lines chosen. */
@@ -372,19 +395,29 @@ export class App {
         await this.panel.locator('.project-open').filter({ has: this.page.locator('.project-name', { hasText: new RegExp(`^${name}$`) }) }).click();
     }
 
-    /** Uses a button of the Tools, on the panel's back, which is turned up for it. */
+    /** Uses a button of the panel, whose face that holds it is turned up for it: the sheets' are on the paper, the rest on the brush. */
     async tool(name: string): Promise<void> {
-        const turn = this.panel.getByRole('button', { name: 'Turn over: tools' });
-        if (await turn.isVisible()) await turn.click();
+        await this.turnPanel(/^(Show (grid|names|shapes|perspective)|Perspective|Turn sheet over|Go to sheet|Bind on the right|Ops mode|Undo|Redo)$/u.test(name) ? 'paper' : 'brush');
         await this.toolButton(name).click();
     }
+    async turnPanel(face: 'paper' | 'brush'): Promise<void> {
+        const turn = this.panel.getByRole('button', { name: `Turn over: ${face}` });
+        if (await turn.isVisible()) await turn.click();
+    }
+    /** Puts what is chosen in front of or behind the rest. */
+    async restack(way: string): Promise<void> {
+        await this.tool('Order');
+        await this.page.getByRole('menuitem', { name: way }).click();
+    }
+    /** Opens the choices of the menus' language, in the panel's heading. */
+    async menuLanguage(): Promise<void> { await this.panel.getByRole('button', { name: 'Menu language' }).click(); }
     /** Starts the ops mode by the header's button, and ends it by the one over the sheets. */
     async startUsing(): Promise<void> { await this.page.getByRole('banner').getByRole('button', { name: 'Ops mode' }).click(); }
     async endUsing(): Promise<void> { await this.page.getByRole('main').getByRole('button', { name: 'Dev mode' }).click(); }
     toolButton(name: string): Locator { return this.panel.getByRole('group', { name: 'Tools' }).getByRole('button', { name, exact: true }); }
 
     /** Turns the panel back to its list of projects. */
-    async showProjects(): Promise<void> { await this.panel.locator('button[title="Turn over: projects"]').click(); }
+    async showProjects(): Promise<void> { await this.turnPanel('paper'); }
     /** Starts a project of its own, beside the one shown. */
     async newProject(): Promise<void> {
         const was = await this.shownProject().textContent();
@@ -403,6 +436,9 @@ export class App {
     get sheetsInSight(): Locator { return this.page.locator('.canvas-sheet-place-count'); }
     /** The pages drawn round the one worked on. */
     get sheetsBeside(): Locator { return this.page.locator('.canvas-neighbour'); }
+
+    /** What stands on a sheet's back alone, while it is turned over. */
+    get sheetBack(): Locator { return this.page.getByRole('button', { name: 'Turn back over', exact: true }).and(this.page.locator('.sheet-back-btn')); }
 
     async turn(way: 'Next sheet' | 'Previous sheet'): Promise<void> {
         await this.page.getByRole('button', { name: way, exact: true }).click();

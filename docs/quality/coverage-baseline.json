@@ -324,11 +324,11 @@
     "src/rikyu-builder/panel.ts": {
       "branches": {
         "covered": 0,
-        "count": 78
+        "count": 81
       },
       "lines": {
         "covered": 5,
-        "count": 194
+        "count": 206
       }
     },
     "src/rikyu-builder/pattern-menu.ts": {
@@ -354,11 +354,11 @@
     "src/rikyu-builder/pen-tools.ts": {
       "branches": {
         "covered": 0,
-        "count": 4
+        "count": 6
       },
       "lines": {
         "covered": 2,
-        "count": 26
+        "count": 21
       }
     },
     "src/rikyu-builder/perspective-layer.ts": {
@@ -564,11 +564,11 @@
     "src/rikyu-builder/stroke-tool.ts": {
       "branches": {
         "covered": 0,
-        "count": 78
+        "count": 76
       },
       "lines": {
         "covered": 4,
-        "count": 107
+        "count": 106
       }
     },
     "src/rikyu-builder/stroke.ts": {
@@ -674,11 +674,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4648
+        "count": 4649
       },
       "lines": {
         "covered": 11,
-        "count": 5474
+        "count": 5481
       }
     },
     "src/wasm-interpreter-types.ts": {

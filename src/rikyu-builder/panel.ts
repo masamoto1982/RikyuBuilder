@@ -1,14 +1,17 @@
 // The panel, left of the canvas or, on a phone, under it
-// (SPECIFICATION.md). Its front is the project list: every
+// (SPECIFICATION.md). Its front is the paper: the project list, every
 // project the app keeps, the shown one marked, to open, make, rename, copy
-// and delete them. It only draws the list and says what was asked; the app
-// (app.ts) keeps the projects. Its back is Tools (panel-tools.ts).
+// and delete them, and what the sheets themselves are set to. It only draws
+// the list and says what was asked; the app (app.ts) keeps the projects. Its
+// back is the brush: what is done to the shapes (panel-tools.ts).
 
 import type { ProjectSummary } from './book-store';
 import type { CanvasTools } from './workspace';
 import { readDeviceSetting, writeDeviceSetting } from './dom';
 import { ICONS, strokeIcon } from './icons';
-import { paintTools } from './panel-tools';
+import { tr } from './menu-text';
+import { languageChoices, paintTools } from './panel-tools';
+import { showPopupMenu } from './popup-menu';
 
 export interface PanelActions {
     readonly open: (key: string) => void;
@@ -24,9 +27,9 @@ export interface Panel {
     readonly render: (projects: readonly ProjectSummary[], shown: string | null) => void;
     /** Shows what keeps the projects from being read or saved above the list, or (null) takes it away. */
     readonly notice: (text: string | null) => void;
-    /** Where the back's buttons come from: the Sheet's right-click menus (workspace.ts). */
+    /** Where the buttons of both faces come from: the Sheet's right-click menus (workspace.ts). */
     readonly useTools: (from: () => CanvasTools) => void;
-    /** What the menus offer may have changed: the back is laid out again, while it shows. */
+    /** What the menus offer may have changed: the face shown is laid out again. */
     readonly toolsChanged: () => void;
 }
 
@@ -76,16 +79,26 @@ export const createPanel = (actions: PanelActions): Panel => {
     head.className = 'panel-head';
     const title = document.createElement('h2');
     title.className = 'panel-title';
-    title.textContent = 'Projects';
-    // New project, beside the heading; the new one comes first in the list.
+    // New project, beside the list's heading; the new one comes first in the list.
     const add = iconButton('New project', ICONS.add, 'is-new');
     add.addEventListener('click', () => actions.create());
-    // The area turns over, as a sheet does, to its back: the Sheet's
-    // right-click menus laid out as buttons. And it closes to a strip at the
-    // canvas's side (on a phone, to its heading), opened again from there.
-    const turn = iconButton('Turn over: tools', ICONS.flip, 'is-turn');
-    const fold = iconButton('Close', ICONS.closePanel, 'is-fold');
-    head.append(title, add, turn, fold);
+    // The area turns over, as a sheet does, from the paper to the brush. And
+    // it closes to a strip at the canvas's side (on a phone, to its heading),
+    // opened again from there. The menus' language, of the app rather than of
+    // either face, is chosen in the heading of both.
+    const speak = iconButton('', ICONS.language, 'is-language');
+    speak.setAttribute('aria-haspopup', 'true');
+    speak.addEventListener('click', () => {
+        const choices = toolsOf ? languageChoices(toolsOf()) : undefined;
+        if (choices && typeof choices !== 'function') showPopupMenu(speak, tr('Menu language'), choices);
+    });
+    const turn = iconButton('', ICONS.flip, 'is-turn');
+    const fold = iconButton('', ICONS.closePanel, 'is-fold');
+    head.append(title, speak, turn, fold);
+    const named = (button: HTMLButtonElement, name: string): void => {
+        button.title = name;
+        button.setAttribute('aria-label', name);
+    };
     const board = document.createElement('div');
     board.className = 'panel-tools';
     board.setAttribute('role', 'group');
@@ -94,11 +107,11 @@ export const createPanel = (actions: PanelActions): Panel => {
     let view = readView();
     const keepView = (): void => writeDeviceSetting(VIEW_KEY, JSON.stringify(view));
     const paintBoard = (): void => {
-        if (!toolsOf || !view.open || view.face !== 'back') return;
+        if (!toolsOf || !view.open) return;
         // The tools are a view of the canvas: one that cannot be painted leaves the board empty,
         // never stopping the app that asked for it (a panel kept on its back once stopped the start).
         try {
-            paintTools(board, toolsOf());
+            paintTools(board, toolsOf(), view.face === 'back' ? 'brush' : 'paper');
         } catch (error) {
             console.error('[Rikyu Builder] The tools could not be painted:', error);
             board.replaceChildren();
@@ -108,18 +121,18 @@ export const createPanel = (actions: PanelActions): Panel => {
         const back = view.face === 'back';
         element.classList.toggle('is-closed', !view.open);
         element.classList.toggle('is-back', back);
-        title.textContent = back ? 'Tools' : 'Projects';
-        add.hidden = back || !view.open;
-        title.hidden = false;
+        title.textContent = back ? tr('Brush') : tr('Paper');
+        title.title = back ? tr('What the hand does: shapes drawn, chosen and worked on') : tr('The sheets themselves, and what they are drawn on');
+        projectsTitle.textContent = tr('Projects');
+        speak.hidden = !view.open;
+        named(speak, tr('Menu language'));
         turn.hidden = !view.open;
-        turn.title = back ? 'Turn over: projects' : 'Turn over: tools';
-        turn.setAttribute('aria-label', turn.title);
-        fold.title = view.open ? 'Close' : `Open ${back ? 'tools' : 'projects'}`;
-        fold.setAttribute('aria-label', fold.title);
+        named(turn, back ? tr('Turn over: paper') : tr('Turn over: brush'));
+        named(fold, view.open ? tr('Close') : tr('Open'));
         fold.setAttribute('aria-expanded', String(view.open));
         fold.replaceChildren(strokeIcon(view.open ? ICONS.closePanel : ICONS.openPanel));
         projectsNav.hidden = back || !view.open;
-        board.hidden = !back || !view.open;
+        board.hidden = !view.open;
         paintBoard();
     };
     /** Turns the area over, as the sheet turns: a quarter turn out, the other face, a quarter turn in. */
@@ -154,11 +167,15 @@ export const createPanel = (actions: PanelActions): Panel => {
     note.className = 'project-notice';
     note.setAttribute('role', 'status');
     note.hidden = true;
-    // The front is the way between projects; the back, the Sheet's tools.
     const projectsNav = document.createElement('nav');
     projectsNav.setAttribute('aria-label', 'Projects');
     projectsNav.className = 'panel-projects';
-    projectsNav.append(list);
+    const projectsHead = document.createElement('div');
+    projectsHead.className = 'panel-projects-head';
+    const projectsTitle = document.createElement('h3');
+    projectsTitle.className = 'tool-heading';
+    projectsHead.append(projectsTitle, add);
+    projectsNav.append(projectsHead, list);
     element.append(head, note, projectsNav, board);
     paintView();
 
@@ -288,6 +305,6 @@ export const createPanel = (actions: PanelActions): Panel => {
             toolsOf = from;
             paintBoard();
         },
-        toolsChanged: paintBoard
+        toolsChanged: paintView
     };
 };

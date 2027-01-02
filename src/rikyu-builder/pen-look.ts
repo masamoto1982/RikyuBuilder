@@ -1,4 +1,4 @@
-// What the pen draws with (SPECIFICATION.md, Sheet): the line and the fill
+// What is drawn with (SPECIFICATION.md, Sheet): the line and the fill
 // chosen while it is on are what it draws with next, until it is turned off.
 // Nothing of it is saved, nor taken back by undo.
 

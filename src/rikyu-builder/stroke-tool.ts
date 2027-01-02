@@ -1,4 +1,4 @@
-// Draw a line (SPECIFICATION.md, Sheet): takes the presses that draw a line
+// Drawing by hand (SPECIFICATION.md, Sheet): takes the presses that draw a line
 // by hand, a drag in one stroke or a click for each point, and shows it as
 // it is drawn, its start marked where ending it would close it into a shape,
 // and its ends where a shape would hold them.
@@ -28,8 +28,6 @@ export interface StrokeHost {
     readonly zoom: () => number;
     /** Where the ends of a line through `points` would be taken onto shapes. */
     readonly joins: (points: readonly Point[]) => readonly Point[];
-    /** Whether the stroke is held straight without Shift. */
-    readonly straight: () => boolean;
     /** The stroke ended, at `at` in the events' time: what it makes, or null for one too short to see. */
     readonly ended: (figure: StrokeFigure | null, at: number) => void;
 }
@@ -54,7 +52,6 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
     let preview: SVGSVGElement | null = null;
     let letGo: (() => void) | null = null;
     let clicked: { readonly x: number; readonly y: number; readonly at: number } | null = null;
-    const held = (event: PointerEvent): boolean => event.shiftKey || host.straight();
     const options = (): StraightOptions => ({ grid: host.grid(), room: host.room(), scale: 1 / host.zoom() });
     const reach = (): number => CLOSE_REACH / host.zoom();
     const tremor = (): number => TREMOR * Math.min(1, 1 / host.zoom());
@@ -106,7 +103,7 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
         // The second click of a double-click lays no point of its own: it ends the line at the first's.
         const next = twice && !(points.length >= 3 && Math.hypot(at[0] - points[0]![0], at[1] - points[0]![1]) <= reach())
             ? { points, done: points.length >= 2 }
-            : clickStroke(points, points.length > 0 && held(event) ? straightClick(points, at, options()) : at, host.grid(), reach());
+            : clickStroke(points, points.length > 0 && event.shiftKey ? straightClick(points, at, options()) : at, host.grid(), reach());
         points = next.points;
         if (next.done) finish(event.timeStamp);
         else paint();
@@ -139,7 +136,7 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
             const passed = typeof moved.getCoalescedEvents === 'function' ? moved.getCoalescedEvents() : [];
             if (!dragged) free = [...points, from];
             dragged = true;
-            for (const each of passed.length > 0 ? passed : [moved]) draw(pointAt(each), held(moved));
+            for (const each of passed.length > 0 ? passed : [moved]) draw(pointAt(each), moved.shiftKey);
             points = straight ? [...free, ...(straight as StraightStroke).points()] : free;
             paint();
         };
@@ -170,7 +167,7 @@ export const strokeTool = (host: StrokeHost): StrokeTool => {
         hover: (event) => {
             if (letGo || event.buttons !== 0 || points.length === 0) return;
             const at = pointAt(event);
-            paint(held(event) ? straightClick(points, at, options()) : at);
+            paint(event.shiftKey ? straightClick(points, at, options()) : at);
         },
         finish,
         back: () => {

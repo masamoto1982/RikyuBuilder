@@ -129,10 +129,11 @@ test('its lines are faint alike in the shape and out of it, and the other shapes
 
     // Drawn with the frame chosen, the lines stay by it and what is drawn stays sharp.
     await chooseFrame(app);
-    await app.tool('Draw a line');
+    await app.startDrawing();
     await expect(app.vanishingPoints).toHaveCount(0);
     await expect.poll(() => app.blurred()).toEqual(['soto', 'yomi']);
     await app.stroke([[300, 300], [500, 340]]);
+    await app.stopDrawing();
     await expect(app.freeLines).toHaveCount(1);
     await expect.poll(() => app.blurred()).toEqual([]);
     await chooseFrame(app);
@@ -162,7 +163,7 @@ test('the layers are shown and hidden, and a line is drawn with the perspective 
     await app.perspective('3 vanishing points');
 
     // Nothing chosen, the lines stay and the points go, so none is in the pen's way.
-    await app.tool('Draw a line');
+    await app.startDrawing();
     await expect(app.vanishingPoints).toHaveCount(0);
     await expect(app.perspectiveLines).not.toHaveCount(0);
     await app.stroke([[300, 300], [500, 340]]);

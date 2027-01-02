@@ -1,15 +1,14 @@
-// The panel's back (SPECIFICATION.md): what the
-// right-click menus on the Sheet offer, laid out as buttons in sections, as
-// a drawing program's tool bars lay out its commands. The items are the
-// menus' own (workspace.ts gives them), so the back never offers what a
-// right-click would not, nor misses what it would. A short side menu of
-// commands (Align shapes, Space evenly, Order) is laid out as a
-// button each; any other item with a side menu or a dialog opens it beside
-// its button, as the menu does.
+// The panel's two faces (SPECIFICATION.md): the brush, what acts on a shape or
+// a line, and the paper, the sheets themselves and what helps the hand. Each lays
+// out what the right-click menus on the Sheet offer as buttons in sections,
+// as a drawing program's tool bars lay out its commands. The items are the
+// menus' own (workspace.ts gives them), so the panel never offers what a
+// right-click would not, nor misses what it would. An item with a side menu
+// or a dialog opens it beside its button, as the menu does.
 
 import type { CanvasTools } from './workspace';
 import { ICONS, strokeIcon } from './icons';
-import { showPopupMenu, type MenuEntry } from './popup-menu';
+import { showPopupMenu, type MenuEntry, type SideMenu } from './popup-menu';
 import { englishOf, tr } from './menu-text';
 
 type Item = Exclude<MenuEntry, 'separator'>;
@@ -21,107 +20,167 @@ interface Slot {
     readonly icon?: string;
     /** Left out, not greyed, where nothing offers it: it is for workbooks of one sort only. */
     readonly onlyOffered?: boolean;
+    /** Opens every item it matches as one side menu: they are parts of one thing. Those named here are always in it, greyed with the reason given. */
+    readonly holds?: Readonly<Record<string, string>>;
 }
 
+/** The brush acts on shapes; the paper is the sheets, and what lies under the hand to help it. */
+export type Face = 'brush' | 'paper';
+
 interface Section {
+    readonly face: Face;
     readonly name: string;
     readonly slots: readonly Slot[];
     /** Further items that belong here, after the slots. */
     readonly also?: RegExp;
 }
 
-/** The side menus laid out as a button for each of their items. */
-const SPREAD = /^(Align shapes|Space evenly|Order)$/u;
-
-
 const SECTIONS: readonly Section[] = [
-    // The sheet's own items first: on a phone the panel lies under the canvas, and these are the first wanted there.
+    // The brush: what is done with a shape or a line in hand.
     {
-        name: 'Sheet',
+        face: 'brush',
+        name: 'By hand',
         slots: [
-            { match: /^Turn .+ over$/u, label: 'Turn sheet over', icon: ICONS.flip },
-            { match: /^Show names$/u, label: 'Show names', icon: ICONS.names },
-            { match: /^Show grid$/u, label: 'Show grid', icon: ICONS.grid },
-            { match: /^Show shapes$/u, label: 'Show shapes', icon: ICONS.kind, onlyOffered: true },
-            { match: /^Show perspective$/u, label: 'Show perspective', icon: ICONS.perspective, onlyOffered: true },
-            { match: /^Bind on the right$/u, label: 'Bind on the right', icon: ICONS.rightBound, onlyOffered: true },
-            { match: /^Ops mode$/u, label: 'Ops mode', icon: ICONS.ops }
-        ],
-        also: /^(Go to sheet|Menu language)$/u
+            { match: /^Select$/u, label: 'Select', icon: ICONS.select },
+            { match: /^Draw$/u, label: 'Draw', icon: ICONS.stroke },
+            // A symbol is made and then placed, as a stamp is: two halves of one tool.
+            {
+                match: /^(Place a symbol|Register as symbol…)$/u, label: 'Symbol', icon: ICONS.symbol,
+                holds: { 'Register as symbol…': 'Choose the shapes or lines to register first' }
+            }
+        ]
     },
     {
-        name: 'Edit',
+        face: 'brush',
+        name: 'Form',
         slots: [
-            { match: /^Undo$/u, label: 'Undo', icon: ICONS.undo },
-            { match: /^Redo$/u, label: 'Redo', icon: ICONS.redo },
+            { match: /^Smoothing$/u, label: 'Smoothing', icon: ICONS.corners },
+            { match: /^Outline$/u, label: 'Outline', icon: ICONS.outline }
+        ]
+    },
+    {
+        face: 'brush',
+        name: 'Lines',
+        slots: [
+            { match: /^Line colour$/u, label: 'Line colour', icon: ICONS.line },
+            { match: /^Line width$/u, label: 'Line width', icon: ICONS.lineWidth },
+            { match: /^Line style$/u, label: 'Line style', icon: ICONS.lineStyle },
+            { match: /^Arrowheads$/u, label: 'Arrowheads', icon: ICONS.arrows }
+        ]
+    },
+    {
+        face: 'brush',
+        name: 'Paint',
+        slots: [
+            { match: /^Fill$/u, label: 'Fill', icon: ICONS.fill },
+            { match: /^Background image$/u, label: 'Background image', icon: ICONS.image }
+        ]
+    },
+    {
+        face: 'brush',
+        name: 'Letters',
+        slots: [
+            { match: /^Text colour$/u, label: 'Text colour', icon: ICONS.textColor },
+            { match: /^Text size$/u, label: 'Text size', icon: ICONS.textSize },
+            { match: /^Font$/u, label: 'Font', icon: ICONS.font },
+            { match: /^Text position$/u, label: 'Text position', icon: ICONS.textPosition }
+        ],
+        also: /^(Decimal places|Digit grouping)$/u
+    },
+    {
+        face: 'brush',
+        name: 'Arrange',
+        slots: [
+            { match: /^Align shapes$/u, label: 'Align shapes', icon: ICONS.alignLeft },
+            { match: /^Space evenly$/u, label: 'Space evenly', icon: ICONS.across },
+            { match: /^Turn$/u, label: 'Turn', icon: ICONS.turn },
+            { match: /^Order$/u, label: 'Order', icon: ICONS.front }
+        ],
+        also: /^(Stands on the ground|Turn over)$/u
+    },
+    {
+        face: 'brush',
+        name: 'Gather',
+        slots: [
+            { match: /^Group$/u, label: 'Group', icon: ICONS.group },
+            { match: /^Put into .+$/u, label: 'Put into', icon: ICONS.putInto },
+            { match: /^Cut from the back one$/u, label: 'Cut out', icon: ICONS.cutOut },
+            { match: /^Ungroup$/u, label: 'Ungroup', icon: ICONS.ungroup, onlyOffered: true },
+            { match: /^Take out.*$/u, label: 'Take out', icon: ICONS.takeOut, onlyOffered: true },
+            { match: /^Open$/u, label: 'Open', icon: ICONS.expand, onlyOffered: true }
+        ],
+        also: /^(Edit the symbol|Break link)$/u
+    },
+    {
+        face: 'brush',
+        name: 'Copy and delete',
+        slots: [
             { match: /^Cut$/u, label: 'Cut', icon: ICONS.cut },
             { match: /^Copy$/u, label: 'Copy', icon: ICONS.copy },
             { match: /^Paste$/u, label: 'Paste', icon: ICONS.paste },
-            { match: /^Duplicate/u, label: 'Duplicate', icon: ICONS.duplicate },
             { match: /^Delete/u, label: 'Delete', icon: ICONS.trash }
         ],
         also: /^(Clear contents|Copy exact value)$/u
     },
+    // Whatever else the shape menu offers (a state's next value, a clock's start) falls here.
     {
-        name: 'Make',
+        face: 'brush',
+        name: 'Bring to life',
         slots: [
-            { match: /^Draw a line$/u, label: 'Draw a line', icon: ICONS.stroke },
-            { match: /^Place a symbol$/u, label: 'Place a symbol', icon: ICONS.symbol }
+            { match: /^Kind$/u, label: 'Kind', icon: ICONS.kind },
+            { match: /^Effects$/u, label: 'Effects', icon: ICONS.effects },
+            { match: /^Conditional style$/u, label: 'Conditional style', icon: ICONS.conditional },
+            { match: /^Show when$/u, label: 'Show when', icon: ICONS.showWhen },
+            { match: /^Validation$/u, label: 'Validation', icon: ICONS.validation }
+        ]
+    },
+    // The paper: the sheets themselves, and what only helps the hand (a grid, lines to draw by).
+    {
+        face: 'paper',
+        name: 'Underlay',
+        slots: [
+            { match: /^Show grid$/u, label: 'Show grid', icon: ICONS.grid },
+            { match: /^Show names$/u, label: 'Show names', icon: ICONS.names },
+            { match: /^Perspective$/u, label: 'Perspective', icon: ICONS.perspective },
+            { match: /^Show perspective$/u, label: 'Show perspective', icon: ICONS.perspective, onlyOffered: true },
+            { match: /^Show shapes$/u, label: 'Show shapes', icon: ICONS.kind, onlyOffered: true }
         ]
     },
     {
-        name: 'Arrange',
+        face: 'paper',
+        name: 'Pages',
         slots: [
-            { match: /^Left edges$/u, label: 'Left edges', icon: ICONS.alignLeft },
-            { match: /^Centres$/u, label: 'Centres', icon: ICONS.alignCentre },
-            { match: /^Right edges$/u, label: 'Right edges', icon: ICONS.alignRight },
-            { match: /^Top edges$/u, label: 'Top edges', icon: ICONS.alignTop },
-            { match: /^Middles$/u, label: 'Middles', icon: ICONS.alignMiddle },
-            { match: /^Bottom edges$/u, label: 'Bottom edges', icon: ICONS.alignBottom },
-            { match: /^Across$/u, label: 'Space across', icon: ICONS.across },
-            { match: /^Down$/u, label: 'Space down', icon: ICONS.down },
-            { match: /^Bring to front$/u, label: 'Bring to front', icon: ICONS.front },
-            { match: /^Bring forward$/u, label: 'Bring forward', icon: ICONS.forward },
-            { match: /^Send backward$/u, label: 'Send backward', icon: ICONS.backward },
-            { match: /^Send to back$/u, label: 'Send to back', icon: ICONS.back }
+            { match: /^Turn .+ over$/u, label: 'Turn sheet over', icon: ICONS.flip },
+            { match: /^Go to sheet$/u, label: 'Go to sheet', icon: ICONS.list, onlyOffered: true },
+            { match: /^Bind on the right$/u, label: 'Bind on the right', icon: ICONS.rightBound, onlyOffered: true }
         ],
-        also: /^(Group|Ungroup|Cut from the back one|Put into .+|Take out.*|Turn)$/u
+        also: /^Back to the sheet$/u
     },
+    { face: 'paper', name: 'Use', slots: [{ match: /^Ops mode$/u, label: 'Ops mode', icon: ICONS.ops }] },
     {
-        name: 'Style',
+        face: 'paper',
+        name: 'History',
         slots: [
-            { match: /^Fill$/u, label: 'Fill', icon: ICONS.fill },
-            { match: /^Line colour$/u, label: 'Line colour', icon: ICONS.line },
-            { match: /^Line width$/u, label: 'Line width', icon: ICONS.lineWidth },
-            { match: /^Line style$/u, label: 'Line style', icon: ICONS.lineStyle },
-            { match: /^Text colour$/u, label: 'Text colour', icon: ICONS.textColor },
-            { match: /^Text size$/u, label: 'Text size', icon: ICONS.textSize },
-            { match: /^Font$/u, label: 'Font', icon: ICONS.font },
-            { match: /^Text position$/u, label: 'Text position', icon: ICONS.textPosition },
-            { match: /^Outline$/u, label: 'Outline', icon: ICONS.outline },
-            { match: /^Smoothing$/u, label: 'Smoothing', icon: ICONS.corners }
-        ],
-        also: /^(Decimal places|Digit grouping|Background image|Arrowheads)$/u
-    },
-    // Whatever else the shape menu offers (what the shape is, its rules, its back) falls here.
-    { name: 'Shape', slots: [{ match: /^Kind$/u, label: 'Kind', icon: ICONS.kind }, { match: /^Perspective$/u, label: 'Perspective', icon: ICONS.perspective }] }
+            { match: /^Undo$/u, label: 'Undo', icon: ICONS.undo },
+            { match: /^Redo$/u, label: 'Redo', icon: ICONS.redo }
+        ]
+    }
 ];
-const OTHERS = 'Shape';
+const OTHERS = 'Bring to life';
+/** The app's own setting, of neither the brush nor the paper: it has a button in the panel's heading. */
+const OF_THE_APP = /^Menu language$/u;
 
 /** An item's label without the tick that marks it on. */
 const bare = (label: string): string => label.replace(/ ✓$/u, '');
 /** An item's label as the slots match it: bare, in English whatever the menus' language. */
 const matched = (label: string): string => englishOf(bare(label));
 
-/** The items, each short side menu of commands laid out item by item. */
-export const spreadItems = (entries: readonly MenuEntry[]): Item[] => entries.flatMap((entry): Item[] => {
-    if (entry === 'separator') return [];
-    const { side } = entry;
-    if (SPREAD.test(matched(entry.label)) && Array.isArray(side)) {
-        return (side as readonly MenuEntry[]).filter((each): each is Item => each !== 'separator').map((each) => (entry.disabled ? { ...each, disabled: true } : each));
-    }
-    return [entry];
-});
+/** One button's item for all that `slot` holds of `items`, or nothing where none is offered. */
+const gathered = (slot: Slot, items: readonly Item[]): Item | undefined => {
+    if (items.length === 0) return undefined;
+    const missing = Object.entries(slot.holds ?? {}).filter(([label]) => !items.some((item) => matched(item.label) === label));
+    return { label: tr(slot.label), side: [...items, ...missing.map(([label, why]) => ({ label: tr(label), disabled: true, title: tr(why) }))] };
+};
 
 export interface LaidSection {
     readonly name: string;
@@ -130,23 +189,24 @@ export interface LaidSection {
 }
 
 /**
- * The sections and their buttons for what the menus offer: in the dev mode
+ * The sections of `face` and their buttons for what the menus offer: in the dev mode
  * every slot keeps its place, greyed when nothing offers it (but one for
  * workbooks of one sort only); on a sheet's back, only what is offered.
  */
-export const laySections = (tools: CanvasTools): LaidSection[] => {
-    const items = [...spreadItems(tools.canvas), ...spreadItems(tools.chosen ?? [])];
+export const laySections = (tools: CanvasTools, face: Face): LaidSection[] => {
+    const items = [...tools.canvas, ...(tools.chosen ?? [])].filter((entry): entry is Item => entry !== 'separator' && !OF_THE_APP.test(matched(entry.label)));
     const used = new Set<Item>();
     const keepSlots = tools.state === 'dev';
     const homeOf = (item: Item): string => {
         const label = matched(item.label);
         return SECTIONS.find((section) => section.slots.some((slot) => slot.match.test(label)) || section.also?.test(label))?.name ?? OTHERS;
     };
-    const laid = SECTIONS.map((section): LaidSection => {
+    const laid = SECTIONS.filter((section) => section.face === face).map((section): LaidSection => {
         const buttons: { label: string; item: Item | null; icon?: string }[] = [];
         for (const slot of section.slots) {
-            const item = items.find((each) => !used.has(each) && slot.match.test(matched(each.label)));
-            if (item) used.add(item);
+            const offered = items.filter((each) => !used.has(each) && slot.match.test(matched(each.label))).slice(0, slot.holds ? undefined : 1);
+            for (const each of offered) used.add(each);
+            const item = slot.holds ? gathered(slot, offered) : offered[0];
             if (item || (keepSlots && !slot.onlyOffered)) buttons.push({ label: tr(slot.label), item: item ?? null, ...(slot.icon ? { icon: slot.icon } : {}) });
         }
         for (const item of items) {
@@ -159,11 +219,14 @@ export const laySections = (tools: CanvasTools): LaidSection[] => {
     return laid.filter((section) => section.items.length > 0);
 };
 
+/** The choices of the menus' language, as the menus offer them now. */
+export const languageChoices = (tools: CanvasTools): SideMenu | undefined =>
+    tools.canvas.find((entry): entry is Item => entry !== 'separator' && OF_THE_APP.test(matched(entry.label)))?.side;
 
-/** Lays out `tools` in `board`, a button for each item; keeps the keyboard on the button it was on. */
-export const paintTools = (board: HTMLElement, tools: CanvasTools): void => {
+/** Lays out `face` of `tools` in `board`, a button for each item; keeps the keyboard on the button it was on. */
+export const paintTools = (board: HTMLElement, tools: CanvasTools, face: Face): void => {
     const focused = document.activeElement instanceof HTMLElement && board.contains(document.activeElement) ? document.activeElement.dataset.label : undefined;
-    const sections = laySections(tools).map((section) => {
+    const sections = laySections(tools, face).map((section) => {
         const part = document.createElement('section');
         part.className = 'tool-section';
         part.setAttribute('aria-label', tr(section.name));
@@ -207,10 +270,10 @@ export const paintTools = (board: HTMLElement, tools: CanvasTools): void => {
         part.append(heading, grid);
         return part;
     });
-    if (tools.state === 'dev' && tools.chosen === null) {
+    if (face === 'brush' && tools.state === 'dev' && tools.chosen === null) {
         const hint = document.createElement('p');
         hint.className = 'tool-hint';
-        hint.textContent = tr('Choose a shape on the Sheet to style and arrange it here.');
+        hint.textContent = tr('Choose a shape on the Sheet to work on it here.');
         sections.splice(1, 0, hint);
     }
     board.replaceChildren(...sections);
