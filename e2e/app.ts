@@ -249,13 +249,17 @@ export class App {
         for (const point of points) await this.page.mouse.click(...await this.at(...point));
     }
 
+    /** An item of the menu that is open. */
+    menuItem(name: string): Locator { return this.page.getByRole('menuitem', { name, exact: true }); }
+
     // ── Symbols ──
 
     /** A symbol's row in the list it is placed from. */
     symbolRow(name: string): Locator { return this.page.getByRole('dialog', { name: 'Symbols' }).getByRole('group', { name, exact: true }); }
     /** Registers what is chosen as the symbol `name`. */
     async register(name: string): Promise<void> {
-        await this.tool('Register as symbol…');
+        await this.tool('Symbol');
+        await this.menuItem('Register as symbol…').click();
         await this.page.getByRole('textbox', { name: 'Symbol name' }).fill(name);
         await this.page.keyboard.press('Enter');
     }
@@ -272,8 +276,13 @@ export class App {
         });
     }
     get findSymbol(): Locator { return this.symbolList.getByRole('textbox', { name: 'Find by name' }); }
+    /** Opens the list a symbol is placed from. */
+    async openSymbols(): Promise<void> {
+        await this.tool('Symbol');
+        await this.menuItem('Place a symbol').click();
+    }
     async placeSymbol(name: string): Promise<void> {
-        await this.tool('Place a symbol');
+        await this.openSymbols();
         await this.symbolRow(name).getByTitle(`Places ${name}`).click();
     }
     /** The shapes and lines chosen. */
@@ -388,7 +397,7 @@ export class App {
 
     /** Uses a button of the panel, whose face that holds it is turned up for it: the sheets' are on the paper, the rest on the brush. */
     async tool(name: string): Promise<void> {
-        await this.turnPanel(/^(Show (grid|names|shapes|perspective)|Turn sheet over|Go to sheet|Bind on the right|Ops mode|Undo|Redo)$/u.test(name) ? 'paper' : 'brush');
+        await this.turnPanel(/^(Show (grid|names|shapes|perspective)|Perspective|Turn sheet over|Go to sheet|Bind on the right|Ops mode|Undo|Redo)$/u.test(name) ? 'paper' : 'brush');
         await this.toolButton(name).click();
     }
     async turnPanel(face: 'paper' | 'brush'): Promise<void> {

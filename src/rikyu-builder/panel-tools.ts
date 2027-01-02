@@ -1,5 +1,5 @@
-// The panel's two faces (SPECIFICATION.md): the brush, what is done with a
-// shape or a line in hand, and the paper, the sheets themselves. Each lays
+// The panel's two faces (SPECIFICATION.md): the brush, what acts on a shape or
+// a line, and the paper, the sheets themselves and what helps the hand. Each lays
 // out what the right-click menus on the Sheet offer as buttons in sections,
 // as a drawing program's tool bars lay out its commands. The items are the
 // menus' own (workspace.ts gives them), so the panel never offers what a
@@ -20,9 +20,11 @@ interface Slot {
     readonly icon?: string;
     /** Left out, not greyed, where nothing offers it: it is for workbooks of one sort only. */
     readonly onlyOffered?: boolean;
+    /** Opens every item it matches as one side menu: they are parts of one thing. Those named here are always in it, greyed with the reason given. */
+    readonly holds?: Readonly<Record<string, string>>;
 }
 
-/** The brush works on shapes; the paper is the sheets. */
+/** The brush acts on shapes; the paper is the sheets, and what lies under the hand to help it. */
 export type Face = 'brush' | 'paper';
 
 interface Section {
@@ -41,8 +43,11 @@ const SECTIONS: readonly Section[] = [
         slots: [
             { match: /^Select$/u, label: 'Select', icon: ICONS.select },
             { match: /^Draw$/u, label: 'Draw', icon: ICONS.stroke },
-            { match: /^Place a symbol$/u, label: 'Place a symbol', icon: ICONS.symbol },
-            { match: /^Perspective$/u, label: 'Perspective', icon: ICONS.perspective }
+            // A symbol is made and then placed, as a stamp is: two halves of one tool.
+            {
+                match: /^(Place a symbol|Register as symbol…)$/u, label: 'Symbol', icon: ICONS.symbol,
+                holds: { 'Register as symbol…': 'Choose the shapes or lines to register first' }
+            }
         ]
     },
     {
@@ -99,7 +104,6 @@ const SECTIONS: readonly Section[] = [
         slots: [
             { match: /^Group$/u, label: 'Group', icon: ICONS.group },
             { match: /^Put into .+$/u, label: 'Put into', icon: ICONS.putInto },
-            { match: /^Register as symbol…$/u, label: 'Register as symbol…', icon: ICONS.symbol },
             { match: /^Cut from the back one$/u, label: 'Cut out', icon: ICONS.cutOut },
             { match: /^Ungroup$/u, label: 'Ungroup', icon: ICONS.ungroup, onlyOffered: true },
             { match: /^Take out.*$/u, label: 'Take out', icon: ICONS.takeOut, onlyOffered: true },
@@ -114,7 +118,6 @@ const SECTIONS: readonly Section[] = [
             { match: /^Cut$/u, label: 'Cut', icon: ICONS.cut },
             { match: /^Copy$/u, label: 'Copy', icon: ICONS.copy },
             { match: /^Paste$/u, label: 'Paste', icon: ICONS.paste },
-            { match: /^Duplicate/u, label: 'Duplicate', icon: ICONS.duplicate },
             { match: /^Delete/u, label: 'Delete', icon: ICONS.trash }
         ],
         also: /^(Clear contents|Copy exact value)$/u
@@ -131,13 +134,14 @@ const SECTIONS: readonly Section[] = [
             { match: /^Validation$/u, label: 'Validation', icon: ICONS.validation }
         ]
     },
-    // The paper: the sheets themselves, whatever is chosen on them.
+    // The paper: the sheets themselves, and what only helps the hand (a grid, lines to draw by).
     {
         face: 'paper',
         name: 'Underlay',
         slots: [
             { match: /^Show grid$/u, label: 'Show grid', icon: ICONS.grid },
             { match: /^Show names$/u, label: 'Show names', icon: ICONS.names },
+            { match: /^Perspective$/u, label: 'Perspective', icon: ICONS.perspective },
             { match: /^Show perspective$/u, label: 'Show perspective', icon: ICONS.perspective, onlyOffered: true },
             { match: /^Show shapes$/u, label: 'Show shapes', icon: ICONS.kind, onlyOffered: true }
         ]
@@ -171,6 +175,13 @@ const bare = (label: string): string => label.replace(/ ✓$/u, '');
 /** An item's label as the slots match it: bare, in English whatever the menus' language. */
 const matched = (label: string): string => englishOf(bare(label));
 
+/** One button's item for all that `slot` holds of `items`, or nothing where none is offered. */
+const gathered = (slot: Slot, items: readonly Item[]): Item | undefined => {
+    if (items.length === 0) return undefined;
+    const missing = Object.entries(slot.holds ?? {}).filter(([label]) => !items.some((item) => matched(item.label) === label));
+    return { label: tr(slot.label), side: [...items, ...missing.map(([label, why]) => ({ label: tr(label), disabled: true, title: tr(why) }))] };
+};
+
 export interface LaidSection {
     readonly name: string;
     /** Each button's item; null for a slot nothing offers now, shown greyed. */
@@ -193,8 +204,9 @@ export const laySections = (tools: CanvasTools, face: Face): LaidSection[] => {
     const laid = SECTIONS.filter((section) => section.face === face).map((section): LaidSection => {
         const buttons: { label: string; item: Item | null; icon?: string }[] = [];
         for (const slot of section.slots) {
-            const item = items.find((each) => !used.has(each) && slot.match.test(matched(each.label)));
-            if (item) used.add(item);
+            const offered = items.filter((each) => !used.has(each) && slot.match.test(matched(each.label))).slice(0, slot.holds ? undefined : 1);
+            for (const each of offered) used.add(each);
+            const item = slot.holds ? gathered(slot, offered) : offered[0];
             if (item || (keepSlots && !slot.onlyOffered)) buttons.push({ label: tr(slot.label), item: item ?? null, ...(slot.icon ? { icon: slot.icon } : {}) });
         }
         for (const item of items) {

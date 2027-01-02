@@ -104,7 +104,7 @@ test('a free line is moved, stretched, turned, copied, grouped and deleted as a 
     const turned = await app.placeOf(app.freeLines);
     expect(Math.abs(turned.columns - grown.rows)).toBeLessThanOrEqual(1);
     expect(Math.abs(turned.rows - grown.columns)).toBeLessThanOrEqual(1);
-    await app.tool('Duplicate');
+    await page.keyboard.press('Control+d');
     await expect(app.freeLines).toHaveCount(2);
     await page.keyboard.press('Control+c');
     await page.keyboard.press('Control+v');

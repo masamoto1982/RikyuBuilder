@@ -29,7 +29,7 @@ describe('the panel\'s two faces', () => {
         const tools: CanvasTools = { state: 'dev', canvas, chosen: null };
         expect(Object.keys(laid(tools, 'brush'))).toEqual(['By hand', 'Form', 'Lines', 'Paint', 'Letters', 'Arrange', 'Gather', 'Copy and delete', 'Bring to life']);
         expect(laid(tools, 'paper')).toEqual({
-            Underlay: ['Show grid', 'Show names'],
+            Underlay: ['Show grid', 'Show names', '(Perspective)'],
             Pages: ['Turn sheet over', 'Bind on the right'],
             Use: ['Ops mode'],
             History: ['Undo', 'Redo']
@@ -41,7 +41,19 @@ describe('the panel\'s two faces', () => {
     });
 
     it('keeps every slot in the dev mode, greyed where nothing chosen offers it', () => {
-        expect(laid({ state: 'dev', canvas, chosen: null }, 'brush')['Copy and delete']).toEqual(['(Cut)', '(Copy)', '(Paste)', '(Duplicate)', '(Delete)']);
+        expect(laid({ state: 'dev', canvas, chosen: null }, 'brush')['Copy and delete']).toEqual(['(Cut)', '(Copy)', '(Paste)', '(Delete)']);
+    });
+
+    it('makes and places symbols by one button, which says what either needs', () => {
+        const symbol = (tools: CanvasTools) => {
+            const found = laySections(tools, 'brush').flatMap(({ items }) => items).filter(({ label }) => label === 'Symbol');
+            expect(found).toHaveLength(1);
+            return found[0]!.item?.side;
+        };
+        const placing: MenuEntry[] = [...canvas, { label: 'Place a symbol', run }];
+        expect(symbol({ state: 'dev', canvas: placing, chosen: null })).toMatchObject([{ label: 'Place a symbol' }, { label: 'Register as symbol…', disabled: true }]);
+        const register = { label: 'Register as symbol…', run };
+        expect(symbol({ state: 'dev', canvas: placing, chosen: [register] })).toEqual([{ label: 'Place a symbol', run }, register]);
     });
 
     it('leaves out, never greyed, what only some workbooks are offered', () => {
@@ -54,6 +66,7 @@ describe('the panel\'s two faces', () => {
             { label: 'Fill', side: () => document.createElement('div') },
             { label: 'Align shapes', side: [{ label: 'Left edges', run }, 'separator', { label: 'Top edges', run }] },
             { label: 'Put into waku', run },
+            { label: 'Perspective', side: [{ label: 'None', run }] },
             { label: 'Effects', side: () => document.createElement('div') },
             { label: 'Start clock', run },
             { label: 'Delete 2 shapes', run }
@@ -61,7 +74,8 @@ describe('the panel\'s two faces', () => {
         const tools: CanvasTools = { state: 'dev', canvas, chosen };
         const offered = Object.fromEntries(Object.entries(laid(tools, 'brush')).map(([name, labels]) => [name, labels.filter((label) => !label.startsWith('('))]));
         expect(offered).toMatchObject({ Paint: ['Fill'], Arrange: ['Align shapes'], Gather: ['Put into'], 'Copy and delete': ['Delete'], 'Bring to life': ['Effects', 'Start clock'] });
-        expect(laid(tools, 'paper')).toEqual(laid({ ...tools, chosen: null }, 'paper'));
+        // Lines to draw by only help the hand, so they are the paper's, though a shape holds them.
+        expect(laid(tools, 'paper')).toMatchObject({ Underlay: ['Show grid', 'Show names', 'Perspective'] });
     });
 
     it('shows only what is offered on a sheet\'s back', () => {

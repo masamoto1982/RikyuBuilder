@@ -6913,7 +6913,6 @@ export const createWorkspace = (
             // A shape turns over as a sheet does, to its back: its name, standing, language, Print and Delete.
             ...(count === 1 && selection ? [{ label: tr('Open'), title: tr('Fills the canvas with the shape, as a sheet: only the shapes inside it show, and what you make or paste goes into it'), run: () => { const card = selectedCard(); if (card) openAt(card); } }] : []),
             ...(count === 1 && selection ? [{ label: tr('Turn over'), title: tr('Shows the shape\'s back, as a sheet\'s: its name, which way it stands, its language, Print and Delete'), icon: menuIcon(ICONS.flip), run: () => { const card = selectedCard(); if (card) flip(true, card); } }] : []),
-            { label: all === 1 ? tr('Duplicate shape') : tr('Duplicate {n} shapes', { n: all }), shortcut: 'Ctrl+D', run: duplicate },
             { label: all === 1 ? tr('Delete shape') : tr('Delete {n} shapes', { n: all }), shortcut: 'Del', run: () => deleteCard() }
         );
         return offered(entries);
@@ -6968,8 +6967,7 @@ export const createWorkspace = (
             // Lines drawn free are arranged, turned, grouped and copied as shapes are.
             entries.push(...drawingEntries().filter(arrows), smoothing(), 'separator', ...symbolEntries(), ...alignEntries(), orderEntry(), ...drawingEntries().filter((entry) => !arrows(entry)), 'separator',
                 { label: tr('Cut'), shortcut: 'Ctrl+X', run: () => { cutCards(); } },
-                { label: tr('Copy'), shortcut: 'Ctrl+C', run: () => { copyCards(); } },
-                { label: count === 1 ? tr('Duplicate line') : tr('Duplicate {n} lines', { n: count }), shortcut: 'Ctrl+D', run: duplicate });
+                { label: tr('Copy'), shortcut: 'Ctrl+C', run: () => { copyCards(); } });
         }
         entries.push('separator', { label: count === 1 ? tr('Delete line') : tr('Delete {n} lines', { n: count }), shortcut: 'Del', run: () => deleteCard() });
         return entries;

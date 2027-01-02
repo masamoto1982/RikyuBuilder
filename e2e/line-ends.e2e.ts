@@ -71,7 +71,7 @@ test('moved by itself it is let go of; copied and deleted with both its shapes, 
     await join(app);
     await app.choose('hidari');
     await app.choose('migi', 'Control');
-    await app.tool('Duplicate');
+    await page.keyboard.press('Control+d');
     await expect(app.freeLines).toHaveCount(2);
     await page.keyboard.press('Delete');
     await expect(app.freeLines).toHaveCount(1);

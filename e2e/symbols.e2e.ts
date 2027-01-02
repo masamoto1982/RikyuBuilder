@@ -75,10 +75,12 @@ test('registering, changing and deleting are each undone by one step', async ({ 
     await app.symbolDone.click();
     expect(await app.picture('ekran')).toBe(first);
 
-    await app.tool('Place a symbol');
+    await app.openSymbols();
     await app.symbolRow('nagi').getByRole('button', { name: 'Delete…' }).click();
     await expect(page.getByRole('dialog', { name: 'Symbols' })).toContainText('placed in 1 places');
     await page.getByRole('button', { name: 'Delete the symbol' }).click();
+    // The list, then the menu it stands beside.
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await expect(app.shape('nagi1')).toHaveCount(0);
     await expect(app.freeLines).toHaveCount(1);
@@ -100,7 +102,7 @@ test('a link broken leaves shapes in one group; a symbol renamed takes what is p
     await expect(app.freeLines).toHaveCount(1);
     await expect(app.chosen).toHaveCount(2);
 
-    await app.tool('Place a symbol');
+    await app.openSymbols();
     await app.symbolRow('nagi').getByRole('button', { name: 'Rename…' }).click();
     await page.getByRole('textbox', { name: 'Symbol name' }).fill('nagi_run');
     await page.keyboard.press('Enter');
@@ -113,8 +115,10 @@ test('a link broken leaves shapes in one group; a symbol renamed takes what is p
 test('a shape with a formula is not registered, nor taken into a symbol; what is typed there is text', async ({ app, page }) => {
     await figure(app);
     await app.choose('kazu');
-    await expect(app.toolButton('Register as symbol…')).toBeDisabled();
-    await expect(app.toolButton('Register as symbol…')).toHaveAttribute('title', /kazu holds a formula$/);
+    await app.tool('Symbol');
+    await expect(app.menuItem('Register as symbol…')).toBeDisabled();
+    await expect(app.menuItem('Register as symbol…')).toHaveAttribute('title', /kazu holds a formula$/);
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Control+c');
     await app.openSymbol('nagi1');
     await page.keyboard.press('Control+v');
@@ -140,7 +144,7 @@ test('a symbol placed and pasted into another project brings its original along'
     await page.keyboard.press('Control+v');
     await expect(app.shape('nagi1')).toHaveCount(1);
     expect(await app.picture('nagi1')).toBe(here);
-    await app.tool('Place a symbol');
+    await app.openSymbols();
     await expect(app.symbolRow('nagi')).toBeVisible();
 });
 
@@ -151,7 +155,7 @@ const EMPTY = { name: 'Sheet1', shapes: [] };
 
 test('of two hundred symbols, one is found by three letters of its name and placed by Enter', async ({ app, page }) => {
     await app.openWithSymbols(many(200), EMPTY);
-    await app.tool('Place a symbol');
+    await app.openSymbols();
     await expect(app.findSymbol).toBeFocused();
     expect(await app.symbolsListed()).toHaveLength(200);
     // Side by side, on a window with room.
@@ -177,7 +181,7 @@ test('of two hundred symbols, one is found by three letters of its name and plac
 
 test('the list keeps what was typed as a symbol is deleted, and says where no name has it', async ({ app, page }) => {
     await app.openWithSymbols(many(10), EMPTY);
-    await app.tool('Place a symbol');
+    await app.openSymbols();
     await app.findSymbol.fill('KATA00');
     await app.symbolRow('kata003').getByRole('button', { name: 'Delete…' }).click();
     await page.getByRole('button', { name: 'Delete the symbol' }).click();
