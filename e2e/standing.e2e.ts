@@ -93,3 +93,20 @@ test('a formula\'s eye is moved by the vanishing point, and its drawing is kept 
     await app.perspective('None');
     await expect(app.drawProblem('ba')).toHaveAttribute('title', /in no shape with vanishing points/);
 });
+
+test('a figure standing is duplicated in its frame, standing as large beside it', async ({ app, page }) => {
+    await open(app, figure('hito', 320, 224));
+    await app.choose('hito');
+    await app.tool('Stands on the ground');
+    const was = await app.box('hito');
+    await page.keyboard.press('Control+d');
+    await expect(app.toolButton('Stands on the ground')).toHaveAttribute('aria-pressed', 'true');
+    expect(await app.box('hito1')).toEqual({ ...was, x: was.x + was.columns });
+    expect(await app.picture('hito1')).toBe(await app.picture('hito'));
+    await app.drag(app.shape('hito1').locator('.card-paper'), 0, -12);
+    expect((await app.box('hito1')).rows).toBeLessThan(was.rows);
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    await expect(app.shape('hito1')).toHaveCount(0);
+    expect(await app.box('hito')).toEqual(was);
+});
