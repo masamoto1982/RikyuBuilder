@@ -84,7 +84,7 @@
                     <p>本書では、各機能を短いサンプルとともに解説します。すべてのサンプルには<strong>「Rikyu Builderで開く」</strong>ボタンがあり、押すとサンプルが<strong>新しいプロジェクト</strong>としてアプリに開きます。手元のプロジェクトはそのまま一覧に残るので、安心して試し、壊し、消してください。</p>
                     <p>本書は、ワークブックを部分に分け、分けられる限り分けていく順に述べます。ワークブックはシートの並びで(1)、シートはシェイプを載せます。シェイプは名前を持つ一つのセルで(2)、その形、値、種類、規則、エフェクトへと分かれます。最後に、式を書く言語との境界を述べます(3)。</p>
                     <h3>本リファレンスの位置づけ</h3>
-                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.18</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
+                    <p>本リファレンスは、Rikyu Builderでアプリを作る方を対象としています。振る舞いの唯一の典拠は<a href="https://github.com/masamoto1982/RikyuBuilder/blob/main/SPECIFICATION.md" target="_blank" rel="noopener noreferrer">Rikyu Builder仕様書</a>(英語)で、本書はそれを日常の利用向けに再構成したものです。本書が従うのは、仕様書の版<strong>1.0.0-beta.19</strong>です。式の言語Ajisaiそのもの(ワード、数、ベクトルなど)は<a href="https://masamoto1982.github.io/Ajisai/docs/ja/index.html" target="_blank" rel="noopener noreferrer">Ajisaiリファレンス</a>にあり、ここでは繰り返しません。</p>
                     <h3>例の読み方</h3>
                     <p>サンプルの表は、1行が1つのシェイプです。</p>
                     <ul class="ref-list">
@@ -410,7 +410,7 @@
                     <ul class="ref-list">
                         <li><strong>登録する</strong>: シェイプ・自由な線・グループを選び、メニューの「シンボルとして登録…」(Register as symbol…)で名前と基準点を決めます。基準点は絵の箱の9つの点から選び、標準は下辺の中央です。描いた絵のあった場所には、置いたシンボルが入ります。ほかのシェイプの式やエフェクト、つなぐ線が関わっているシェイプは、そのまま残ります。</li>
                         <li><strong>登録できるもの</strong>: 絵だけです。式・入力・盤・手描き(Drawing)や、条件付き書式・エフェクト・表示する条件・入力規則を持つシェイプが混ざっていると、項目が薄くなり、指すと理由が出ます。文字だけのテキストは登録できます。</li>
-                        <li><strong>置く</strong>: 空のキャンバスのメニューの「シンボルを置く」(Place a symbol)を選ぶと、小さな絵の付いた一覧が出ます。選んだものが、メニューを開いた場所に基準点を合わせて置かれます。</li>
+                        <li><strong>置く</strong>: 空のキャンバスのメニューの「シンボルを置く」(Place a symbol)を選ぶと、小さな絵の付いた一覧が出ます。選んだものが、メニューを開いた場所に基準点を合わせて置かれます。シンボルが9個以上あると、一覧の上に名前の欄が出ます。打った字を含む名前だけが残り(大文字と小文字は区別しません)、1つになったら<code>Enter</code>で置けます。</li>
                         <li><strong>1つずつ変える</strong>: 位置、大きさ、角度、反転は、置いた1つずつ別に変えられます。縦横の比率は保たれ、線の太さと、塗りの模様の細かさも一緒に伸び縮みします。反転しても文字は裏返しになりません。</li>
                         <li><strong>元を直す</strong>: 置いたシンボルをダブルクリックするか、メニューの「シンボルを編集」(Edit the symbol)で、元の絵が専用のページに開きます。「完了」(Done)か<code>Escape</code>でシートに戻ります。ここで書いた文字は、式としては計算されません。</li>
                         <li><strong>つながりを切る</strong>: 「リンクを解除」(Break link)で、置いた1つを普通のシェイプのグループに戻します。</li>

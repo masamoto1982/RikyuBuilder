@@ -594,11 +594,11 @@
     "src/rikyu-builder/symbol-dialogs.ts": {
       "branches": {
         "covered": 0,
-        "count": 31
+        "count": 51
       },
       "lines": {
-        "covered": 10,
-        "count": 117
+        "covered": 11,
+        "count": 165
       }
     },
     "src/rikyu-builder/symbol-pictures.ts": {
@@ -609,6 +609,16 @@
       "lines": {
         "covered": 1,
         "count": 28
+      }
+    },
+    "src/rikyu-builder/symbol-search.ts": {
+      "branches": {
+        "covered": 0,
+        "count": 0
+      },
+      "lines": {
+        "covered": 2,
+        "count": 2
       }
     },
     "src/rikyu-builder/symbols.ts": {

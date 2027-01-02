@@ -154,6 +154,8 @@ const JA: Readonly<Record<string, string>> = {
     'Drag to draw in one stroke, or click point by point; ended back at its start, it closes into a shape': 'ドラッグで一筆に描くか、クリックで点を一つずつ置きます。始点に戻って終えると図形になります',
     'Place a symbol': 'シンボルを置く',
     'No symbol yet: choose shapes, then Register as symbol… in their menu': 'シンボルはまだありません。図形を選び、メニューの「シンボルとして登録…」で作ります',
+    'Find by name': '名前でさがす',
+    'No symbol has that in its name': 'その字を名前に含むシンボルはありません',
     'Register as symbol…': 'シンボルとして登録…',
     'Register as symbol': 'シンボルとして登録',
     'The shapes become one symbol, placed here and wherever it is wanted; changed once, it changes everywhere. The base point is what at: gives in a drawing': '選んだ図形を一つのシンボルにし、ここにも、ほかの場所にも置けるようにします。元を直せば、置いた先もすべて変わります。基準点は、Drawing の at: が指す点です',
