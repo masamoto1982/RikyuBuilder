@@ -205,43 +205,57 @@ export const movingStanding = (moved: readonly Card[], cards: readonly Card[], a
 
 // ── Copying ─────────────────────────────────────────────────────────────────
 
+/** A symbol standing and the shape it stood in, as both were when it was copied. */
+export interface StoodIn { readonly card: Card; readonly home: Card }
+
+/** Those of `chosen`, some of `cards`, that stand in a shape not chosen with them. */
+export const standingApart = (chosen: readonly Card[], cards: readonly Card[]): StoodIn[] =>
+    chosen.flatMap((card) => {
+        const home = card.symbol?.stands && !chosen.some((each) => each.id === card.parent) && cards.find((each) => each.id === card.parent);
+        return home ? [{ card, home }] : [];
+    });
+
 /**
- * Keeps `copies`, already among `cards`, of `originals` copied without the
- * shape they stand in, in that shape: those of one shape moved together, as
- * far aside as clears all that stand there, else the least that shows them,
- * and worked out from the sizes their originals are. The two lists go side by
- * side. Where nothing beside them is in the room of the shape, a copy is left
- * as it was laid.
+ * Keeps in the shapes they stood in the copies of `stood`, where those shapes
+ * still are among `cards`, `copies` (of `originals`, side by side) among them
+ * too: those of one shape together, where they stood in it if that is clear of
+ * all that stand there, else the least way aside that is, else the least that
+ * shows them; whole in its room if they can be; and worked out from the sizes
+ * the originals were. A copy with no such place is left as it was laid.
  */
-export const keepStanding = (originals: readonly Card[], copies: readonly Card[], cards: Card[], artOf: ArtOf, roomOf: (card: Card) => Rect): void => {
+export const keepStanding = (stood: readonly StoodIn[], originals: readonly Card[], copies: readonly Card[], cards: Card[], artOf: ArtOf, roomOf: (card: Card) => Rect): void => {
+    const shapes = originals.filter((card) => !card.line);
+    const laid = copies.filter((card) => !card.line);
+    const copyOf = (card: Card): Card => laid[shapes.findIndex((each) => each.id === card.id)]!;
     const before = cards.filter((card) => !copies.includes(card));
-    const ids = new Set(originals.map((card) => card.id));
-    const apart = new Map<string, Card[]>();
-    for (const card of before) {
-        if (!ids.has(card.id) || !card.symbol?.stands || card.parent === undefined || ids.has(card.parent) || !artOf(card)) continue;
-        apart.set(card.parent, [...(apart.get(card.parent) ?? []), card]);
-    }
-    for (const [parent, standing] of apart) {
-        const at = standingMoved(standing, before, artOf, roomOf);
+    for (const parent of new Set(stood.map(({ home }) => home.id))) {
+        const now = before.find((card) => card.id === parent);
+        if (!now) continue;
+        // As they stood, gone along with their shape if it was moved since.
+        const standing = stood.filter(({ card, home }) => home.id === parent && artOf(copyOf(card)))
+            .map(({ card, home }): Card => ({ ...card, x: card.x + now.x - home.x, y: card.y + now.y - home.y, symbol: { ...copyOf(card).symbol!, stands: card.symbol!.stands! } }));
+        if (standing.length === 0) continue;
+        const ids = new Set(standing.map((card) => card.id));
+        const at = standingMoved(standing, [...before.filter((card) => !ids.has(card.id)), ...standing], artOf, roomOf);
+        const room = roomOf(standing[0]!);
         const there = before.filter((card) => card.parent === parent && card.symbol?.stands).map(cardRect);
-        const most = Math.ceil(roomOf(standing[0]!).width / SQUARE);
         // Aside along the ground, nearest first and to the right before the left.
-        const asides = Array.from({ length: most }, (_, index) => [(index + 1) * SQUARE, -(index + 1) * SQUARE]).flat();
-        let chosen: ReadonlyMap<string, Card> | null = null;
-        for (const aside of asides) {
-            const { fits, stood: now } = at([aside, 0]);
-            if (!fits) continue;
-            chosen ??= now;
-            if ([...now.values()].some((card) => there.some((rect) => rectsOverlap(cardRect(card), rect)))) continue;
-            chosen = now;
-            break;
-        }
-        for (const [id, { x, y, rows, columns, symbol }] of chosen ?? []) {
-            const copy = copies[originals.findIndex((card) => card.id === id)]!;
+        const asides = [0, ...Array.from({ length: Math.ceil(room.width / SQUARE) }, (_, index) => [(index + 1) * SQUARE, -(index + 1) * SQUARE]).flat()];
+        const places = asides.map((aside) => ({ aside, ...at([aside, 0]) })).filter(({ fits }) => fits)
+            .map(({ aside, stood: placed }) => ({ aside, placed, rects: [...placed.values()].map(cardRect) }));
+        const clear = ({ rects }: { readonly rects: readonly Rect[] }): boolean => !rects.some((rect) => there.some((each) => rectsOverlap(rect, each)));
+        const whole = places.filter(({ rects }) => rects.every((rect) => rectHolds(room, rect)));
+        // One grown out of its shape's room is as far in it as it can be seen.
+        const held = whole.length > 0 ? whole : places.filter(({ rects }) => rects.every((rect) => rectsOverlap(room, rect)));
+        const chosen = held.find(clear) ?? held.find(({ aside }) => aside !== 0);
+        for (const [id, { x, y, rows, columns, symbol }] of chosen?.placed ?? []) {
+            const copy = copyOf(standing.find((card) => card.id === id)!);
             Object.assign(copy, { x, y, rows, columns, symbol, parent });
-            // In front of its original, not of all that is in the shape.
+            // In front of its original, or of those standing there, not of all that is in the shape.
             cards.splice(cards.indexOf(copy), 1);
-            cards.splice(cards.findIndex((card) => card.id === id) + 1, 0, copy);
+            const original = cards.findIndex((card) => card.id === id);
+            const last = original >= 0 ? original : Math.max(-1, ...cards.map((card, index) => (card.parent === parent && card.symbol?.stands ? index : -1)));
+            cards.splice(last >= 0 ? last + 1 : cards.length, 0, copy);
         }
     }
 };

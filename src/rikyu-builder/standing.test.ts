@@ -10,7 +10,7 @@ import { cardRect, DEFAULT_STYLE, innerTrim, newCard, readSavedCards, rectHolds,
 import { turnCards, type Point } from './drawing';
 import { belowHorizon, type Perspective } from './perspective';
 import { dragPoint, footOf, horizonRound, placePerspective } from './perspective-placing';
-import { drivenStanding, keepStanding, movingStanding, setStanding, settleAll, settled, standingOf, stoodAnew, stood, stretchedStanding, turnedStanding } from './standing';
+import { drivenStanding, keepStanding, movingStanding, setStanding, settleAll, settled, standingApart, standingOf, stoodAnew, stood, stretchedStanding, turnedStanding } from './standing';
 import { artOf, pointPlaced, spotBox, symbolScale, turnedSymbol } from './symbol-art';
 
 const shape = (name: string, x: number, y: number, columns: number, rows: number, parent?: string): Card =>
@@ -205,8 +205,9 @@ describe('a symbol standing, copied', () => {
     const copied = (cards: Card[], ...names: string[]): Card[] => {
         const originals = names.map((name) => named(cards, name));
         const copies = originals.map(({ parent: _parent, ...card }): Card => ({ ...card, id: `${card.id}2`, name: `${card.name}2`, x: 0, y: 0 }));
+        const stood = standingApart(originals, cards);
         cards.push(...copies);
-        keepStanding(originals, copies, cards, artOfAll, roomOf(cards));
+        keepStanding(stood, originals, copies, cards, artOfAll, roomOf(cards));
         return copies;
     };
     it('stays in its shape, beside it, as large, and grows and shrinks as it does', () => {
@@ -242,6 +243,75 @@ describe('a symbol standing, copied', () => {
         const flat = scene([placed('hito', 400, 304)]);
         setStanding([named(flat, 'hito')], flat, artOfAll, false);
         expect(copied(flat, 'hito')[0]!.parent).toBeUndefined();
+    });
+});
+
+describe('a symbol standing, pasted', () => {
+    /** What Copy takes of `hito`, and Paste then lays. */
+    const copiedOf = (cards: Card[]): (() => Card) => {
+        const taken = [named(cards, 'hito')];
+        const stood = structuredClone(standingApart(taken, cards));
+        const originals = structuredClone(taken);
+        let count = 0;
+        return () => {
+            count += 1;
+            const { parent: _parent, ...card } = originals[0]!;
+            const copy: Card = { ...card, id: `p${count}`, name: `p${count}`, x: 0, y: 0 };
+            cards.push(copy);
+            keepStanding(stood, originals, [copy], cards, artOfAll, roomOf(cards));
+            return copy;
+        };
+    };
+    it('stands where it stood once cut, in its own place among the others, and the next one beside it', () => {
+        const cards = scene([placed('hito', 400, 304), placed('tomo', 600, 304)]);
+        cards.push(shape('kotoba', 400, 100, 4, 4, 'koma'));
+        const paste = copiedOf(cards);
+        cards.splice(cards.indexOf(named(cards, 'hito')), 1);
+        expect(paste()).toMatchObject({ x: 400, y: 304, parent: 'koma' });
+        expect(cards.at(-1)!.name).toBe('kotoba');
+        expect(paste()).toMatchObject({ x: 432, y: 304, parent: 'koma' });
+        cards.splice(0, cards.length, named(cards, 'koma'), named(cards, 'kotoba'));
+        expect(paste()).toMatchObject({ x: 400, parent: 'koma' });
+        expect(cards.at(-1)!.name).toBe('p3');
+    });
+    it('goes along with its shape moved since, and is as large as the horizon then has it', () => {
+        const cards = scene([placed('hito', 400, 304)]);
+        const paste = copiedOf(cards);
+        const koma = named(cards, 'koma');
+        cards.splice(cards.indexOf(named(cards, 'hito')), 1);
+        Object.assign(koma, { x: koma.x + 80, y: koma.y + 16 });
+        placePerspective(koma, cards, { points: [[500, 316]], lines: 12 });
+        const copy = paste();
+        expect(footOf(copy)).toEqual([496, 416]);
+        expect(scaleOf(copy)).toBe(0.5);
+    });
+    it('is laid whole in its shape where that is smaller since, and as any shape where its shape is gone or its foot is over the horizon', () => {
+        const small = scene([placed('hito', 400, 304)]);
+        const paste = copiedOf(small);
+        named(small, 'koma').columns = 30;
+        expect(paste()).toMatchObject({ x: 280, parent: 'koma' });
+        small.splice(small.indexOf(named(small, 'koma')), 1);
+        expect(paste().parent).toBeUndefined();
+        const high = scene([placed('hito', 400, 304)]);
+        const over = copiedOf(high);
+        high.splice(high.indexOf(named(high, 'hito')), 1);
+        placePerspective(named(high, 'koma'), high, { points: [[500, 600]], lines: 12 });
+        expect(over().parent).toBeUndefined();
+    });
+    it('is as it was laid where its symbol is not there', () => {
+        const cards = scene([placed('hito', 400, 304)]);
+        const taken = [named(cards, 'hito')];
+        const copy: Card = { ...shape('p1', 0, 0, 4, 12), symbol: taken[0]!.symbol };
+        keepStanding(standingApart(taken, cards), taken, [copy], [...cards, copy], () => null, roomOf(cards));
+        expect(copy).toMatchObject({ x: 0, y: 0 });
+        expect(copy.parent).toBeUndefined();
+    });
+    it('grown out of the room of its shape is laid beside it all the same', () => {
+        const cards = scene([placed('hito', 400, 304)]);
+        placePerspective(named(cards, 'koma'), cards, { points: [[500, -1000]], lines: 12 });
+        settleAll(cards, artOfAll);
+        expect(rectHolds(roomOf(cards)(), cardRect(named(cards, 'hito')))).toBe(false);
+        expect(copiedOf(cards)()).toMatchObject({ parent: 'koma', rows: named(cards, 'hito').rows });
     });
 });
 

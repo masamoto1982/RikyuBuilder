@@ -218,7 +218,7 @@ import { perspectiveLayer } from './perspective-layer';
 import { shifted, type Perspective } from './perspective';
 import { layerEntry, perspectiveEntry } from './perspective-menu';
 import { heldPerspectives, perspectiveAt, placedPerspective, takenApart } from './perspective-placing';
-import { drivenStanding, keepStanding, movingStanding, setStanding, settleAll, standingOf, stoodAnew, stretchedStanding, turnedStanding } from './standing';
+import { drivenStanding, keepStanding, movingStanding, setStanding, settleAll, standingApart, standingOf, stoodAnew, stretchedStanding, turnedStanding, type StoodIn } from './standing';
 import { seenDrawing } from './drawing-eye';
 import { registerDialog, symbolListDialog } from './symbol-dialogs';
 import { symbolPictures } from './symbol-pictures';
@@ -3413,7 +3413,7 @@ export const createWorkspace = (
      * and else named apart; the copies are then
      * the ones chosen, and one undo takes them all away.
      */
-    const placeCopies = (taken: readonly Card[], done: string, from = sheet().name, written = languageOf(sheet())): void => {
+    const placeCopies = (taken: readonly Card[], done: string, from = sheet().name, written = languageOf(sheet()), stood: readonly StoodIn[] = []): void => {
         editor?.blur();
         const originals = editing ? taken : withSymbols(taken, done);
         const copies = duplicateCards(sheet().children, originals, makeId, area(), sheet().children, sheetNames(sheets), (name) => rules.reserved(name, sheet()),
@@ -3428,8 +3428,8 @@ export const createWorkspace = (
         if (into) for (const copy of copies) if (!isConnector(copy) && copy.parent === undefined) copy.parent = into.id;
         sheet().children.push(...copies);
         settle(sheet().children);
-        // A symbol standing on the ground is duplicated where it stands.
-        if (done === 'Duplicated') keepStanding(originals.filter((card) => !card.line), copies.filter((card) => !card.line), sheet().children, symbolArt, roomOf);
+        // Symbols that stood in a shape stay in it, but for those pasted into another that is open.
+        keepStanding(stood.filter(({ home }) => done === 'Duplicated' || !into || home.id === into.id), originals, copies, sheet().children, symbolArt, roomOf);
         if (copies.length === 1) {
             selection = { cardId: copies[0]!.id };
             picked = new Set();
@@ -3481,7 +3481,8 @@ export const createWorkspace = (
             toast(LINE_ALONE);
             return;
         }
-        placeCopies(takenApart(withLines(originals), sheet().children), 'Duplicated');
+        const taken = withLines(originals);
+        placeCopies(takenApart(taken, sheet().children), 'Duplicated', undefined, undefined, standingApart(taken, sheet().children));
     };
     /**
      * What Copy or Cut last took: the shapes (and the lines between them) as
@@ -3490,6 +3491,8 @@ export const createWorkspace = (
      * sheet, any sheet of the workbook, as often as asked.
      */
     let clipboard: Card[] = [];
+    /** Those of them that stood in a shape not copied with them, and that shape. */
+    let clipboardStood: StoodIn[] = [];
     /** The symbols they show, as they were, and the workbook they are of: pasted into another, the shapes take them along. */
     let clipboardSymbols: CardSymbol[] = [];
     let clipboardBook: unknown;
@@ -3507,7 +3510,9 @@ export const createWorkspace = (
             toast(LINE_ALONE);
             return false;
         }
-        clipboard = structuredClone(takenApart(withLines(chosen), sheet().children));
+        const taken = withLines(chosen);
+        clipboard = structuredClone(takenApart(taken, sheet().children));
+        clipboardStood = structuredClone(standingApart(taken, sheet().children));
         clipboardSymbols = structuredClone(usedSymbols(clipboard, symbols));
         clipboardBook = bookShown;
         clipboardSheet = sheet().name;
@@ -3530,7 +3535,7 @@ export const createWorkspace = (
     };
     const pasteCards = (): void => {
         if (clipboard.length === 0) return;
-        placeCopies(clipboard, 'Pasted', clipboardSheet, clipboardLanguage);
+        placeCopies(clipboard, 'Pasted', clipboardSheet, clipboardLanguage, clipboardStood);
     };
 
     // ── Symbols ──────────────────────────────────────────────────────────────
