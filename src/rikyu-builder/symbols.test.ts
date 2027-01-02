@@ -358,6 +358,24 @@ describe('use, in a drawing', () => {
         expect(many.items).toMatchObject([{ x: 1, size: 78, turn: 0, flip: false, clip: [0, 0, 5, 5] }, { x: 2, size: 78, turn: 90, flip: true }]);
         expect(read({ use: list(str('nagi'), { t: 'nil' }, str('empty')), at: list(num(1), num(2)), flip: { t: 'nil' } })!.items).toHaveLength(1);
     });
+    it('is as wide as across says, whatever the proportions of its picture come to be, and within both where its height is told too', () => {
+        const at = list(num(1), num(2));
+        const wide = (entries: Record<string, GuestValue>): number[] =>
+            read({ use: str('nagi'), at, ...entries })!.items.flatMap((item) => (item.kind === 'use' ? [(item.size * item.art.ink.width) / item.art.ink.height] : []));
+        const { width, height } = art(symbols[0]!)!.ink;
+        expect(wide({ across: num(480) })).toEqual([480]);
+        expect(wide({ across: list(num(10), num(20), num(0)) })).toEqual([10, 20, 0]);
+        // The height told is the lesser of the two, then the width is.
+        expect(wide({ across: num(480), size: num(height) })).toEqual([width]);
+        expect(wide({ across: num(width), size: num(height * 9) })).toEqual([width]);
+        const before = symbols[0]!;
+        symbols[0] = { ...before, cards: [card('low', 0, 0, { rows: 3, columns: 40 })] };
+        expect(art(symbols[0]).ink.width).not.toBe(width);
+        expect(wide({ across: num(480) })).toEqual([480]);
+        symbols[0] = before;
+        expect(read({ use: str('nagi'), at, across: num(-1) })!.problems).toEqual(['Item 1: across is how wide the symbol is drawn, not below 0']);
+        expect(read({ use: str('nagi'), at, across: list(num(1), num(2)), size: list(num(1), num(2), num(3)) })!.problems.join()).toMatch(/different lengths/u);
+    });
     it('says what is wrong with one, and draws the rest', () => {
         const at = list(num(1), num(2));
         const said = (entries: Record<string, GuestValue>): string => read(entries)!.problems.join();

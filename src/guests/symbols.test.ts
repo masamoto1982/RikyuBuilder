@@ -26,6 +26,12 @@ const THREE = {
     Lua: '{ use = "nagi_run", at = {{48, 120, 200}, 92}, size = {78, 40, 60}, turn = {0, 90, 0}, flip = {false, false, true}, clip = {0, 0, 240, 100} }',
     Scheme: "(record 'use \"nagi_run\" 'at (list (list 48 120 200) 92) 'size (list 78 40 60) 'turn (list 0 90 0) 'flip (list #f #f #t) 'clip (list 0 0 240 100))"
 };
+/** The same, as wide as told. */
+const WIDE = {
+    Ajisai: "{ use: 'nagi_run' at: [ 240 600 ] across: [ 480 16 ] size: [ 900 16 ] }",
+    Lua: '{ use = "nagi_run", at = {240, 600}, across = {480, 16}, size = {900, 16} }',
+    Scheme: "(record 'use \"nagi_run\" 'at (list 240 600) 'across (list 480 16) 'size (list 900 16))"
+};
 type Language = keyof typeof THREE;
 const LANGUAGES = Object.keys(THREE) as Language[];
 
@@ -34,8 +40,8 @@ beforeAll(async () => {
     const [Lua, Scheme] = await Promise.all([loadLuaGuest(), loadSchemeGuest()]);
     guests = { Ajisai: ajisaiGuest(new wasm.AjisaiInterpreter() as unknown as AjisaiInterpreter), Lua, Scheme };
 });
-const worked = (language: Language): GuestValue => {
-    const got = guests[language].evaluate(THREE[language], {});
+const worked = (language: Language, written = THREE): GuestValue => {
+    const got = guests[language].evaluate(written[language], {});
     if (isGuestError(got)) throw new Error(`${language}: ${got.error}`);
     return got;
 };
@@ -56,6 +62,13 @@ describe('use in Ajisai, Lua and Scheme', () => {
             { x: 120, size: 40, turn: 90, flip: false },
             { x: 200, size: 60, turn: 0, flip: true }
         ]);
+        for (const other of others) expect(other).toEqual(first);
+    });
+    it('is as wide as across says in each', () => {
+        const [first, ...others] = LANGUAGES.map((language) => drawn(worked(language, WIDE)));
+        expect(first!.problems).toEqual([]);
+        // The picture is a square: 480 wide is 480 high, within 900.
+        expect(first!.items).toMatchObject([{ x: 240, y: 600, size: 480 }, { size: 16 }]);
         for (const other of others) expect(other).toEqual(first);
     });
     it('is drawn anew from the value it had once its symbol changes', () => {

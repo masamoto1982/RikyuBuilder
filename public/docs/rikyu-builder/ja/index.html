@@ -732,12 +732,12 @@
                             <tr><td><code>{ oval: [ x y w h ] }</code></td><td>その箱に収まる楕円。</td></tr>
                             <tr><td><code>{ path: [ x1 y1 x2 y2 … ] }</code></td><td>点を結ぶ線。<code>fill</code>を与えると閉じて塗る。<code>NIL</code>を含む点で線が途切れる。</td></tr>
                             <tr><td><code>{ text: 'A' at: [ x y ] }</code></td><td>点を中心に文字を書く(<code>align: 'left'</code>・<code>'right'</code>も)。</td></tr>
-                            <tr><td><code>{ use: 'nagi' at: [ x y ] size: 78 turn: 0 flip: FALSE }</code></td><td><a href="#symbols">シンボル</a>を、基準点を<code>at</code>に合わせて描く。<code>size</code>は高さ(幅は比率から決まり、ないときは描いたときの大きさ)、<code>turn</code>は時計回りの度数、<code>flip</code>は左右の反転。ない名前は、近い名前を添えて知らせる。</td></tr>
+                            <tr><td><code>{ use: 'nagi' at: [ x y ] size: 78 turn: 0 flip: FALSE }</code></td><td><a href="#symbols">シンボル</a>を、基準点を<code>at</code>に合わせて描く。<code>size</code>は高さ(幅は比率から決まる)。代わりに<code>across: 480</code>と書けば幅で決まり(回す前の絵の幅で、高さは比率から)、両方あれば両方に収まる大きさ、どちらもなければ描いたときの大きさになる。<code>turn</code>は時計回りの度数、<code>flip</code>は左右の反転。ない名前は、近い名前を添えて知らせる。</td></tr>
                             <tr><td><code>{ view: [ w h ] }</code></td><td>図に独自の幅と高さを与え、箱いっぱいに伸ばす。ないときは箱のピクセルで、左上から下向きに数える。</td></tr>
                         </tbody>
                     </table>
                     </div>
-                    <p>どのRecordにも<code>fill</code>(塗り、文字なら文字の色。文字以外には<a href="#patterns">模様</a>も)、<code>line</code>(線の色)、<code>width</code>(線の太さ)、<code>size</code>(文字の大きさ1〜4、シンボルは高さ)、<code>clip: [ x y w h ]</code>(その外を描かない)を添えられます。数や色の位置にListを書くと、要素ごとに1つずつ描くので、<code>{ rect: { xs 100 8 hs } fill: 'blue' }</code>は棒グラフになり、<code>{ use: 'nagi' at: [ [ 60 200 ] 92 ] size: [ 78 40 ] }</code>は同じシンボルを2つの大きさで描きます。Ajisaiでは<code>[ ]</code>の中の名前はSymbolなので、シェイプを読む位置は<code>{ }</code>で書きます。読めないRecordは除いて描き、左下のオレンジの角で理由を示します。手描きの値は最後に押した点(図の単位で小数第2位まで)です。</p>
+                    <p>どのRecordにも<code>fill</code>(塗り、文字なら文字の色。文字以外には<a href="#patterns">模様</a>も)、<code>line</code>(線の色)、<code>width</code>(線の太さ)、<code>size</code>(文字の大きさ1〜4、シンボルは高さ。幅は<code>across</code>)、<code>clip: [ x y w h ]</code>(その外を描かない)を添えられます。数や色の位置にListを書くと、要素ごとに1つずつ描くので、<code>{ rect: { xs 100 8 hs } fill: 'blue' }</code>は棒グラフになり、<code>{ use: 'nagi' at: [ [ 60 200 ] 92 ] size: [ 78 40 ] }</code>は同じシンボルを2つの大きさで描きます。Ajisaiでは<code>[ ]</code>の中の名前はSymbolなので、シェイプを読む位置は<code>{ }</code>で書きます。読めないRecordは除いて描き、左下のオレンジの角で理由を示します。手描きの値は最後に押した点(図の単位で小数第2位まで)です。</p>
                     <div class="sample" data-name="ref-drawing">
                         <div class="ref-table-wrap">
                         <table class="ref-table">
