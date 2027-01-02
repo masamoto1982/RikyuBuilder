@@ -43,6 +43,7 @@ import {
     type Effect,
     type EffectItem
 } from './effects';
+import { byFinger } from './finger';
 import { AJISAI_NOTATION, RIKYU_BUILDER_NOTATION, approximationOf, exactText, groupDigits, isNumber, overZero, shortExact, shortValue, showApproximation, showFixed, showValue } from './value-display';
 import {
     alignCards,
@@ -5436,7 +5437,8 @@ export const createWorkspace = (
         noteTools();
         root.classList.add('is-drawing');
         perspectives.paint();
-        toast('Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape; ended near a shape, it holds on to it. Shift holds it straight. Select, or Escape, stops.');
+        // What a mouse and a keyboard do is of no use to a finger, and would lie over the page it is about to draw on.
+        toast(byFinger() ? '' : 'Drag to draw in one stroke, or click point by point and end with a double-click or Enter. Ended back at its start, it closes into a shape; ended near a shape, it holds on to it. Shift holds it straight. Select, or Escape, stops.');
     };
     const stopDrawing = (): void => {
         drawMode = false;

@@ -15,6 +15,10 @@ opens with its kind:
 Rikyu Builder had a repository of its own is in Ajisai's `spec/CHANGELOG.md`,
 under Presentation Profile.
 
+## 1.0.0-beta.26
+
+- **breaking** Sheet, touch — Draw, pressed with a finger, shows no note on how to draw. (2027-01-02)
+
 ## 1.0.0-beta.25
 
 - **breaking** Sheet, drawing by hand — A line whose ends cross closes into the shape they go round, what runs past the crossing cut off; it stayed a line. A finger closes a line within 20 pixels of its start. (2027-01-02)
