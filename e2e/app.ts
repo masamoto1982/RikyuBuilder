@@ -37,13 +37,14 @@ export const connector = (from: string, to: string): Shape =>
     ({ name: '', x: 0, y: 0, style: { fill: 'none', line: 'grey-2' }, line: { points: [[0, 0], [1, 1]], arrows: 'none', from, to } });
 
 /** A workbook file of `sheets`, the first of them shown. */
-export const workbookFile = (sheets: readonly SheetOf[]): unknown => ({
+export const workbookFile = (sheets: readonly SheetOf[], symbols: readonly unknown[] = []): unknown => ({
     format: 'rikyu-builder-workbook',
     version: 2,
     book: {
         format: 2,
         grid: SQUARE,
         book: {
+            ...(symbols.length > 0 ? { symbols } : {}),
             children: sheets.map(({ name, language, high, presentOn, shapes }) => ({
                 name, rows: high ? 138 : 98, columns: high ? 98 : 138, ...(language ? { language } : {}), ...(presentOn ? { presentOn } : {}),
                 children: shapes.map((each) => ({ rows: 6, columns: 16, corners: 4, cell: null, ...each }))
@@ -57,8 +58,10 @@ export class App {
     constructor(readonly page: Page) {}
 
     /** Opens the app on `sheets`, a project named `shop`, as a Reference sample is opened. */
-    async openWith(...sheets: readonly SheetOf[]): Promise<void> {
-        await this.page.goto(`/#book=${encodeURIComponent(JSON.stringify(workbookFile(sheets)))}&name=shop`);
+    async openWith(...sheets: readonly SheetOf[]): Promise<void> { await this.openWithSymbols([], ...sheets); }
+    /** The same, the workbook holding `symbols`, as it saves them. */
+    async openWithSymbols(symbols: readonly unknown[], ...sheets: readonly SheetOf[]): Promise<void> {
+        await this.page.goto(`/#book=${encodeURIComponent(JSON.stringify(workbookFile(sheets, symbols)))}&name=shop`);
         await this.ready('shop');
     }
 

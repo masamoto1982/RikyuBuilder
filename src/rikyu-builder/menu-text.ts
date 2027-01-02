@@ -174,6 +174,8 @@ const JA: Readonly<Record<string, string>> = {
     '{name} is placed in {n} places, which become shapes of their own.': '{name} は {n} か所に置かれています。置いたものは普通の図形に戻ります。',
     '{n} formulas name it, and will draw nothing there.': '{n} 個の式が名前を指していて、そこには何も描かれなくなります。',
     Done: '完了',
+    'Stands on the ground': '地面に立つ',
+    'It is as large as its foot, its base point, is far from the horizon: moved into the distance, it grows smaller': '足もと(基準点)と水平線の距離に合わせて大きさが変わります。奥へ動かすと小さくなります',
     'Break link': 'リンクを解除',
     'Makes it shapes of its own, in one group, that no longer follow the symbol': 'シンボルとのつながりを切り、普通の図形のグループに戻します',
     'Symbol {name}': 'シンボル {name}',

@@ -163,12 +163,12 @@
     },
     "src/rikyu-builder/card-model.ts": {
       "branches": {
-        "covered": 1396,
-        "count": 1546
+        "covered": 1420,
+        "count": 1570
       },
       "lines": {
-        "covered": 1153,
-        "count": 1167
+        "covered": 1162,
+        "count": 1176
       }
     },
     "src/rikyu-builder/code-editor.ts": {
@@ -203,12 +203,22 @@
     },
     "src/rikyu-builder/draw-items.ts": {
       "branches": {
-        "covered": 265,
-        "count": 295
+        "covered": 288,
+        "count": 315
       },
       "lines": {
-        "covered": 237,
-        "count": 244
+        "covered": 246,
+        "count": 253
+      }
+    },
+    "src/rikyu-builder/drawing-eye.ts": {
+      "branches": {
+        "covered": 85,
+        "count": 89
+      },
+      "lines": {
+        "covered": 63,
+        "count": 63
       }
     },
     "src/rikyu-builder/drawing.ts": {
@@ -229,6 +239,16 @@
       "lines": {
         "covered": 197,
         "count": 236
+      }
+    },
+    "src/rikyu-builder/eye.ts": {
+      "branches": {
+        "covered": 18,
+        "count": 18
+      },
+      "lines": {
+        "covered": 29,
+        "count": 29
       }
     },
     "src/rikyu-builder/file-book-store.ts": {
@@ -338,7 +358,7 @@
       },
       "lines": {
         "covered": 5,
-        "count": 135
+        "count": 137
       }
     },
     "src/rikyu-builder/perspective-menu.ts": {
@@ -353,22 +373,22 @@
     },
     "src/rikyu-builder/perspective-placing.ts": {
       "branches": {
-        "covered": 60,
-        "count": 62
+        "covered": 74,
+        "count": 76
       },
       "lines": {
-        "covered": 54,
-        "count": 54
+        "covered": 63,
+        "count": 63
       }
     },
     "src/rikyu-builder/perspective.ts": {
       "branches": {
-        "covered": 111,
-        "count": 118
+        "covered": 116,
+        "count": 123
       },
       "lines": {
-        "covered": 130,
-        "count": 131
+        "covered": 139,
+        "count": 140
       }
     },
     "src/rikyu-builder/picture-canvases.ts": {
@@ -511,6 +531,16 @@
         "count": 139
       }
     },
+    "src/rikyu-builder/standing.ts": {
+      "branches": {
+        "covered": 88,
+        "count": 91
+      },
+      "lines": {
+        "covered": 111,
+        "count": 112
+      }
+    },
     "src/rikyu-builder/straight-stroke.ts": {
       "branches": {
         "covered": 46,
@@ -543,12 +573,12 @@
     },
     "src/rikyu-builder/symbol-art.ts": {
       "branches": {
-        "covered": 138,
-        "count": 140
+        "covered": 142,
+        "count": 144
       },
       "lines": {
-        "covered": 202,
-        "count": 202
+        "covered": 207,
+        "count": 207
       }
     },
     "src/rikyu-builder/symbol-dialogs.ts": {
@@ -624,11 +654,11 @@
     "src/rikyu-builder/workspace.ts": {
       "branches": {
         "covered": 0,
-        "count": 4590
+        "count": 4652
       },
       "lines": {
         "covered": 11,
-        "count": 5429
+        "count": 5479
       }
     },
     "src/wasm-interpreter-types.ts": {

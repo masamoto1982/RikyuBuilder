@@ -8,11 +8,20 @@
 
 import { ancestorsOf, type Card } from './card-model';
 import { turner, type Point, type Turn } from './drawing';
-import { draggedEdge, hasEdges, horizonOf, offHorizon, shifted, standOn, turnedPerspective, type Perspective, type PointsPerspective } from './perspective';
+import { draggedEdge, hasEdges, horizonOf, horizonStep, offHorizon, shifted, standOn, turnedPerspective, type Horizon, type Perspective, type PointsPerspective } from './perspective';
 
 const sceneOf = (card: Card, cards: readonly Card[]): Card | undefined => ancestorsOf(card, cards).find((each) => each.perspective);
 /** The shape whose perspective `card` is drawn in: itself, or the nearest round it that has one. */
 export const perspectiveAt = (card: Card, cards: readonly Card[]): Card | undefined => (card.perspective ? card : sceneOf(card, cards));
+
+/** The horizon of the picture `card` is in, where it can stand on its ground: that of the nearest shape round it that has a perspective, unless two edge lines give that. */
+export const horizonRound = (card: Card, cards: readonly Card[]): Horizon | null => {
+    const scene = sceneOf(card, cards);
+    const placed = scene && placedPerspective(scene, cards);
+    return placed && !hasEdges(placed) ? horizonOf(placed) : null;
+};
+/** Where the foot of `card`, a symbol standing, is on the page. */
+export const footOf = ({ x, y, symbol }: Card): Point | null => (symbol?.stands ? [x + symbol.stands.foot[0], y + symbol.stands.foot[1]] : null);
 
 /** `card`'s perspective as it lies on the page, on the horizon it shares. */
 export const placedPerspective = (card: Card, cards: readonly Card[]): Perspective | undefined => {
@@ -80,14 +89,20 @@ const horizonHolder = (card: Card, cards: readonly Card[]): Card => {
 /**
  * Drags the vanishing point `index` of `card` to `to` on the page: one of
  * the first two takes the horizon along, for every shape that shares it, or
- * with `level` slides along it; the third goes where it is put.
+ * with `level` slides along it; the third goes where it is put. The horizon
+ * stops short of the feet of what stands on the ground it is the end of.
  */
 export const dragPoint = (card: Card, cards: readonly Card[], index: number, to: Point, level: boolean): void => {
     const placed = placedPerspective(card, cards);
     if (!placed || hasEdges(placed) || !placed.points[index]) return;
     if (index < 2) {
         const holder = horizonHolder(card, cards);
-        const [dx, dy] = level ? [0, 0] : offHorizon(horizonOf(placed), to);
+        const feet = cards.flatMap((each) => {
+            const foot = footOf(each);
+            const scene = foot && sceneOf(each, cards);
+            return scene && horizonHolder(scene, cards) === holder ? [foot] : [];
+        });
+        const [dx, dy] = level ? [0, 0] : horizonStep(horizonOf(placed), offHorizon(horizonOf(placed), to), feet);
         const around = placedPerspective(holder, cards) as PointsPerspective;
         placePerspective(holder, cards, { ...around, points: around.points.map((point, at) => (at < 2 ? [point[0] + dx, point[1] + dy] as const : point)) });
     }

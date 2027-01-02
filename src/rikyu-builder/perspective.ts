@@ -7,6 +7,7 @@
 
 import type { Rect } from './card-model';
 import type { Point, Turn } from './drawing';
+import { focalBetween, focalOf, LEAST_OFF, USUAL_WIDE } from './eye';
 
 /** One to three vanishing points; the first two stand on the horizon, which leans by `tilt` degrees (level without it). */
 export interface PointsPerspective {
@@ -56,15 +57,34 @@ export interface Horizon {
 }
 export const horizonOf = ({ points, tilt = 0 }: PointsPerspective): Horizon => ({ through: points[0]!, tilt });
 const along = (tilt: number): Point => [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
-/** How far `point` lies off `horizon`, as the way to it straight from the line. */
-export const offHorizon = ({ through, tilt }: Horizon, [x, y]: Point): Point => {
+/** How far `point` lies off `horizon`, straight from the line: below it, or above it, less than nothing. */
+export const belowHorizon = ({ through, tilt }: Horizon, [x, y]: Point): number => {
     const [ux, uy] = along(tilt);
-    const off = (y - through[1]) * ux - (x - through[0]) * uy;
+    return (y - through[1]) * ux - (x - through[0]) * uy;
+};
+/** The same, as the way to it from the line. */
+export const offHorizon = (horizon: Horizon, point: Point): Point => {
+    const [ux, uy] = along(horizon.tilt);
+    const off = belowHorizon(horizon, point);
     return [-uy * off, ux * off];
 };
 const ontoHorizon = (horizon: Horizon, point: Point): Point => {
     const [dx, dy] = offHorizon(horizon, point);
     return [point[0] - dx, point[1] - dy];
+};
+/**
+ * How much of the way `by` the horizon may be moved, straight off itself,
+ * for `feet`, those of what stands on the ground of its picture, to stay
+ * as they are on their side of it, and not too near.
+ */
+export const horizonStep = (horizon: Horizon, by: Point, feet: readonly Point[]): Point => {
+    const whole = belowHorizon(horizon, [horizon.through[0] + by[0], horizon.through[1] + by[1]]);
+    const step = feet.reduce((most, foot) => {
+        const off = belowHorizon(horizon, foot);
+        const room = Math.max(0, Math.abs(off) - LEAST_OFF);
+        return off > 0 ? Math.min(most, room) : Math.max(most, -room);
+    }, whole);
+    return step === whole ? by : [(by[0] * step) / whole, (by[1] * step) / whole];
 };
 /** `perspective` with its first two points on `horizon`, each where it lies nearest. */
 export const standOn = (perspective: PointsPerspective, horizon: Horizon): PointsPerspective => {
@@ -77,9 +97,6 @@ export const standOn = (perspective: PointsPerspective, horizon: Horizon): Point
 };
 
 // ── Making one ──────────────────────────────────────────────────────────────
-
-/** Where the vanishing points of a picture 60 degrees wide lie off its middle, for each pixel of its width. */
-const SIXTY_DEGREES = Math.sqrt(3) / 2;
 
 /**
  * A perspective of `kind` for a shape at `box`: one point in its middle; two
@@ -96,12 +113,12 @@ export const freshPerspective = (kind: PerspectiveKind, box: Rect, scene: Rect =
     const horizon = seen && !hasEdges(seen) ? horizonOf(seen) : null;
     const middle = scene.x + scene.width / 2;
     const level = horizon ? horizon.through[1] : Math.round(scene.y + scene.height / 2);
-    let eye = scene.width * SIXTY_DEGREES;
+    let eye = focalOf(scene.width, USUAL_WIDE);
     let lean = 1;
     if (horizon && seen && !hasEdges(seen)) {
         lean = Math.sqrt(3);
         const [left, right] = seen.points.slice(0, 2).map(([x]) => x - middle);
-        if (left !== undefined && right !== undefined && left * right < 0) eye = Math.sqrt(-left * right);
+        if (left !== undefined && right !== undefined) eye = focalBetween(-Math.min(left, right), Math.max(left, right)) ?? eye;
     }
     const points: Point[] = kind === 1 ? [[Math.round(middle), level]] : [[Math.round(middle - eye / lean), level], [Math.round(middle + eye * lean), level]];
     if (kind === 3) points.push([Math.round(middle), Math.round(level - 3 * scene.height)]);
